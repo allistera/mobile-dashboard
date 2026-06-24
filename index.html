@@ -12,489 +12,490 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app" id="app">
+<div class="phone">
   <div class="notch"></div>
 
-  <!-- Shared status bar -->
-  <div class="statusbar">
-    <span class="time" id="clock">9:41</span>
-    <div class="signals">
-      <span class="icon">signal_cellular_alt</span>
-      <span class="icon">wifi</span>
-      <span class="icon">battery_full</span>
+  <!-- shared status bar -->
+  <div class="statusbar" id="statusbar">
+    <span class="time">9:41</span>
+    <div class="icons">
+      <span class="mi">signal_cellular_alt</span>
+      <span class="mi">wifi</span>
+      <span class="mi">battery_full</span>
     </div>
   </div>
 
-  <div class="screens">
+  <div class="viewport">
 
-    <!-- ===================== HOME ===================== -->
+    <!-- ============================ HOME ============================ -->
     <section class="screen active" id="screen-home">
-      <div class="pad">
-        <div class="home-head">
-          <div>
-            <div class="eyebrow">Good evening</div>
-            <div class="title display">Welcome home</div>
-          </div>
-          <div class="avatar">AL</div>
+      <div class="row-between" style="padding-top:4px">
+        <div>
+          <div class="eyebrow">Good evening</div>
+          <div class="h1" style="font-size:25px;margin-top:1px">Welcome home</div>
         </div>
+        <div class="avatar">AL</div>
+      </div>
 
-        <!-- scenes -->
-        <div class="chips" data-group="scene">
-          <button class="chip active"><span class="icon">home</span>Home</button>
-          <button class="chip"><span class="icon">bedtime</span>Night</button>
-          <button class="chip"><span class="icon">movie</span>Movie</button>
-          <button class="chip"><span class="icon">logout</span>Away</button>
-        </div>
+      <!-- scenes -->
+      <div class="chiprow" data-single>
+        <button class="chip active"><span class="mi">home</span>Home</button>
+        <button class="chip"><span class="mi">bedtime</span>Night</button>
+        <button class="chip"><span class="mi">movie</span>Movie</button>
+        <button class="chip"><span class="mi">logout</span>Away</button>
+      </div>
 
-        <!-- climate hero -->
-        <div class="card climate-hero">
-          <div>
-            <div class="kicker"><span class="icon fill">mode_heat</span>HEATING</div>
-            <div class="temp display">21°</div>
-            <div class="sub">Set to 23° · Living Room</div>
-          </div>
-          <div class="steppers">
-            <button class="stepper accent"><span class="icon">add</span></button>
-            <button class="stepper"><span class="icon">remove</span></button>
-          </div>
+      <!-- climate hero -->
+      <div class="card climate-hero" style="border-radius:24px">
+        <div>
+          <div class="label"><span class="mi fill">mode_heat</span>HEATING</div>
+          <div class="temp"><span id="home-temp">21</span>°</div>
+          <div class="sub">Set to <span id="home-set">23</span>° · Living Room</div>
         </div>
+        <div class="stepper">
+          <button class="stepbtn plus" id="temp-up"><span class="mi">add</span></button>
+          <button class="stepbtn" id="temp-down"><span class="mi">remove</span></button>
+        </div>
+      </div>
 
-        <!-- running now -->
-        <div class="section-head">
-          <h2>Running now</h2>
-          <span class="link">See all</span>
-        </div>
-        <div class="list">
-          <div class="card row">
-            <div class="art"><span>art</span></div>
-            <div class="meta">
-              <div class="name">Golden Hour</div>
-              <div class="desc">Kitchen speakers</div>
-            </div>
-            <div class="transport">
-              <span class="icon">skip_previous</span>
-              <button class="play" data-media><span class="icon fill">pause</span></button>
-              <span class="icon">skip_next</span>
-            </div>
+      <!-- running now -->
+      <div class="row-between" style="margin-top:2px">
+        <span class="section-head">Running now</span>
+        <span class="section-link">See all</span>
+      </div>
+      <div class="list">
+        <div class="listrow">
+          <div class="thumb"><span>art</span></div>
+          <div class="meta">
+            <div class="t">Golden Hour</div>
+            <div class="s">Kitchen speakers</div>
           </div>
-          <div class="card row">
-            <div class="ibadge accent" style="width:46px;height:46px;border-radius:14px"><span class="icon fill" style="font-size:23px">lock</span></div>
-            <div class="meta">
-              <div class="name">Front door</div>
-              <div class="desc">Locked · 2m ago</div>
-            </div>
-            <span class="badge accent">Secured</span>
+          <div class="media-ctrls" data-media>
+            <span class="mi">skip_previous</span>
+            <button class="playbtn"><span class="mi fill">pause</span></button>
+            <span class="mi">skip_next</span>
           </div>
         </div>
+        <div class="listrow">
+          <div class="iconcell"><span class="mi fill">lock</span></div>
+          <div class="meta">
+            <div class="t">Front door</div>
+            <div class="s">Locked · 2m ago</div>
+          </div>
+          <div class="badge">Secured</div>
+        </div>
+      </div>
 
-        <!-- quick controls -->
-        <div class="section-head">
-          <h2>Quick controls</h2>
-          <span class="link accent">All devices</span>
+      <!-- quick controls -->
+      <div class="row-between" style="margin-top:2px">
+        <span class="section-head">Quick controls</span>
+        <span class="section-link accent">All devices</span>
+      </div>
+      <div class="tiles">
+        <div class="tile" data-toggle-tile>
+          <div class="row-between">
+            <div class="ic on"><span class="mi fill">lightbulb</span></div>
+            <button class="switch on" aria-label="Toggle"><span class="knob"></span></button>
+          </div>
+          <div><div class="name">Living Room</div><div class="stat" data-on="3 lights · On" data-off="3 lights · Off">3 lights · On</div></div>
         </div>
-        <div class="tiles">
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge accent"><span class="icon fill">lightbulb</span></div>
-              <button class="toggle on" aria-label="Living Room lights"><span class="knob"></span></button>
-            </div>
-            <div><div class="name">Living Room</div><div class="state">3 lights · On</div></div>
+        <div class="tile" data-toggle-tile>
+          <div class="row-between">
+            <div class="ic on"><span class="mi fill">lock</span></div>
+            <button class="switch on" aria-label="Toggle"><span class="knob"></span></button>
           </div>
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge accent"><span class="icon fill">lock</span></div>
-              <button class="toggle on" aria-label="Front door lock"><span class="knob"></span></button>
-            </div>
-            <div><div class="name">Front Door</div><div class="state">Locked · Secure</div></div>
+          <div><div class="name">Front Door</div><div class="stat" data-on="Locked · Secure" data-off="Unlocked">Locked · Secure</div></div>
+        </div>
+        <div class="tile" data-toggle-tile>
+          <div class="row-between">
+            <div class="ic on"><span class="mi">videocam</span></div>
+            <button class="switch on" aria-label="Toggle"><span class="knob"></span></button>
           </div>
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge neutral"><span class="icon">videocam</span></div>
-              <button class="toggle on" aria-label="Cameras"><span class="knob"></span></button>
-            </div>
-            <div><div class="name">Cameras</div><div class="state">2 online</div></div>
+          <div><div class="name">Cameras</div><div class="stat" data-on="2 online" data-off="Off">2 online</div></div>
+        </div>
+        <div class="tile" data-toggle-tile>
+          <div class="row-between">
+            <div class="ic off"><span class="mi fill">music_note</span></div>
+            <button class="switch" aria-label="Toggle"><span class="knob"></span></button>
           </div>
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge neutral"><span class="icon fill">music_note</span></div>
-              <button class="toggle" aria-label="Speakers"><span class="knob"></span></button>
-            </div>
-            <div><div class="name">Speakers</div><div class="state">Paused</div></div>
+          <div><div class="name">Speakers</div><div class="stat" data-on="Playing" data-off="Paused">Paused</div></div>
+        </div>
+        <div class="tile">
+          <div class="row-between">
+            <div class="ic on"><span class="mi">blinds</span></div>
+            <span class="pct">60%</span>
           </div>
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge accent"><span class="icon">blinds</span></div>
-              <span class="pct">60%</span>
-            </div>
-            <div class="body">
-              <div class="name">Blinds</div>
-              <div class="slider"><div class="fill" style="width:60%"></div></div>
-            </div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="name">Blinds</div>
+            <div class="track"><div class="fill" style="width:60%"></div></div>
           </div>
-          <div class="card tile">
-            <div class="top">
-              <div class="ibadge neutral"><span class="icon">bed</span></div>
-              <button class="toggle" aria-label="Bedroom"><span class="knob"></span></button>
-            </div>
-            <div><div class="name">Bedroom</div><div class="state">Off</div></div>
+        </div>
+        <div class="tile" data-toggle-tile>
+          <div class="row-between">
+            <div class="ic off"><span class="mi">bed</span></div>
+            <button class="switch" aria-label="Toggle"><span class="knob"></span></button>
           </div>
+          <div><div class="name">Bedroom</div><div class="stat" data-on="On" data-off="Off">Off</div></div>
         </div>
       </div>
     </section>
 
-    <!-- ===================== ROOMS ===================== -->
+    <!-- ============================ ROOMS =========================== -->
     <section class="screen" id="screen-rooms">
-      <div class="pad">
-        <div class="rooms-head">
-          <div>
-            <div class="title display">Rooms</div>
-            <div class="sub">6 rooms · 4 active</div>
+      <div class="row-between" style="align-items:flex-start;padding-top:4px">
+        <div>
+          <div class="h1">Rooms</div>
+          <div class="subtle" style="margin-top:2px">6 rooms · 4 active</div>
+        </div>
+        <button class="iconbtn accent"><span class="mi">add</span></button>
+      </div>
+
+      <div class="chiprow" data-single>
+        <button class="chip pill active">All</button>
+        <button class="chip pill">Active</button>
+        <button class="chip pill">Favorites</button>
+      </div>
+
+      <div class="rooms" id="rooms-grid">
+        <button class="roomcard" data-room="Living Room" data-sub="5 devices · 3 on · 23°">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.84 0.025 60) 0 12px,oklch(0.8 0.03 52) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.03 55)">living room</span>
+            <div class="badge-ic" style="color:var(--accent-deep)"><span class="mi fill">weekend</span></div>
           </div>
-          <button class="fab"><span class="icon">add</span></button>
-        </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Living Room</div><span class="statusdot on"></span></div>
+            <div class="stat">5 devices · 3 on</div>
+          </div>
+        </button>
+        <button class="roomcard" data-room="Bedroom" data-sub="4 devices · 1 on">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.025 330) 0 12px,oklch(0.81 0.03 332) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.03 330)">bedroom</span>
+            <div class="badge-ic" style="color:var(--accent-deep)"><span class="mi fill">bed</span></div>
+          </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Bedroom</div><span class="statusdot on"></span></div>
+            <div class="stat">4 devices · 1 on</div>
+          </div>
+        </button>
+        <button class="roomcard" data-room="Kitchen" data-sub="6 devices · Off">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.03 45) 0 12px,oklch(0.81 0.035 40) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.035 42)">kitchen</span>
+            <div class="badge-ic" style="color:var(--text)"><span class="mi fill">countertops</span></div>
+          </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Kitchen</div><span class="statusdot off"></span></div>
+            <div class="stat">6 devices · Off</div>
+          </div>
+        </button>
+        <button class="roomcard" data-room="Bathroom" data-sub="3 devices · Off">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.022 215) 0 12px,oklch(0.81 0.028 218) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.03 216)">bathroom</span>
+            <div class="badge-ic" style="color:var(--text)"><span class="mi fill">bathtub</span></div>
+          </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Bathroom</div><span class="statusdot off"></span></div>
+            <div class="stat">3 devices · Off</div>
+          </div>
+        </button>
+        <button class="roomcard" data-room="Office" data-sub="4 devices · 2 on">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.025 285) 0 12px,oklch(0.81 0.03 288) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.03 286)">home office</span>
+            <div class="badge-ic" style="color:var(--accent-deep)"><span class="mi fill">desk</span></div>
+          </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Office</div><span class="statusdot on"></span></div>
+            <div class="stat">4 devices · 2 on</div>
+          </div>
+        </button>
+        <button class="roomcard" data-room="Garage" data-sub="2 devices · Off">
+          <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.86 0.022 120) 0 12px,oklch(0.82 0.028 120) 12px 24px)">
+            <span class="tag" style="color:oklch(0.45 0.03 120)">garage</span>
+            <div class="badge-ic" style="color:var(--text)"><span class="mi fill">garage</span></div>
+          </div>
+          <div class="body">
+            <div class="row-between"><div class="name">Garage</div><span class="statusdot off"></span></div>
+            <div class="stat">2 devices · Off</div>
+          </div>
+        </button>
+      </div>
+    </section>
 
-        <div class="chips" data-group="filter">
-          <button class="chip active">All</button>
-          <button class="chip">Active</button>
-          <button class="chip">Favorites</button>
+    <!-- ========================== SECURITY ========================== -->
+    <section class="screen" id="screen-security" style="gap:18px">
+      <div class="row-between" style="align-items:flex-start;padding-top:4px">
+        <div>
+          <div class="h1">Security</div>
+          <div class="subtle" style="margin-top:2px">Tuesday · all systems online</div>
         </div>
+        <button class="iconbtn"><span class="mi">history</span></button>
+      </div>
 
-        <div class="rooms-grid">
-          <button class="room" data-room="Living Room">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.84 0.025 60) 0 12px,oklch(0.8 0.03 52) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.03 55)">living room</span>
-              <div class="glyph" style="color:var(--accent-strong)"><span class="icon fill">weekend</span></div>
+      <!-- armed hero -->
+      <div class="armed-hero">
+        <div class="row-between">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="ic"><span class="mi fill">shield</span></div>
+            <div>
+              <div class="eyebrow2">SYSTEM ARMED</div>
+              <div class="mode" id="arm-mode">Away mode</div>
             </div>
-            <div class="info">
-              <div class="line"><div class="name">Living Room</div><div class="dot" style="background:var(--accent)"></div></div>
-              <div class="count">5 devices · 3 on</div>
-            </div>
-          </button>
-          <button class="room" data-room="Bedroom">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.025 330) 0 12px,oklch(0.81 0.03 332) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.03 330)">bedroom</span>
-              <div class="glyph" style="color:var(--accent-strong)"><span class="icon fill">bed</span></div>
-            </div>
-            <div class="info">
-              <div class="line"><div class="name">Bedroom</div><div class="dot" style="background:var(--accent)"></div></div>
-              <div class="count">4 devices · 1 on</div>
-            </div>
-          </button>
-          <button class="room" data-room="Kitchen">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.03 45) 0 12px,oklch(0.81 0.035 40) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.035 42)">kitchen</span>
-              <div class="glyph" style="color:var(--text)"><span class="icon fill">countertops</span></div>
-            </div>
-            <div class="info">
-              <div class="line"><div class="name">Kitchen</div><div class="dot" style="background:oklch(0.82 0.012 80)"></div></div>
-              <div class="count">6 devices · Off</div>
-            </div>
-          </button>
-          <button class="room" data-room="Bathroom">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.022 215) 0 12px,oklch(0.81 0.028 218) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.03 216)">bathroom</span>
-              <div class="glyph" style="color:var(--text)"><span class="icon fill">bathtub</span></div>
-            </div>
-            <div class="info">
-              <div class="line"><div class="name">Bathroom</div><div class="dot" style="background:oklch(0.82 0.012 80)"></div></div>
-              <div class="count">3 devices · Off</div>
-            </div>
-          </button>
-          <button class="room" data-room="Office">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.85 0.025 285) 0 12px,oklch(0.81 0.03 288) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.03 286)">home office</span>
-              <div class="glyph" style="color:var(--accent-strong)"><span class="icon fill">desk</span></div>
-            </div>
-            <div class="info">
-              <div class="line"><div class="name">Office</div><div class="dot" style="background:var(--accent)"></div></div>
-              <div class="count">4 devices · 2 on</div>
-            </div>
-          </button>
-          <button class="room" data-room="Garage">
-            <div class="photo" style="background:repeating-linear-gradient(45deg,oklch(0.86 0.022 120) 0 12px,oklch(0.82 0.028 120) 12px 24px)">
-              <span class="tag" style="color:oklch(0.45 0.03 120)">garage</span>
-              <div class="glyph" style="color:var(--text)"><span class="icon fill">garage</span></div>
-            </div>
-            <div class="info">
-              <div class="line"><div class="name">Garage</div><div class="dot" style="background:oklch(0.82 0.012 80)"></div></div>
-              <div class="count">2 devices · Off</div>
-            </div>
-          </button>
+          </div>
+          <div class="pulse"></div>
+        </div>
+        <div class="desc">Protecting 6 zones · 4 cameras live</div>
+        <div class="armseg" data-single>
+          <button class="opt">Off</button>
+          <button class="opt">Home</button>
+          <button class="opt active">Away</button>
+          <button class="opt">Night</button>
+        </div>
+      </div>
+
+      <!-- cameras -->
+      <div>
+        <div class="row-between" style="margin-bottom:11px">
+          <span class="section-head">Cameras</span>
+          <span class="section-link accent">View all</span>
+        </div>
+        <div class="cams">
+          <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.34 0.012 265) 0 14px,oklch(0.3 0.014 265) 14px 28px)">
+            <div class="scrim"></div>
+            <span class="feedtag">front door</span>
+            <div class="live"><span class="ld"></span><span class="lt">LIVE</span></div>
+            <div class="caption"><div class="c1">Front Door</div><div class="c2">now</div></div>
+            <div class="expand"><span class="mi">fullscreen</span></div>
+          </div>
+          <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.36 0.014 150) 0 14px,oklch(0.32 0.016 150) 14px 28px)">
+            <div class="scrim"></div>
+            <span class="feedtag">back yard</span>
+            <div class="live"><span class="ld"></span><span class="lt">LIVE</span></div>
+            <div class="caption"><div class="c1">Back Yard</div><div class="c2">now</div></div>
+            <div class="expand"><span class="mi">fullscreen</span></div>
+          </div>
+          <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.33 0.012 60) 0 14px,oklch(0.29 0.014 55) 14px 28px)">
+            <div class="scrim"></div>
+            <span class="feedtag">garage</span>
+            <div class="live"><span class="ld"></span><span class="lt">LIVE</span></div>
+            <div class="caption"><div class="c1">Garage</div><div class="c2">now</div></div>
+            <div class="expand"><span class="mi">fullscreen</span></div>
+          </div>
+          <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.34 0.012 290) 0 14px,oklch(0.3 0.014 290) 14px 28px)">
+            <div class="scrim"></div>
+            <span class="feedtag">driveway</span>
+            <div class="live"><span class="ld"></span><span class="lt">LIVE</span></div>
+            <div class="caption"><div class="c1">Driveway</div><div class="c2">now</div></div>
+            <div class="expand"><span class="mi">fullscreen</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- zones -->
+      <div>
+        <div class="row-between" style="margin-bottom:11px">
+          <span class="section-head">Zones</span>
+          <span class="section-link">6 sensors</span>
+        </div>
+        <div class="zones">
+          <div class="zone">
+            <div class="ic neutral"><span class="mi fill">lock</span></div>
+            <div class="nm">Front Door</div>
+            <div class="pill-status ok"><span class="pd"></span>Locked</div>
+          </div>
+          <div class="zone">
+            <div class="ic alert"><span class="mi fill">garage</span></div>
+            <div class="nm">Garage Door</div>
+            <div class="pill-status warn"><span class="pd"></span>Open</div>
+          </div>
+          <div class="zone">
+            <div class="ic neutral"><span class="mi">window</span></div>
+            <div class="nm">Windows · 3</div>
+            <div class="pill-status ok"><span class="pd"></span>Closed</div>
+          </div>
+          <div class="zone">
+            <div class="ic neutral"><span class="mi">sensors</span></div>
+            <div class="nm">Motion sensors</div>
+            <div class="pill-status ok"><span class="pd"></span>Clear</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- recent activity -->
+      <div>
+        <div class="row-between" style="margin-bottom:13px">
+          <span class="section-head">Recent activity</span>
+        </div>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-rail"><div class="node accent"></div><div class="line"></div></div>
+            <div class="tl-body"><div class="t">Front door locked</div><div class="s">2 min ago · auto-lock</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-rail"><div class="node warn"></div><div class="line"></div></div>
+            <div class="tl-body"><div class="t">Motion detected · Driveway</div><div class="s">18 min ago · clip saved</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-rail"><div class="node warn"></div><div class="line"></div></div>
+            <div class="tl-body"><div class="t">Garage door opened</div><div class="s">1 hr ago · manual</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-rail"><div class="node accent"></div></div>
+            <div class="tl-body"><div class="t">Away mode armed</div><div class="s">3 hr ago · by Alex</div></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ===================== ROOM DETAIL (immersive) ===================== -->
-    <section class="screen room-detail" id="screen-room">
-      <div class="scroll">
+    <!-- ========================== PROFILE =========================== -->
+    <section class="screen" id="screen-profile" style="gap:14px">
+      <div class="profile-head">
+        <div class="avatar">AL</div>
+        <div style="text-align:center;display:flex;flex-direction:column;gap:10px">
+          <div class="nm">Alex Lane</div>
+          <div class="em">alex@home.io</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+        <div class="prow"><div class="ic"><span class="mi fill">home</span></div><div class="lbl">My Home</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+        <div class="prow"><div class="ic"><span class="mi fill">group</span></div><div class="lbl">Household & guests</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+        <div class="prow"><div class="ic"><span class="mi fill">notifications</span></div><div class="lbl">Notifications</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+        <div class="prow"><div class="ic"><span class="mi fill">hub</span></div><div class="lbl">Connected hubs</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+        <div class="prow"><div class="ic"><span class="mi fill">tune</span></div><div class="lbl">Automations</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+        <div class="prow"><div class="ic"><span class="mi fill">settings</span></div><div class="lbl">Settings</div><div class="chev"><span class="mi">chevron_right</span></div></div>
+      </div>
+    </section>
+
+    <!-- ====================== ROOM DETAIL (overlay) ================= -->
+    <section id="screen-room">
+      <div class="detail-statusbar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="mi">signal_cellular_alt</span>
+          <span class="mi">wifi</span>
+          <span class="mi">battery_full</span>
+        </div>
+      </div>
+      <div class="detail-scroll">
+        <!-- hero -->
         <div class="hero">
-          <span class="label">living room — wide shot</span>
+          <span class="tag" id="room-tag">living room — wide shot</span>
           <div class="scrim"></div>
-          <div class="controls">
-            <button class="gbtn" data-back><span class="icon">arrow_back</span></button>
-            <button class="gbtn"><span class="icon">more_horiz</span></button>
+          <div class="topctrls">
+            <button class="glassbtn" id="room-back"><span class="mi">arrow_back</span></button>
+            <button class="glassbtn"><span class="mi">more_horiz</span></button>
           </div>
-          <div class="titleblock">
-            <div class="name display" id="room-title">Living Room</div>
-            <div class="meta">5 devices · 3 on · 23°</div>
+          <div class="title">
+            <div class="name" id="room-name">Living Room</div>
+            <div class="sub" id="room-sub">5 devices · 3 on · 23°</div>
           </div>
         </div>
 
+        <!-- sheet -->
         <div class="sheet">
-          <!-- brightness dial -->
+          <!-- dial -->
           <div class="dial">
             <div class="handle"></div>
             <div class="face">
-              <span class="icon fill">wb_incandescent</span>
+              <span class="mi fill">wb_incandescent</span>
               <span class="val">70%</span>
               <span class="cap">Brightness</span>
             </div>
           </div>
 
-          <!-- warmth -->
-          <div class="seg center" data-group="warmth">
-            <button class="opt active"><span class="swatch" style="background:oklch(0.8 0.1 70)"></span>Warm</button>
-            <button class="opt">Neutral</button>
-            <button class="opt">Cool</button>
+          <!-- warmth segmented -->
+          <div class="segmented" data-single>
+            <button class="seg active"><span class="swatch"></span>Warm</button>
+            <button class="seg">Neutral</button>
+            <button class="seg">Cool</button>
           </div>
 
           <!-- moods -->
           <div>
-            <div class="section-head" style="margin-bottom:10px">
-              <h2>Moods</h2>
-              <span class="link">Edit</span>
+            <div class="row-between" style="margin-bottom:10px">
+              <span class="section-head">Moods</span>
+              <span class="section-link">Edit</span>
             </div>
-            <div class="moods" data-group="mood">
-              <button class="mood selected" style="background:linear-gradient(140deg,oklch(0.82 0.09 65),oklch(0.68 0.14 38))">
-                <span>Relax</span>
-                <div class="tick"><span class="icon">check</span></div>
-              </button>
-              <button class="mood" style="background:linear-gradient(140deg,oklch(0.84 0.06 230),oklch(0.72 0.09 255))"><span>Focus</span></button>
-              <button class="mood" style="background:linear-gradient(140deg,oklch(0.5 0.13 320),oklch(0.36 0.11 300))"><span>Movie</span></button>
-              <button class="mood" style="background:linear-gradient(140deg,oklch(0.93 0.05 95),oklch(0.85 0.08 80))"><span style="color:oklch(0.35 0.06 60);text-shadow:none">Bright</span></button>
+            <div class="moods" data-single>
+              <button class="mood active" style="background:linear-gradient(140deg,oklch(0.82 0.09 65),oklch(0.68 0.14 38))"><span>Relax</span><div class="check"><span class="mi">check</span></div></button>
+              <button class="mood" style="background:linear-gradient(140deg,oklch(0.84 0.06 230),oklch(0.72 0.09 255))"><span>Focus</span><div class="check"><span class="mi">check</span></div></button>
+              <button class="mood" style="background:linear-gradient(140deg,oklch(0.5 0.13 320),oklch(0.36 0.11 300))"><span>Movie</span><div class="check"><span class="mi">check</span></div></button>
+              <button class="mood light" style="background:linear-gradient(140deg,oklch(0.93 0.05 95),oklch(0.85 0.08 80))"><span>Bright</span><div class="check"><span class="mi">check</span></div></button>
             </div>
           </div>
 
           <!-- lights group -->
-          <div class="card group">
-            <div class="ghead">
-              <span class="gtitle">Lights</span>
-              <span class="gnote">3 fixtures</span>
-            </div>
-            <div class="lrow">
-              <div class="ibadge accent"><span class="icon fill" style="font-size:20px">light</span></div>
+          <div class="group">
+            <div class="ghead"><span class="gt">Lights</span><span class="gc">3 fixtures</span></div>
+            <div class="devrow">
+              <div class="ic on"><span class="mi fill">light</span></div>
               <div class="body">
-                <div class="line"><span class="lname">Ceiling</span><span class="lval">70%</span></div>
-                <div class="slider"><div class="fill" style="width:70%"></div></div>
+                <div class="line"><span class="nm">Ceiling</span><span class="vl">70%</span></div>
+                <div class="track"><div class="fill" style="width:70%"></div></div>
               </div>
             </div>
-            <div class="lrow">
-              <div class="ibadge accent"><span class="icon fill" style="font-size:20px">floor_lamp</span></div>
+            <div class="devrow">
+              <div class="ic on"><span class="mi fill">floor_lamp</span></div>
               <div class="body">
-                <div class="line"><span class="lname">Floor lamp</span><span class="lval">40%</span></div>
-                <div class="slider"><div class="fill" style="width:40%"></div></div>
+                <div class="line"><span class="nm">Floor lamp</span><span class="vl">40%</span></div>
+                <div class="track"><div class="fill" style="width:40%"></div></div>
               </div>
             </div>
-            <div class="lrow off">
-              <div class="ibadge neutral"><span class="icon" style="font-size:20px;color:var(--faint)">lightbulb</span></div>
+            <div class="devrow">
+              <div class="ic off"><span class="mi">lightbulb</span></div>
               <div class="body">
-                <div class="line"><span class="lname">Accent strip</span><span class="lval">Off</span></div>
-                <div class="slider"><div class="fill" style="width:0"></div></div>
+                <div class="line"><span class="nm dim">Accent strip</span><span class="vl dim">Off</span></div>
+                <div class="track" style="background:oklch(0.92 0.012 80)"></div>
               </div>
             </div>
           </div>
 
           <!-- climate -->
-          <div class="card climate-card">
-            <div class="head">
+          <div class="climate-card">
+            <div class="top">
               <div>
-                <div class="kicker"><span class="icon fill">mode_heat</span>HEATING</div>
+                <div class="label"><span class="mi fill">mode_heat</span>HEATING</div>
                 <div class="target">Target 23°</div>
               </div>
-              <div class="big display">23°</div>
+              <div class="big">23°</div>
             </div>
-            <div class="tempbar"><div class="handle"></div></div>
+            <div class="tempbar"><div class="knob"></div></div>
           </div>
 
           <!-- media -->
-          <div class="card row" style="padding:13px">
-            <div class="art"><span>art</span></div>
-            <div class="meta">
-              <div class="name">Golden Hour</div>
-              <div class="desc">Sonos · Living Room</div>
+          <div class="media-card">
+            <div class="thumb" style="width:50px;height:50px;border-radius:13px;display:grid;place-items:center;background:repeating-linear-gradient(45deg,oklch(0.78 0.04 320) 0 8px,oklch(0.72 0.06 318) 8px 16px)"><span style="font-family:ui-monospace,monospace;font-size:8px;color:#fff;opacity:.85">art</span></div>
+            <div class="meta" style="flex:1;min-width:0">
+              <div class="t" style="font-size:14px;font-weight:600;color:var(--ink-card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Golden Hour</div>
+              <div class="s" style="font-size:12px;color:var(--muted2);margin-top:1px">Sonos · Living Room</div>
             </div>
-            <button class="play" data-media><span class="icon fill">pause</span></button>
+            <div class="media-ctrls" data-media><button class="playbtn"><span class="mi fill">pause</span></button></div>
           </div>
 
           <!-- shades -->
-          <div class="card" style="padding:16px;display:flex;align-items:center;gap:12px">
-            <div class="ibadge neutral"><span class="icon" style="font-size:20px">blinds</span></div>
+          <div class="shades-card">
+            <div class="ic off" style="width:38px;height:38px;border-radius:12px;background:var(--tile-neutral);color:var(--text);display:grid;place-items:center;flex-shrink:0"><span class="mi">blinds</span></div>
             <div class="body" style="flex:1;min-width:0">
-              <div class="line" style="display:flex;justify-content:space-between;align-items:center"><span class="lname" style="font-size:13.5px;font-weight:600;color:var(--ink-2)">Shades</span><span class="lval" style="font-size:12px;font-weight:600;color:var(--text)">60% open</span></div>
-              <div class="slider" style="margin-top:7px"><div class="fill" style="width:60%"></div></div>
+              <div class="line" style="display:flex;justify-content:space-between;align-items:center"><span class="nm" style="font-size:13.5px;font-weight:600;color:var(--ink-card)">Shades</span><span class="vl" style="font-size:12px;font-weight:600;color:oklch(0.5 0.012 60)">60% open</span></div>
+              <div class="track" style="margin-top:7px"><div class="fill" style="width:60%"></div></div>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- bottom action bar -->
       <div class="actionbar">
-        <button class="action"><span class="icon">power_settings_new</span>All off</button>
-        <button class="action primary"><span class="icon fill">auto_awesome</span>Scenes</button>
+        <button class="act ghost" id="room-back-2"><span class="mi">power_settings_new</span>All off</button>
+        <button class="act primary"><span class="mi fill">auto_awesome</span>Scenes</button>
       </div>
     </section>
 
-    <!-- ===================== SECURITY ===================== -->
-    <section class="screen" id="screen-security">
-      <div class="pad">
-        <div class="rooms-head">
-          <div>
-            <div class="title display">Security</div>
-            <div class="sub">Tuesday · all systems online</div>
-          </div>
-          <button class="fab" style="background:var(--surface);border:1px solid var(--border);color:var(--text);box-shadow:none"><span class="icon">history</span></button>
-        </div>
+  </div><!-- /viewport -->
 
-        <!-- armed hero -->
-        <div class="armed">
-          <div class="top">
-            <div class="id">
-              <div class="shield"><span class="icon fill">shield</span></div>
-              <div>
-                <div class="kicker">SYSTEM ARMED</div>
-                <div class="mode display">Away mode</div>
-              </div>
-            </div>
-            <div class="led"></div>
-          </div>
-          <div class="desc">Protecting 6 zones · 4 cameras live</div>
-          <div class="seg" data-group="armmode">
-            <button class="opt">Off</button>
-            <button class="opt">Home</button>
-            <button class="opt active">Away</button>
-            <button class="opt">Night</button>
-          </div>
-        </div>
-
-        <!-- cameras -->
-        <div>
-          <div class="section-head" style="margin-bottom:11px">
-            <h2>Cameras</h2>
-            <span class="link accent">View all</span>
-          </div>
-          <div class="cams">
-            <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.34 0.012 265) 0 14px,oklch(0.3 0.014 265) 14px 28px)">
-              <div class="scrim"></div><span class="ph">front door</span>
-              <div class="live"><div class="led"></div><span>LIVE</span></div>
-              <div class="caption"><div class="n">Front Door</div><div class="t">now</div></div>
-              <div class="expand"><span class="icon">fullscreen</span></div>
-            </div>
-            <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.36 0.014 150) 0 14px,oklch(0.32 0.016 150) 14px 28px)">
-              <div class="scrim"></div><span class="ph">back yard</span>
-              <div class="live"><div class="led"></div><span>LIVE</span></div>
-              <div class="caption"><div class="n">Back Yard</div><div class="t">now</div></div>
-              <div class="expand"><span class="icon">fullscreen</span></div>
-            </div>
-            <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.33 0.012 60) 0 14px,oklch(0.29 0.014 55) 14px 28px)">
-              <div class="scrim"></div><span class="ph">garage</span>
-              <div class="live"><div class="led"></div><span>LIVE</span></div>
-              <div class="caption"><div class="n">Garage</div><div class="t">now</div></div>
-              <div class="expand"><span class="icon">fullscreen</span></div>
-            </div>
-            <div class="cam" style="background:repeating-linear-gradient(45deg,oklch(0.34 0.012 290) 0 14px,oklch(0.3 0.014 290) 14px 28px)">
-              <div class="scrim"></div><span class="ph">driveway</span>
-              <div class="live"><div class="led"></div><span>LIVE</span></div>
-              <div class="caption"><div class="n">Driveway</div><div class="t">now</div></div>
-              <div class="expand"><span class="icon">fullscreen</span></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- zones -->
-        <div>
-          <div class="section-head" style="margin-bottom:11px">
-            <h2>Zones</h2>
-            <span class="link">6 sensors</span>
-          </div>
-          <div class="card zones">
-            <div class="zone">
-              <div class="ibadge neutral"><span class="icon fill" style="font-size:20px">lock</span></div>
-              <div class="zname">Front Door</div>
-              <span class="badge secure"><span class="led"></span>Locked</span>
-            </div>
-            <div class="zone">
-              <div class="ibadge warn"><span class="icon fill" style="font-size:20px">garage</span></div>
-              <div class="zname">Garage Door</div>
-              <span class="badge open"><span class="led"></span>Open</span>
-            </div>
-            <div class="zone">
-              <div class="ibadge neutral"><span class="icon" style="font-size:20px">window</span></div>
-              <div class="zname">Windows · 3</div>
-              <span class="badge secure"><span class="led"></span>Closed</span>
-            </div>
-            <div class="zone">
-              <div class="ibadge neutral"><span class="icon" style="font-size:20px">sensors</span></div>
-              <div class="zname">Motion sensors</div>
-              <span class="badge secure"><span class="led"></span>Clear</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- recent activity -->
-        <div>
-          <div class="section-head" style="margin-bottom:13px">
-            <h2>Recent activity</h2>
-          </div>
-          <div class="timeline">
-            <div class="tl-item">
-              <div class="tl-rail"><div class="node" style="background:var(--accent)"></div><div class="line"></div></div>
-              <div class="tl-body"><div class="what">Front door locked</div><div class="when">2 min ago · auto-lock</div></div>
-            </div>
-            <div class="tl-item">
-              <div class="tl-rail"><div class="node" style="background:var(--warn)"></div><div class="line"></div></div>
-              <div class="tl-body"><div class="what">Motion detected · Driveway</div><div class="when">18 min ago · clip saved</div></div>
-            </div>
-            <div class="tl-item">
-              <div class="tl-rail"><div class="node" style="background:var(--warn)"></div><div class="line"></div></div>
-              <div class="tl-body"><div class="what">Garage door opened</div><div class="when">1 hr ago · manual</div></div>
-            </div>
-            <div class="tl-item">
-              <div class="tl-rail"><div class="node" style="background:var(--accent)"></div><div class="line"></div></div>
-              <div class="tl-body"><div class="what">Away mode armed</div><div class="when">3 hr ago · by Alex</div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== PROFILE ===================== -->
-    <section class="screen" id="screen-profile">
-      <div class="pad">
-        <div class="profile-head">
-          <div class="avatar">AL</div>
-          <div style="text-align:center">
-            <div class="name display">Alex Lane</div>
-            <div class="email">alex@home.dev</div>
-          </div>
-        </div>
-        <div class="card settings">
-          <div class="setting"><div class="ibadge accent"><span class="icon fill">home</span></div><div class="label">My home</div><div class="chev"><span class="icon">chevron_right</span></div></div>
-          <div class="setting"><div class="ibadge accent"><span class="icon fill">group</span></div><div class="label">Members &amp; access</div><div class="chev"><span class="icon">chevron_right</span></div></div>
-          <div class="setting"><div class="ibadge accent"><span class="icon fill">notifications</span></div><div class="label">Notifications</div><div class="chev"><span class="icon">chevron_right</span></div></div>
-          <div class="setting"><div class="ibadge accent"><span class="icon fill">tune</span></div><div class="label">Automations</div><div class="chev"><span class="icon">chevron_right</span></div></div>
-          <div class="setting"><div class="ibadge neutral"><span class="icon">help</span></div><div class="label">Help &amp; support</div><div class="chev"><span class="icon">chevron_right</span></div></div>
-        </div>
-        <button class="signout">Sign out</button>
-      </div>
-    </section>
-
-  </div>
-
-  <!-- Bottom nav -->
-  <nav class="bottomnav">
-    <button class="navitem active" data-target="screen-home"><span class="icon">home</span><span class="dot"></span></button>
-    <button class="navitem" data-target="screen-rooms"><span class="icon">grid_view</span><span class="dot"></span></button>
-    <button class="navitem" data-target="screen-security"><span class="icon">videocam</span><span class="dot"></span></button>
-    <button class="navitem" data-target="screen-profile"><span class="icon">person</span><span class="dot"></span></button>
+  <!-- bottom nav -->
+  <nav class="bottomnav" id="bottomnav">
+    <button class="nav-item active" data-target="screen-home"><span class="mi">home</span><span class="dot"></span></button>
+    <button class="nav-item" data-target="screen-rooms"><span class="mi">grid_view</span><span class="dot"></span></button>
+    <button class="nav-item" data-target="screen-security"><span class="mi">videocam</span><span class="dot"></span></button>
+    <button class="nav-item" data-target="screen-profile"><span class="mi">person</span><span class="dot"></span></button>
   </nav>
 </div>
 

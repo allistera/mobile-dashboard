@@ -1,107 +1,140 @@
-/* ===========================================================================
-   Home Dashboard — interactions
-   Tab navigation, room detail, toggles, segmented/chip selection,
-   media play-pause, and a live status-bar clock.
-   =========================================================================== */
-(() => {
+/* =========================================================================
+   Home Dashboard — interaction layer (vanilla JS, no dependencies)
+   Implements the "Home Dashboard.dc.html" Claude Design mock:
+   tab navigation, room drill-down, toggles, single-select groups,
+   media play/pause, thermostat stepper, and a live status-bar clock.
+   ========================================================================= */
+(function () {
   'use strict';
 
-  const app = document.getElementById('app');
-  const screens = Array.from(document.querySelectorAll('.screen'));
-  const navItems = Array.from(document.querySelectorAll('.navitem'));
+  const $  = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  /* --- screen switching ---------------------------------------------------- */
-  // Remembers the last main tab so the room detail's back button can return.
-  let lastTab = 'screen-home';
+  /* ---- live status-bar clock --------------------------------------- */
+  function tick() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, '0');
+    h = h % 12 || 12; // 12-hour, no leading zero (iOS style)
+    const t = `${h}:${m}`;
+    $$('.time').forEach((el) => { el.textContent = t; });
+  }
+  tick();
+  setInterval(tick, 10000);
 
-  function showScreen(id, { immersive = false } = {}) {
-    screens.forEach((s) => s.classList.toggle('active', s.id === id));
-    app.classList.toggle('immersive', immersive);
-    // reset scroll position of the screen we just opened
-    const el = document.getElementById(id);
-    if (el) {
-      const scroller = el.classList.contains('room-detail') ? el.querySelector('.scroll') : el;
-      if (scroller) scroller.scrollTop = 0;
-    }
+  /* ---- bottom-nav tab switching ------------------------------------ */
+  const screens = {
+    'screen-home': $('#screen-home'),
+    'screen-rooms': $('#screen-rooms'),
+    'screen-security': $('#screen-security'),
+    'screen-profile': $('#screen-profile'),
+  };
+  const navItems = $$('#bottomnav .nav-item');
+
+  function showScreen(id) {
+    Object.entries(screens).forEach(([key, el]) => {
+      el.classList.toggle('active', key === id);
+    });
+    navItems.forEach((it) => it.classList.toggle('active', it.dataset.target === id));
+    closeRoom();
+    // reset scroll of the newly shown screen
+    if (screens[id]) screens[id].scrollTop = 0;
   }
 
-  function activateTab(id) {
-    lastTab = id;
-    showScreen(id);
-    navItems.forEach((n) => n.classList.toggle('active', n.dataset.target === id));
-  }
-
-  navItems.forEach((item) => {
-    item.addEventListener('click', () => activateTab(item.dataset.target));
+  navItems.forEach((it) => {
+    it.addEventListener('click', () => showScreen(it.dataset.target));
   });
 
-  /* --- room cards -> room detail ------------------------------------------ */
-  document.querySelectorAll('.room').forEach((room) => {
-    room.addEventListener('click', () => {
-      const name = room.dataset.room || 'Room';
-      const title = document.getElementById('room-title');
-      if (title) title.textContent = name;
-      showScreen('screen-room', { immersive: true });
+  /* ---- single-select groups (scenes / filters / segmented / moods) - */
+  $$('[data-single]').forEach((group) => {
+    const options = $$('button', group);
+    group.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || !options.includes(btn)) return;
+      options.forEach((o) => o.classList.toggle('active', o === btn));
+      // security: reflect chosen mode in the hero title
+      if (group.classList.contains('armseg')) {
+        const mode = $('#arm-mode');
+        if (mode) mode.textContent = btn.textContent.trim() + ' mode';
+      }
     });
   });
 
-  const backBtn = document.querySelector('[data-back]');
-  if (backBtn) backBtn.addEventListener('click', () => activateTab(lastTab));
-
-  /* --- toggle switches ----------------------------------------------------- */
-  document.querySelectorAll('.toggle').forEach((t) => {
-    t.addEventListener('click', () => t.classList.toggle('on'));
-  });
-
-  /* --- single-select groups (chips, segmented controls, moods) ------------- */
-  // Any container with [data-group] makes its direct option children
-  // mutually exclusive. Works for .chips, .seg and .moods.
-  document.querySelectorAll('[data-group]').forEach((group) => {
-    const options = Array.from(group.children).filter((c) =>
-      c.matches('.chip, .opt, .mood')
-    );
-    options.forEach((opt) => {
-      opt.addEventListener('click', () => {
-        options.forEach((o) => {
-          o.classList.remove('active', 'selected');
-          const tick = o.querySelector('.tick');
-          if (tick) tick.remove();
-        });
-        // moods use .selected + a check tick; everything else uses .active
-        if (opt.classList.contains('mood')) {
-          opt.classList.add('selected');
-          if (!opt.querySelector('.tick')) {
-            const tick = document.createElement('div');
-            tick.className = 'tick';
-            tick.innerHTML = '<span class="icon">check</span>';
-            opt.appendChild(tick);
-          }
-        } else {
-          opt.classList.add('active');
-        }
-      });
+  /* ---- toggle tiles (switch + icon state + status text) ------------ */
+  $$('[data-toggle-tile]').forEach((tile) => {
+    const sw = $('.switch', tile);
+    const ic = $('.ic', tile);
+    const stat = $('.stat', tile);
+    if (!sw) return;
+    tile.addEventListener('click', (e) => {
+      // let inner links behave; here the whole tile toggles
+      if (e.target.closest('a')) return;
+      const on = sw.classList.toggle('on');
+      if (ic) { ic.classList.toggle('on', on); ic.classList.toggle('off', !on); }
+      if (stat && stat.dataset.on) stat.textContent = on ? stat.dataset.on : stat.dataset.off;
     });
   });
 
-  /* --- media play / pause -------------------------------------------------- */
-  document.querySelectorAll('[data-media]').forEach((btn) => {
+  /* ---- standalone switches (if any outside tiles) ------------------ */
+  $$('.switch').forEach((sw) => {
+    if (sw.closest('[data-toggle-tile]')) return;
+    sw.addEventListener('click', () => sw.classList.toggle('on'));
+  });
+
+  /* ---- media play / pause ------------------------------------------ */
+  $$('[data-media] .playbtn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const icon = btn.querySelector('.icon');
+      const icon = $('.mi', btn);
       if (!icon) return;
       icon.textContent = icon.textContent.trim() === 'pause' ? 'play_arrow' : 'pause';
     });
   });
 
-  /* --- live clock ---------------------------------------------------------- */
-  const clock = document.getElementById('clock');
-  function tick() {
-    if (!clock) return;
-    const now = new Date();
-    let h = now.getHours();
-    const m = String(now.getMinutes()).padStart(2, '0');
-    h = h % 12 || 12; // 12-hour clock without AM/PM, matching the mock's "9:41"
-    clock.textContent = `${h}:${m}`;
+  /* ---- thermostat stepper (home climate hero) ---------------------- */
+  const setEl = $('#home-set');
+  const up = $('#temp-up');
+  const down = $('#temp-down');
+  function nudge(delta) {
+    if (!setEl) return;
+    let v = parseInt(setEl.textContent, 10) || 21;
+    v = Math.min(30, Math.max(10, v + delta));
+    setEl.textContent = v;
   }
-  tick();
-  setInterval(tick, 10000);
+  if (up) up.addEventListener('click', () => nudge(1));
+  if (down) down.addEventListener('click', () => nudge(-1));
+
+  /* ---- room drill-down --------------------------------------------- */
+  const phone = $('.phone');
+  const roomScreen = $('#screen-room');
+  const roomName = $('#room-name');
+  const roomSub = $('#room-sub');
+  const roomTag = $('#room-tag');
+
+  function openRoom(name, sub) {
+    if (roomName) roomName.textContent = name;
+    if (roomSub) roomSub.textContent = sub;
+    if (roomTag) roomTag.textContent = name.toLowerCase() + ' — wide shot';
+    roomScreen.classList.add('active');
+    phone.classList.add('room-open');
+    const sc = $('.detail-scroll', roomScreen);
+    if (sc) sc.scrollTop = 0;
+  }
+  function closeRoom() {
+    if (roomScreen) roomScreen.classList.remove('active');
+    if (phone) phone.classList.remove('room-open');
+  }
+
+  $$('.roomcard').forEach((card) => {
+    card.addEventListener('click', () => openRoom(card.dataset.room, card.dataset.sub));
+  });
+
+  const back = $('#room-back');
+  const back2 = $('#room-back-2');
+  if (back) back.addEventListener('click', closeRoom);
+  if (back2) back2.addEventListener('click', closeRoom);
+
+  // Escape closes the room detail overlay
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeRoom();
+  });
 })();
