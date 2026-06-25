@@ -10,18 +10,6 @@
   const $  = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  /* ---- live status-bar clock --------------------------------------- */
-  function tick() {
-    const now = new Date();
-    let h = now.getHours();
-    const m = String(now.getMinutes()).padStart(2, '0');
-    h = h % 12 || 12; // 12-hour, no leading zero (iOS style)
-    const t = `${h}:${m}`;
-    $$('.time').forEach((el) => { el.textContent = t; });
-  }
-  tick();
-  setInterval(tick, 10000);
-
   /* ---- bottom-nav tab switching ------------------------------------ */
   const screens = {
     'screen-home': $('#screen-home'),
