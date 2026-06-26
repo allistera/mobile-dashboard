@@ -25,6 +25,7 @@
     });
     navItems.forEach((it) => it.classList.toggle('active', it.dataset.target === id));
     closeRoom();
+    closeHubs();
     // reset scroll of the newly shown screen
     if (screens[id]) screens[id].scrollTop = 0;
   }
@@ -121,8 +122,30 @@
   if (back) back.addEventListener('click', closeRoom);
   if (back2) back2.addEventListener('click', closeRoom);
 
-  // Escape closes the room detail overlay
+  /* ---- Connected hubs subpage (slide-in) --------------------------- */
+  const hubsScreen = $('#screen-hubs');
+  const openHubsBtn = $('#open-hubs');
+  const hubsBack = $('#hubs-back');
+
+  function openHubs() {
+    if (!hubsScreen) return;
+    hubsScreen.classList.add('active');
+    hubsScreen.scrollTop = 0;
+  }
+  function closeHubs() {
+    if (hubsScreen) hubsScreen.classList.remove('active');
+  }
+
+  if (openHubsBtn) {
+    openHubsBtn.addEventListener('click', openHubs);
+    openHubsBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHubs(); }
+    });
+  }
+  if (hubsBack) hubsBack.addEventListener('click', closeHubs);
+
+  // Escape closes the room detail overlay or the hubs subpage
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeRoom();
+    if (e.key === 'Escape') { closeRoom(); closeHubs(); }
   });
 })();

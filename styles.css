@@ -136,13 +136,8 @@ body {
   overflow: hidden auto;
   display: none;
 }
-.screen.active { display: flex; animation: screen-slide .26s ease both; }
+.screen.active { display: flex; }
 .screen::-webkit-scrollbar { width: 0; }
-
-@keyframes screen-slide {
-  from { opacity: 0; transform: translateX(16px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
 
 /* ---- bottom nav ----------------------------------------------------- */
 .bottomnav {
@@ -467,6 +462,23 @@ body {
   display: none;
 }
 #screen-room.active { display: flex; }
+
+/* ---- slide-in subpage (e.g. Connected hubs) ------------------------ */
+.subpage {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-phone);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 14px;
+  overflow: hidden auto;
+  z-index: 15;
+  transform: translateX(100%);
+  transition: transform .28s ease;
+}
+.subpage::-webkit-scrollbar { width: 0; }
+.subpage.active { transform: translateX(0); }
 
 /* room detail owns the full frame: its own action bar replaces the shared
    bottom nav while open */
