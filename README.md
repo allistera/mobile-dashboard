@@ -1,59 +1,90 @@
 # Home Dashboard
 
-A dependency-free, single-page mobile web app implementing the **Home Dashboard.dc.html**
+A **Vue 3** single-page app (JavaScript + JSX) implementing the **Home Dashboard.dc.html**
 [Claude Design](https://claude.ai/design/p/06ddae97-4bed-43a0-8dea-93db4d3d6dd3) project —
-a smart-home control surface.
+a smart-home control surface. Built with Vite, Vue Router, and Pinia.
+
+## Tech stack
+
+- **[Vue 3](https://vuejs.org/)** — components authored as **JSX** render functions
+  (`@vitejs/plugin-vue-jsx`), not single-file components
+- **[Vite](https://vite.dev/)** — dev server and build tooling
+- **[Vue Router](https://router.vuejs.org/)** — one route per screen, with slide/fade transitions
+- **[Pinia](https://pinia.vuejs.org/)** — shared interactive state (`src/stores/dashboard.js`)
+- **[oxlint](https://oxc.rs/docs/guide/usage/linter)** — linter
+- **[oxfmt](https://oxc.rs/docs/guide/usage/formatter)** — formatter (JS/JSX **and** CSS)
 
 ## Screens
 
-The design ships four artboards, reconstructed here as navigable screens inside one phone frame:
+Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 
-- **Home** — greeting + avatar, scene chips (Home / Night / Movie / Away), a heating climate
-  hero with a working ± stepper, a "Running now" list (media + front-door lock), and a grid of
-  quick-control tiles with live toggles.
-- **Rooms** — room count header, filter chips (All / Active / Favorites), and a 6-room grid.
-  Tapping any room opens the room detail.
-- **Room detail (Living Room)** — full-bleed hero photo, ambient brightness dial, warmth
-  segmented control, mood selector, grouped light/climate/media/shade controls, and an
-  "All off / Scenes" action bar. Opened from any room card; back button or `Esc` returns.
-- **Security** — armed-status hero with an Off / Home / Away / Night selector, a 4-camera live
-  grid, a zones list, and a recent-activity timeline.
-- **Profile** — minimal screen so the 4th nav tab (`person`) is functional. Not in the original
-  mock; added for navigation completeness.
+- **Home** (`/`) — greeting + avatar, scene chips (Home / Night / Movie / Away), a heating
+  climate hero with a working ± stepper, a "Running now" list (media + front-door lock), and a
+  grid of quick-control tiles with live toggles.
+- **Rooms** (`/rooms`) — room count header, filter chips (All / Active / Favorites), and a
+  6-room grid. Tapping a room slides to the room detail.
+- **Room detail** (`/rooms/:id`) — full-bleed hero photo (name/sub from the selected room),
+  ambient brightness dial, warmth segmented control, mood selector, grouped
+  light/climate/media/shade controls, and an "All off / Scenes" action bar. Back button,
+  action bar, or `Esc` returns.
+- **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
+  4-camera live grid, a zones list, and a recent-activity timeline.
+- **Profile** (`/profile`) — account header and a settings list. "Connected hubs" slides to a
+  blank `/hubs` subpage.
+- **Connected hubs** (`/hubs`) — slide-in subpage; back button or `Esc` returns to Profile.
 
 ## Interactions
 
 - Bottom-nav tab switching (Home / Rooms / Security / Profile)
-- Room card → room detail drill-down (back button, action bar, or `Esc`)
-- Quick-control tile toggles (switch + icon + status text)
+- Room card → room detail drill-down (slide transition; back button, action bar, or `Esc`)
+- Connected hubs → slide-in subpage (back button or `Esc`)
+- Quick-control tile toggles (switch + icon + status text), persisted in the store
 - Single-select groups: scenes, room filters, warmth, moods, and security mode
   (security mode label updates the armed-status hero)
-- Media play / pause
+- Media play / pause (shared between Home and the room detail)
 - Thermostat ± stepper on the Home climate hero
-- Live status-bar clock
 
 ## Design system
 
 - **Type** — Bricolage Grotesque (display), Plus Jakarta Sans (UI), Material Symbols Rounded (icons)
 - **Palette** — warm off-white surfaces with a purple (`oklch(0.59 0.16 320)`) accent, defined as
-  CSS custom properties in `styles.css`
+  CSS custom properties in `src/assets/styles.css`
 - **Shape** — soft 20–24px card radii, a 54px device-frame radius
 
-## Files
+## Project structure
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | Markup for all screens + the shared phone frame |
-| `styles.css` | Design tokens + component styles |
-| `app.js` | Navigation and interaction layer |
+```
+index.html              Vite entry (mounts #app, loads fonts)
+vite.config.js          Vite + vue + vue-jsx plugins
+src/
+  main.js               createApp → pinia → router → mount
+  App.jsx               phone frame, <RouterView> with transitions, bottom nav
+  router/index.js       routes + reactive transition-name logic
+  stores/dashboard.js   Pinia store (toggles, thermostat, scene, security, media)
+  data/rooms.js         static room catalogue
+  components/           Icon, BottomNav
+  composables/          useEscape
+  views/                Home / Rooms / Security / Profile / RoomDetail / Hubs
+  assets/styles.css     design tokens + component styles
+```
 
 ## Running
 
-No build step. Open `index.html` directly, or serve the folder:
+```sh
+npm install
+npm run dev        # Vite dev server → http://localhost:5173
+npm run build      # production build → dist/
+npm run preview    # serve the production build → http://localhost:4173
+```
+
+### Lint & format
 
 ```sh
-python3 -m http.server 8000   # then visit http://localhost:8000
+npm run lint           # oxlint
+npm run format         # oxfmt (writes in place)
+npm run format:check   # oxfmt --check (CI)
+npm run check          # lint + format check
 ```
 
 On a phone-width viewport the frame goes full-bleed; on desktop it renders as a centered
-device mockup.
+device mockup. Deployed as a Vite SPA on Vercel (see `vercel.json`).
