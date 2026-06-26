@@ -136,8 +136,13 @@ body {
   overflow: hidden auto;
   display: none;
 }
-.screen.active { display: flex; }
+.screen.active { display: flex; animation: screen-slide .26s ease both; }
 .screen::-webkit-scrollbar { width: 0; }
+
+@keyframes screen-slide {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
 
 /* ---- bottom nav ----------------------------------------------------- */
 .bottomnav {
