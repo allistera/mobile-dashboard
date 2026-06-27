@@ -50,10 +50,10 @@ export default defineComponent({
     return () => (
       <section class="screen" id="screen-profile" style="gap:14px">
         <div class="profile-head">
-          <div class="avatar">AL</div>
+          <div class="avatar">AA</div>
           <div style="text-align:center;display:flex;flex-direction:column;gap:10px">
-            <div class="nm">Alex Lane</div>
-            <div class="em">alex@home.io</div>
+            <div class="nm">Allister Antosik</div>
+            <div class="em">allistera@gmail.com</div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">

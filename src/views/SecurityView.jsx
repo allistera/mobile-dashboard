@@ -80,7 +80,7 @@ const activity = [
     sub: "18 min ago · clip saved",
   },
   { id: "c", node: "warn", line: true, title: "Garage door opened", sub: "1 hr ago · manual" },
-  { id: "d", node: "accent", line: false, title: "Away mode armed", sub: "3 hr ago · by Alex" },
+  { id: "d", node: "accent", line: false, title: "Away mode armed", sub: "3 hr ago · by Allister" },
 ];
 
 export default defineComponent({

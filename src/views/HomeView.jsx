@@ -48,7 +48,7 @@ export default defineComponent({
               Welcome home
             </div>
           </div>
-          <div class="avatar">AL</div>
+          <div class="avatar">AA</div>
         </div>
 
         {/* scenes */}
