@@ -64,8 +64,8 @@ export const useDashboardStore = defineStore("dashboard", {
         icon: "lightbulb",
         fill: true,
         on: true,
-        statOn: "3 lights · On",
-        statOff: "3 lights · Off",
+        statOn: "On",
+        statOff: "Off",
         brightness: LIVING_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
         pct: 0, // brightness %, populated by fetchLivingBrightness
       },
