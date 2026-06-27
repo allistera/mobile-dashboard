@@ -34,6 +34,7 @@ export default defineComponent({
       climateArea,
       mediaTitle,
       mediaSource,
+      mediaArt,
       mediaState,
       display,
       tiles,
@@ -153,13 +154,16 @@ export default defineComponent({
           <span class="section-link">See all</span>
         </div>
         <div class="list">
-          {(display.value.media_now_playing_title ||
+          {(display.value.media_now_playing_art ||
+            display.value.media_now_playing_title ||
             display.value.media_now_playing_source ||
             display.value.media_play_state) && (
             <div class="listrow">
-              <div class="thumb">
-                <span>art</span>
-              </div>
+              {display.value.media_now_playing_art && (
+                <div class="thumb">
+                  {mediaArt.value ? <img src={mediaArt.value} alt="" /> : <span>art</span>}
+                </div>
+              )}
               <div class="meta">
                 {display.value.media_now_playing_title && (
                   <div

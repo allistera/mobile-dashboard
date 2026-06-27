@@ -70,6 +70,18 @@ elements:
       at a room-named entity to fix the label.
 
   # --- running now: media -----------------------------------------------
+  - id: media_now_playing_art
+    label: Album/show artwork thumbnail
+    location: running-now list · first ".listrow" ".thumb"
+    domain: media_player
+    entity: media_player.apple_tv
+    value: attributes.entity_picture
+    display: true
+    notes: >-
+      entity_picture is a token-signed path on the HA instance; resolveImageUrl
+      prepends the base URL. Rendered as an <img> that covers the fixed 50×50
+      rounded thumb, falling back to the "art" placeholder swatch when absent.
+
   - id: media_now_playing_title
     label: Track title ("Golden Hour")
     location: running-now list · first ".listrow" ".t"
@@ -131,9 +143,7 @@ elements:
     location: tiles grid · "Living Room"
     domain: light
     entities:
-      - light.living_room_1
-      - light.living_room_2
-      - light.living_room_3
+      - light.living_room
     value: derived
     derive: >-
       tile is "on" if any grouped light is on; stat counts total fixtures and
@@ -186,4 +196,3 @@ not_state_backed:
   - Greeting eyebrow ("Good evening") — derive from local time of day.
   - Heading ("Welcome home") — static copy.
   - Avatar initials ("AL") — from the user profile, not a device.
-  - Album-art thumbnail swatch — decorative placeholder.

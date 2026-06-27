@@ -55,6 +55,18 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
+/* Resolve an entity_picture / media image to an absolute URL the browser can
+   load directly. HA serves these as token-signed paths (e.g.
+   /api/media_player_proxy/...?token=...), so no auth header is needed — we just
+   prepend the configured base URL. Already-absolute URLs pass through. */
+export function resolveImageUrl(path) {
+  if (!path) return "";
+  if (/^https?:\/\//.test(path)) return path;
+  const config = getConfig();
+  if (!config) return "";
+  return `${config.url}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
 /* Resolve a home.yaml `value:` path against a fetched state object:
    "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */
 export function readValue(stateObj, path = "state") {

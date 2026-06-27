@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { callService, fetchState, readValue } from "../services/homeAssistant.js";
+import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
 import { homeDisplay } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
@@ -40,6 +40,7 @@ export const useDashboardStore = defineStore("dashboard", {
     // home "Running now" media row (media_player.apple_tv)
     mediaTitle: "Golden Hour",
     mediaSource: "Kitchen speakers",
+    mediaArt: "", // resolved entity_picture URL; "" falls back to the placeholder
     mediaState: "playing", // playing | paused | idle
     isPlaying: true, // room-detail media card transport (local-only)
     // Per-element visibility, sourced directly from home-assistant/home.yaml
@@ -171,6 +172,7 @@ export const useDashboardStore = defineStore("dashboard", {
         const source = readValue(state, "attributes.friendly_name");
         if (title != null) this.mediaTitle = String(title);
         if (source != null) this.mediaSource = String(source);
+        this.mediaArt = resolveImageUrl(readValue(state, "attributes.entity_picture"));
         if (Date.now() - mediaEditedAt < MEDIA_GUARD_MS) return;
         if (state.state) this.mediaState = state.state;
       } catch {

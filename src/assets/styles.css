@@ -447,6 +447,14 @@ body {
   color: #fff;
   opacity: 0.85;
 }
+/* Real artwork fills the fixed thumb, keeping its size + rounded-square shape. */
+.listrow .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
 .listrow .meta {
   flex: 1;
   min-width: 0;
