@@ -66,6 +66,8 @@ body {
   text-rendering: optimizeLegibility;
   background: var(--bg-page);
   min-height: 100dvh;
+  /* keep the dashboard fixed: no double-tap zoom, only scroll/tap gestures */
+  touch-action: manipulation;
 }
 
 /* Material Symbols helper */
