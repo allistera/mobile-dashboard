@@ -111,7 +111,7 @@ elements:
     domain: lock
     entity: lock.front_door
     value: state
-    display: true
+    display: false
     notes: >-
       state is locked | unlocked. display controls the "Locked" text and the
       "Secured" badge.
@@ -123,7 +123,7 @@ elements:
     entity: lock.front_door
     value: derived
     derive: now() - entity.last_changed, formatted as a relative duration.
-    display: true
+    display: false
 
   # --- quick controls tiles ---------------------------------------------
   - id: tile_living_lights
