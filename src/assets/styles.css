@@ -465,6 +465,43 @@ body {
   margin-top: 1px;
 }
 
+/* ---- marquee (scroll a label only when it overflows) ---------------- */
+.marquee {
+  overflow: hidden;
+}
+.marquee__inner {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* `is-scrolling` is toggled by useMarquee only when the text overflows. */
+.marquee.is-scrolling .marquee__inner {
+  max-width: none;
+  overflow: visible;
+  animation: marquee-scroll var(--marquee-duration, 8s) linear infinite alternate;
+}
+@keyframes marquee-scroll {
+  0%,
+  8% {
+    transform: translateX(0);
+  }
+  92%,
+  100% {
+    transform: translateX(calc(-1 * var(--marquee-distance, 0px)));
+  }
+}
+/* Respect reduced-motion: fall back to a static ellipsis instead of scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee.is-scrolling .marquee__inner {
+    max-width: 100%;
+    overflow: hidden;
+    animation: none;
+  }
+}
+
 .listrow .iconcell {
   width: 46px;
   height: 46px;

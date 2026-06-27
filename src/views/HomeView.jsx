@@ -2,6 +2,7 @@ import { computed, defineComponent, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
+import { useMarquee } from "../composables/useMarquee.js";
 import Icon from "../components/Icon.jsx";
 
 const scenes = [
@@ -37,6 +38,11 @@ export default defineComponent({
       tiles,
     } = storeToRefs(store);
     const chiprow = useDragScroll();
+    const {
+      container: titleBox,
+      content: titleInner,
+      overflowing: titleScrolling,
+    } = useMarquee(mediaTitle);
 
     const hvac = computed(
       () =>
@@ -151,7 +157,14 @@ export default defineComponent({
               <span>art</span>
             </div>
             <div class="meta">
-              <div class="t">{mediaTitle.value}</div>
+              <div
+                class={["t", "marquee", { "is-scrolling": titleScrolling.value }]}
+                ref={titleBox}
+              >
+                <span class="marquee__inner" ref={titleInner}>
+                  {mediaTitle.value}
+                </span>
+              </div>
               <div class="s">{mediaSource.value}</div>
             </div>
             <div class="media-ctrls">
