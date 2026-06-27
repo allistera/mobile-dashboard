@@ -146,10 +146,11 @@ elements:
     value: attributes.brightness
     brightness: true
     notes: >-
-      brightness: true makes this light tile render as a read-only fill bar
-      (exactly like the blinds tile) instead of the on/off toggle. Wired via
-      fetchLivingBrightness — light.brightness (0-255) → %, 0 when the light is
-      off. Only applies when domain is light.
+      brightness: true makes this light tile show a blinds-style fill bar with
+      the brightness % while the light is on; when off it shows the normal on/off
+      toggle so it can be switched back on. The toggle calls light.turn_on /
+      turn_off (toggleLivingLight); brightness is read via fetchLivingBrightness
+      (light.brightness 0-255 → %). Only applies when domain is light.
 
   - id: tile_front_door
     label: Front Door tile (on/off + "Locked · Secure")

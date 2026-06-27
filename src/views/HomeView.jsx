@@ -69,22 +69,36 @@ export default defineComponent({
       onUnmounted(() => clearInterval(timer));
     });
 
-    // Brightness tiles render as a blinds-style fill bar (read-only) showing the
-    // light's level; everything else is the standard on/off toggle tile.
+    // Brightness tiles keep the on/off toggle, but swap the stat line for a
+    // blinds-style fill bar (with %) while the light is on; everything else is
+    // the standard on/off toggle tile.
     const renderTile = (tile) =>
       tile.brightness ? (
-        <div class="tile" key={tile.id}>
+        <div class="tile" key={tile.id} onClick={() => store.toggleLivingLight()}>
           <div class="row-between">
             <div class={["ic", tile.on ? "on" : "off"]}>
               <Icon name={tile.icon} fill={tile.fill} />
             </div>
-            <span class="pct">{tile.pct}%</span>
+            <button
+              type="button"
+              class={["switch", { on: tile.on }]}
+              aria-label={`Toggle ${tile.name}`}
+            >
+              <span class="knob"></span>
+            </button>
           </div>
           <div style="display:flex;flex-direction:column;gap:7px">
-            <div class="name">{tile.name}</div>
-            <div class="track">
-              <div class="fill" style={`width:${tile.pct}%`}></div>
+            <div class="row-between">
+              <div class="name">{tile.name}</div>
+              {tile.on && <span class="pct">{tile.pct}%</span>}
             </div>
+            {tile.on ? (
+              <div class="track">
+                <div class="fill" style={`width:${tile.pct}%`}></div>
+              </div>
+            ) : (
+              <div class="stat">{tile.statOff}</div>
+            )}
           </div>
         </div>
       ) : (

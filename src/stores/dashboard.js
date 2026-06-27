@@ -28,6 +28,8 @@ const LIVING_LIGHTS_SPEC = homeElements.tile_living_lights ?? {};
 const LIVING_LIGHTS_ENTITY = "light.living_room";
 const LIVING_LIGHTS_BRIGHTNESS =
   LIVING_LIGHTS_SPEC.domain === "light" && LIVING_LIGHTS_SPEC.brightness === true;
+const LIVING_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
+let livingEditedAt = 0;
 
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
@@ -189,15 +191,18 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
-    /* Pull the Living Room light's on/off + brightness for the tile's fill bar.
-       brightness (0-255) is null when off, so the bar reads 0% then. No-op
-       unless the spec enabled the brightness slider for this tile. */
+    /* Pull the Living Room light's on/off + brightness for the tile. The fill
+       bar shows the brightness % while the light is on; when off the tile shows
+       the on/off toggle instead. No-op unless the spec enabled brightness for
+       this tile. Skips the update briefly after a local toggle so a poll can't
+       revert it mid-write. */
     async fetchLivingBrightness() {
       if (!LIVING_LIGHTS_BRIGHTNESS) return;
       const tile = this.tiles.find((t) => t.id === "living");
       if (!tile) return;
       try {
         const state = await fetchState(LIVING_LIGHTS_ENTITY);
+        if (Date.now() - livingEditedAt < LIVING_GUARD_MS) return;
         tile.on = state.state === "on";
         const brightness = Number(state.attributes?.brightness);
         tile.pct =
@@ -205,6 +210,19 @@ export const useDashboardStore = defineStore("dashboard", {
       } catch {
         // not connected / offline — keep current values
       }
+    },
+    /* Turn the Living Room light on/off, optimistically, then tell HA. */
+    toggleLivingLight() {
+      const tile = this.tiles.find((t) => t.id === "living");
+      if (!tile) return;
+      tile.on = !tile.on;
+      if (!tile.on) tile.pct = 0; // off → empty the bar immediately
+      livingEditedAt = Date.now();
+      callService("light", tile.on ? "turn_on" : "turn_off", {
+        entity_id: LIVING_LIGHTS_ENTITY,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
     },
     /* Play/pause the real media player, optimistically flipping the icon. */
     toggleMediaPlayer() {
