@@ -49,39 +49,57 @@ elements:
     label: Heating/cooling label ("HEATING")
     location: climate hero · ".label"
     domain: climate
-    entity: climate.living_room
+    entity: climate.wireless_temperature_sensor_x
     value: attributes.hvac_action
-    notes: hvac_action is heating | cooling | idle | off — drives the label + icon.
+    notes: >-
+      hvac_action is heating | cooling | idle | off — drives the label + icon.
+      NOTE: this entity does NOT report hvac_action, so fetchClimateStatus falls
+      back to the hvac mode (entity state: off | heat). Wired in
+      src/stores/dashboard.js + HomeView hvacLabels.
 
   - id: climate_area_name
     label: Zone name ("· Living Room")
     location: climate hero · ".sub"
     domain: climate
-    entity: climate.living_room
+    entity: climate.wireless_temperature_sensor_x
     value: attributes.friendly_name
+    notes: >-
+      Wired via fetchClimateStatus. This entity's friendly_name is "Wireless
+      Temperature Sensor X", so the sub line currently reads "· Wireless
+      Temperature Sensor X" rather than a room name — rename the entity or point
+      at a room-named entity to fix the label.
 
   # --- running now: media -----------------------------------------------
   - id: media_now_playing_title
     label: Track title ("Golden Hour")
     location: running-now list · first ".listrow" ".t"
     domain: media_player
-    entity: media_player.kitchen
+    entity: media_player.apple_tv
     value: attributes.media_title
+    notes: >-
+      Wired via fetchMedia. media_title is absent when nothing is playing, in
+      which case the row keeps its last/placeholder title. Long titles truncate
+      with an ellipsis.
 
   - id: media_now_playing_source
     label: Source/speaker label ("Kitchen speakers")
     location: running-now list · first ".listrow" ".s"
     domain: media_player
-    entity: media_player.kitchen
+    entity: media_player.apple_tv
     value: attributes.friendly_name
+    notes: friendly_name of this entity is "Apple TV".
 
   - id: media_play_state
     label: Play/pause icon
     location: running-now list · ".playbtn" icon
     domain: media_player
-    entity: media_player.kitchen
+    entity: media_player.apple_tv
     value: state
-    notes: state is playing | paused | idle — picks pause vs play_arrow icon.
+    notes: >-
+      state is playing | paused | idle — picks pause vs play_arrow icon.
+      Bidirectional: the play button calls media_player.media_play_pause
+      (toggleMediaPlayer). The skip_previous/skip_next icons are still
+      decorative — not wired.
 
   # --- running now: front door activity ---------------------------------
   - id: front_door_lock_state

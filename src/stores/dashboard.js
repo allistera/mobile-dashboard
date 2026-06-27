@@ -13,6 +13,13 @@ const SET_TEMP_ENTITY = "input_number.heating_target_temperature";
 const SET_TEMP_GUARD_MS = 6000; // ignore polled value briefly after a local edit
 let setTempEditedAt = 0;
 
+/* Live HA mappings for the climate hero status + "Running now" media row.
+   Spec: home-assistant/home.yaml → climate_action, climate_area_name, media_*. */
+const CLIMATE_STATUS_ENTITY = "climate.wireless_temperature_sensor_x";
+const MEDIA_ENTITY = "media_player.apple_tv";
+const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
+let mediaEditedAt = 0;
+
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
    it survives navigation between screens. */
@@ -26,7 +33,14 @@ export const useDashboardStore = defineStore("dashboard", {
     scene: "home", // home | night | movie | away
     roomFilter: "all", // all | active | favorites
     securityMode: "Away", // Off | Home | Away | Night
-    isPlaying: true, // shared media transport (home list + room detail)
+    // climate hero status (climate.wireless_temperature_sensor_x)
+    climateAction: "heat", // hvac_action if reported, else hvac_mode (entity state)
+    climateArea: "Living Room", // climate entity friendly_name
+    // home "Running now" media row (media_player.apple_tv)
+    mediaTitle: "Golden Hour",
+    mediaSource: "Kitchen speakers",
+    mediaState: "playing", // playing | paused | idle
+    isPlaying: true, // room-detail media card transport (local-only)
     tiles: [
       {
         id: "living",
@@ -124,6 +138,46 @@ export const useDashboardStore = defineStore("dashboard", {
       callService("input_number", "set_value", {
         entity_id: SET_TEMP_ENTITY,
         value: this.setTemp,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    },
+    /* Pull the climate hero status (the "HEATING" label + zone name) from HA.
+       Prefers hvac_action; falls back to the hvac mode for thermostats (like
+       this one) that don't report an action attribute. */
+    async fetchClimateStatus() {
+      try {
+        const state = await fetchState(CLIMATE_STATUS_ENTITY);
+        const action = state.attributes?.hvac_action ?? state.state;
+        if (action) this.climateAction = String(action);
+        const area = readValue(state, "attributes.friendly_name");
+        if (area) this.climateArea = String(area);
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Pull the "Running now" media row (title, source, play state) from HA.
+       Guards the play state briefly after a tap so a poll can't flip the icon
+       back while media_play_pause is still propagating. */
+    async fetchMedia() {
+      try {
+        const state = await fetchState(MEDIA_ENTITY);
+        const title = readValue(state, "attributes.media_title");
+        const source = readValue(state, "attributes.friendly_name");
+        if (title != null) this.mediaTitle = String(title);
+        if (source != null) this.mediaSource = String(source);
+        if (Date.now() - mediaEditedAt < MEDIA_GUARD_MS) return;
+        if (state.state) this.mediaState = state.state;
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Play/pause the real media player, optimistically flipping the icon. */
+    toggleMediaPlayer() {
+      this.mediaState = this.mediaState === "playing" ? "paused" : "playing";
+      mediaEditedAt = Date.now();
+      callService("media_player", "media_play_pause", {
+        entity_id: MEDIA_ENTITY,
       }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });

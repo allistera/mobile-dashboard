@@ -1,4 +1,4 @@
-import { defineComponent, onMounted, onUnmounted } from "vue";
+import { computed, defineComponent, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
@@ -11,19 +11,49 @@ const scenes = [
   { id: "away", icon: "logout", label: "Away" },
 ];
 
+// Climate hero label + icon per hvac_action (or hvac_mode fallback).
+const hvacLabels = {
+  heating: { text: "HEATING", icon: "mode_heat" },
+  heat: { text: "HEATING", icon: "mode_heat" },
+  cooling: { text: "COOLING", icon: "ac_unit" },
+  cool: { text: "COOLING", icon: "ac_unit" },
+  idle: { text: "IDLE", icon: "thermostat" },
+  off: { text: "OFF", icon: "power_settings_new" },
+};
+
 export default defineComponent({
   name: "HomeView",
   setup() {
     const store = useDashboardStore();
-    const { scene, setTemp, currentTemp, isPlaying, tiles } = storeToRefs(store);
+    const {
+      scene,
+      setTemp,
+      currentTemp,
+      climateAction,
+      climateArea,
+      mediaTitle,
+      mediaSource,
+      mediaState,
+      tiles,
+    } = storeToRefs(store);
     const chiprow = useDragScroll();
 
-    // Pull the live climate values from Home Assistant, then refresh them
-    // periodically so the hero numbers track the real readings.
+    const hvac = computed(
+      () =>
+        hvacLabels[climateAction.value] ?? {
+          text: String(climateAction.value).toUpperCase(),
+          icon: "thermostat",
+        },
+    );
+
+    // Pull the live home values from Home Assistant, then refresh them
+    // periodically so the hero + running-now rows track real device state.
     onMounted(() => {
       const refresh = () => {
         store.fetchCurrentTemp();
         store.fetchSetTemp();
+        store.fetchClimateStatus();
+        store.fetchMedia();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
@@ -82,11 +112,13 @@ export default defineComponent({
         <div class="card climate-hero" style="border-radius:24px">
           <div>
             <div class="label">
-              <Icon name="mode_heat" fill />
-              HEATING
+              <Icon name={hvac.value.icon} fill />
+              {hvac.value.text}
             </div>
             <div class="temp">{currentTemp.value}°</div>
-            <div class="sub">Set to {setTemp.value}° · Living Room</div>
+            <div class="sub">
+              Set to {setTemp.value}° · {climateArea.value}
+            </div>
           </div>
           <div class="stepper">
             <button
@@ -119,8 +151,8 @@ export default defineComponent({
               <span>art</span>
             </div>
             <div class="meta">
-              <div class="t">Golden Hour</div>
-              <div class="s">Kitchen speakers</div>
+              <div class="t">{mediaTitle.value}</div>
+              <div class="s">{mediaSource.value}</div>
             </div>
             <div class="media-ctrls">
               <Icon name="skip_previous" />
@@ -128,9 +160,9 @@ export default defineComponent({
                 type="button"
                 class="playbtn"
                 aria-label="Play or pause"
-                onClick={() => store.toggleMedia()}
+                onClick={() => store.toggleMediaPlayer()}
               >
-                <Icon name={isPlaying.value ? "pause" : "play_arrow"} fill />
+                <Icon name={mediaState.value === "playing" ? "pause" : "play_arrow"} fill />
               </button>
               <Icon name="skip_next" />
             </div>
