@@ -69,12 +69,50 @@ export default defineComponent({
       onUnmounted(() => clearInterval(timer));
     });
 
-    // Brightness tiles keep the on/off toggle, but swap the stat line for a
-    // blinds-style fill bar (with %) while the light is on; everything else is
-    // the standard on/off toggle tile.
+    // Drag/click the brightness bar to set the light's level. Pointer capture
+    // keeps tracking the drag even if it leaves the bar; HA is written on
+    // release (previewLivingBrightness is visual-only during the drag).
+    const onBrightnessPointer = (event) => {
+      const el = event.currentTarget;
+      let pct = 0;
+      const apply = (clientX) => {
+        const rect = el.getBoundingClientRect();
+        const ratio = rect.width ? (clientX - rect.left) / rect.width : 0;
+        pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+        store.previewLivingBrightness(pct);
+      };
+      el.setPointerCapture?.(event.pointerId);
+      apply(event.clientX);
+      const move = (e) => apply(e.clientX);
+      const end = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", end);
+        el.removeEventListener("pointercancel", end);
+        store.setLivingBrightness(pct);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    };
+
+    const onBrightnessKey = (tile) => (event) => {
+      const delta =
+        event.key === "ArrowRight" || event.key === "ArrowUp"
+          ? 5
+          : event.key === "ArrowLeft" || event.key === "ArrowDown"
+            ? -5
+            : 0;
+      if (!delta) return;
+      event.preventDefault();
+      store.setLivingBrightness(tile.pct + delta);
+    };
+
+    // Brightness tiles keep the on/off toggle (on the switch), and while the
+    // light is on swap the stat line for a draggable fill bar; everything else
+    // is the standard whole-tile on/off toggle.
     const renderTile = (tile) =>
       tile.brightness ? (
-        <div class="tile" key={tile.id} onClick={() => store.toggleLivingLight()}>
+        <div class="tile" key={tile.id}>
           <div class="row-between">
             <div class={["ic", tile.on ? "on" : "off"]}>
               <Icon name={tile.icon} fill={tile.fill} />
@@ -83,6 +121,7 @@ export default defineComponent({
               type="button"
               class={["switch", { on: tile.on }]}
               aria-label={`Toggle ${tile.name}`}
+              onClick={() => store.toggleLivingLight()}
             >
               <span class="knob"></span>
             </button>
@@ -93,8 +132,20 @@ export default defineComponent({
               {tile.on && <span class="pct">{tile.pct}%</span>}
             </div>
             {tile.on ? (
-              <div class="track">
-                <div class="fill" style={`width:${tile.pct}%`}></div>
+              <div
+                class="brightness-slider"
+                role="slider"
+                tabindex="0"
+                aria-label={`${tile.name} brightness`}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={tile.pct}
+                onPointerdown={onBrightnessPointer}
+                onKeydown={onBrightnessKey(tile)}
+              >
+                <div class="track">
+                  <div class="fill" style={`width:${tile.pct}%`}></div>
+                </div>
               </div>
             ) : (
               <div class="stat">{tile.statOff}</div>

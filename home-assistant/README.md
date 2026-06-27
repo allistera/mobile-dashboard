@@ -49,10 +49,10 @@ element's `display` flag — see below.
   dashboard store. Edit the YAML and the change takes effect on rebuild / HMR —
   no code edit needed. A "Running now" row hides entirely once all of its fields
   are hidden.
-- `brightness: true` — for a `light` tile, show a blinds-style fill bar with the
-  light's brightness % while it's on, and the on/off toggle while it's off (the
-  toggle switches the light via HA). Honoured at runtime via
-  `src/data/homeSpec.js` → the dashboard store.
+- `brightness: true` — for a `light` tile, show a draggable fill bar that sets
+  the light's brightness % while it's on (drag/click writes `brightness_pct` to
+  HA), plus an on/off toggle switch (shown alone while the light is off).
+  Honoured at runtime via `src/data/homeSpec.js` → the dashboard store.
 
 `entity` / `entities` values are **placeholders** — set them to your own
 entity_ids when wiring.

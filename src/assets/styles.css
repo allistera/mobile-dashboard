@@ -665,6 +665,15 @@ body {
   background: var(--accent);
 }
 
+/* Draggable brightness bar: enlarge the touch target around the 6px track
+   without shifting it (negative margin cancels the padding in layout flow). */
+.brightness-slider {
+  margin-top: -8px;
+  padding: 8px 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
 /* ---- rooms grid ----------------------------------------------------- */
 .rooms {
   display: grid;

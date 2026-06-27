@@ -211,7 +211,8 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
-    /* Turn the Living Room light on/off, optimistically, then tell HA. */
+    /* Turn the Living Room light on/off, optimistically, then tell HA. Turning
+       on with no brightness lets HA restore the light's previous level. */
     toggleLivingLight() {
       const tile = this.tiles.find((t) => t.id === "living");
       if (!tile) return;
@@ -221,6 +222,32 @@ export const useDashboardStore = defineStore("dashboard", {
       callService("light", tile.on ? "turn_on" : "turn_off", {
         entity_id: LIVING_LIGHTS_ENTITY,
       }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    },
+    /* Move the brightness bar while dragging — visual only, no HA write yet. */
+    previewLivingBrightness(pct) {
+      const tile = this.tiles.find((t) => t.id === "living");
+      if (!tile) return;
+      tile.pct = Math.min(100, Math.max(0, Math.round(pct)));
+      tile.on = true;
+      livingEditedAt = Date.now();
+    },
+    /* Commit a brightness level to HA (light.turn_on with brightness_pct; 0
+       turns it off). Called on release / keyboard adjust. */
+    setLivingBrightness(pct) {
+      const tile = this.tiles.find((t) => t.id === "living");
+      if (!tile) return;
+      const value = Math.min(100, Math.max(0, Math.round(pct)));
+      tile.pct = value;
+      tile.on = value > 0;
+      livingEditedAt = Date.now();
+      const service = value > 0 ? "turn_on" : "turn_off";
+      const data =
+        value > 0
+          ? { entity_id: LIVING_LIGHTS_ENTITY, brightness_pct: value }
+          : { entity_id: LIVING_LIGHTS_ENTITY };
+      callService("light", service, data).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     },
