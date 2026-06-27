@@ -1,6 +1,7 @@
 import { defineComponent } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
+import { useDragScroll } from "../composables/useDragScroll.js";
 import Icon from "../components/Icon.jsx";
 
 const scenes = [
@@ -15,6 +16,7 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
     const { scene, setTemp, currentTemp, isPlaying, tiles } = storeToRefs(store);
+    const chiprow = useDragScroll();
 
     const renderTile = (tile) => (
       <div class="tile" key={tile.id} onClick={() => store.toggleTile(tile.id)}>
@@ -50,7 +52,7 @@ export default defineComponent({
         </div>
 
         {/* scenes */}
-        <div class="chiprow">
+        <div class="chiprow" ref={chiprow}>
           {scenes.map((item) => (
             <button
               key={item.id}

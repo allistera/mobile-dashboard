@@ -305,6 +305,13 @@ body {
   gap: 9px;
   overflow-x: auto;
   flex-shrink: 0;
+  /* swipe on touch, click-drag on desktop (see useDragScroll) */
+  cursor: grab;
+  user-select: none;
+  overscroll-behavior-x: contain;
+}
+.chiprow:active {
+  cursor: grabbing;
 }
 .chiprow::-webkit-scrollbar {
   height: 0;
