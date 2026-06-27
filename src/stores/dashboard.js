@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue } from "../services/homeAssistant.js";
+import { homeDisplay } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -41,17 +42,10 @@ export const useDashboardStore = defineStore("dashboard", {
     mediaSource: "Kitchen speakers",
     mediaState: "playing", // playing | paused | idle
     isPlaying: true, // room-detail media card transport (local-only)
-    // Per-field visibility for the "Running now" rows. Mirrors the `display:`
-    // flags in home-assistant/home.yaml (that YAML is the spec; this is the
-    // runtime source until it's imported). Set false to hide a field; a row
-    // hides entirely once all of its fields are hidden.
-    display: {
-      media_now_playing_title: true,
-      media_now_playing_source: true,
-      media_play_state: true,
-      front_door_lock_state: true,
-      front_door_last_changed: true,
-    },
+    // Per-element visibility, sourced directly from home-assistant/home.yaml
+    // (element id → boolean). Set `display: false` on an element in that YAML to
+    // hide it; a running-now row hides entirely once all its fields are hidden.
+    display: { ...homeDisplay },
     tiles: [
       {
         id: "living",

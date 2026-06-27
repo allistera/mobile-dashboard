@@ -4,8 +4,10 @@ One YAML file per app page. Each file lists the UI elements that need a Home
 Assistant **state** (or attribute) to display a real value, so they can later be
 wired to live data instead of the current hard-coded design values.
 
-These files are **descriptive only** — nothing imports them yet. They are the
-spec for a future wiring step.
+These files are mostly **descriptive** — they document which entity/value backs
+each element so it can be wired to live data. One part is already consumed at
+runtime: `home.yaml` is imported (via a Vite YAML loader) to drive each
+element's `display` flag — see below.
 
 ## File per page
 
@@ -41,9 +43,11 @@ spec for a future wiring step.
   the inputs.
 
 - `display: false` — hide this element in the UI (default when omitted is
-  `true`). For the home "Running now" rows this is honoured at runtime (mirrored
-  in `src/stores/dashboard.js` → `display`); a row hides entirely once all of
-  its fields are hidden.
+  `true`). For `home.yaml` this is honoured at runtime: the spec is imported and
+  reduced to an id → boolean map in `src/data/homeSpec.js`, which seeds the
+  dashboard store. Edit the YAML and the change takes effect on rebuild / HMR —
+  no code edit needed. A "Running now" row hides entirely once all of its fields
+  are hidden.
 
 `entity` / `entities` values are **placeholders** — set them to your own
 entity_ids when wiring.
