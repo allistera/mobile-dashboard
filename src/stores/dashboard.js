@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
-import { homeDisplay } from "../data/homeSpec.js";
+import { homeDisplay, homeElements } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -20,6 +20,14 @@ const CLIMATE_STATUS_ENTITY = "climate.wireless_temperature_sensor_x";
 const MEDIA_ENTITY = "media_player.apple_tv";
 const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
 let mediaEditedAt = 0;
+
+/* Living Room lights tile. When the spec marks a light tile with `brightness:
+   true` it renders as a blinds-style fill bar showing the light's brightness %
+   (light.brightness is 0-255). Spec: home-assistant/home.yaml → tile_living_lights. */
+const LIVING_LIGHTS_SPEC = homeElements.tile_living_lights ?? {};
+const LIVING_LIGHTS_ENTITY = "light.living_room";
+const LIVING_LIGHTS_BRIGHTNESS =
+  LIVING_LIGHTS_SPEC.domain === "light" && LIVING_LIGHTS_SPEC.brightness === true;
 
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
@@ -56,6 +64,8 @@ export const useDashboardStore = defineStore("dashboard", {
         on: true,
         statOn: "3 lights · On",
         statOff: "3 lights · Off",
+        brightness: LIVING_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
+        pct: 0, // brightness %, populated by fetchLivingBrightness
       },
       {
         id: "door",
@@ -175,6 +185,23 @@ export const useDashboardStore = defineStore("dashboard", {
         this.mediaArt = resolveImageUrl(readValue(state, "attributes.entity_picture"));
         if (Date.now() - mediaEditedAt < MEDIA_GUARD_MS) return;
         if (state.state) this.mediaState = state.state;
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Pull the Living Room light's on/off + brightness for the tile's fill bar.
+       brightness (0-255) is null when off, so the bar reads 0% then. No-op
+       unless the spec enabled the brightness slider for this tile. */
+    async fetchLivingBrightness() {
+      if (!LIVING_LIGHTS_BRIGHTNESS) return;
+      const tile = this.tiles.find((t) => t.id === "living");
+      if (!tile) return;
+      try {
+        const state = await fetchState(LIVING_LIGHTS_ENTITY);
+        tile.on = state.state === "on";
+        const brightness = Number(state.attributes?.brightness);
+        tile.pct =
+          tile.on && Number.isFinite(brightness) ? Math.round((brightness / 255) * 100) : 0;
       } catch {
         // not connected / offline — keep current values
       }

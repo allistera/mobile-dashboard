@@ -62,32 +62,51 @@ export default defineComponent({
         store.fetchSetTemp();
         store.fetchClimateStatus();
         store.fetchMedia();
+        store.fetchLivingBrightness();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
       onUnmounted(() => clearInterval(timer));
     });
 
-    const renderTile = (tile) => (
-      <div class="tile" key={tile.id} onClick={() => store.toggleTile(tile.id)}>
-        <div class="row-between">
-          <div class={["ic", tile.on ? "on" : "off"]}>
-            <Icon name={tile.icon} fill={tile.fill} />
+    // Brightness tiles render as a blinds-style fill bar (read-only) showing the
+    // light's level; everything else is the standard on/off toggle tile.
+    const renderTile = (tile) =>
+      tile.brightness ? (
+        <div class="tile" key={tile.id}>
+          <div class="row-between">
+            <div class={["ic", tile.on ? "on" : "off"]}>
+              <Icon name={tile.icon} fill={tile.fill} />
+            </div>
+            <span class="pct">{tile.pct}%</span>
           </div>
-          <button
-            type="button"
-            class={["switch", { on: tile.on }]}
-            aria-label={`Toggle ${tile.name}`}
-          >
-            <span class="knob"></span>
-          </button>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="name">{tile.name}</div>
+            <div class="track">
+              <div class="fill" style={`width:${tile.pct}%`}></div>
+            </div>
+          </div>
         </div>
-        <div>
-          <div class="name">{tile.name}</div>
-          <div class="stat">{tile.on ? tile.statOn : tile.statOff}</div>
+      ) : (
+        <div class="tile" key={tile.id} onClick={() => store.toggleTile(tile.id)}>
+          <div class="row-between">
+            <div class={["ic", tile.on ? "on" : "off"]}>
+              <Icon name={tile.icon} fill={tile.fill} />
+            </div>
+            <button
+              type="button"
+              class={["switch", { on: tile.on }]}
+              aria-label={`Toggle ${tile.name}`}
+            >
+              <span class="knob"></span>
+            </button>
+          </div>
+          <div>
+            <div class="name">{tile.name}</div>
+            <div class="stat">{tile.on ? tile.statOn : tile.statOff}</div>
+          </div>
         </div>
-      </div>
-    );
+      );
 
     return () => (
       <section class="screen" id="screen-home">

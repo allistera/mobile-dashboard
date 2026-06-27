@@ -139,15 +139,17 @@ elements:
 
   # --- quick controls tiles ---------------------------------------------
   - id: tile_living_lights
-    label: Living Room lights tile (on/off + "3 lights · On")
+    label: Living Room lights tile (brightness % + fill bar)
     location: tiles grid · "Living Room"
     domain: light
-    entities:
-      - light.living_room
-    value: derived
-    derive: >-
-      tile is "on" if any grouped light is on; stat counts total fixtures and
-      how many are on ("3 lights · On").
+    entity: light.living_room
+    value: attributes.brightness
+    brightness: true
+    notes: >-
+      brightness: true makes this light tile render as a read-only fill bar
+      (exactly like the blinds tile) instead of the on/off toggle. Wired via
+      fetchLivingBrightness — light.brightness (0-255) → %, 0 when the light is
+      off. Only applies when domain is light.
 
   - id: tile_front_door
     label: Front Door tile (on/off + "Locked · Secure")

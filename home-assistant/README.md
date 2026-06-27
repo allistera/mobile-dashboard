@@ -31,6 +31,7 @@ element's `display` flag — see below.
   value: attributes.current_temperature  # state | attributes.<name> | derived
   unit: "°"                        # optional display unit / suffix
   display: true                    # optional; false hides this element in the UI
+  brightness: true                 # optional; light tile renders as a fill bar
   notes: ...                       # optional clarification
 ```
 
@@ -48,6 +49,9 @@ element's `display` flag — see below.
   dashboard store. Edit the YAML and the change takes effect on rebuild / HMR —
   no code edit needed. A "Running now" row hides entirely once all of its fields
   are hidden.
+- `brightness: true` — for a `light` tile, render it as a read-only fill bar
+  showing the light's brightness % (like the blinds tile) instead of the on/off
+  toggle. Honoured at runtime via `src/data/homeSpec.js` → the dashboard store.
 
 `entity` / `entities` values are **placeholders** — set them to your own
 entity_ids when wiring.
