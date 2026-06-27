@@ -1,4 +1,4 @@
-import { defineComponent } from "vue";
+import { defineComponent, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
@@ -17,6 +17,14 @@ export default defineComponent({
     const store = useDashboardStore();
     const { scene, setTemp, currentTemp, isPlaying, tiles } = storeToRefs(store);
     const chiprow = useDragScroll();
+
+    // Pull the live current temperature from Home Assistant, then refresh it
+    // periodically so the hero number tracks the real reading.
+    onMounted(() => {
+      store.fetchCurrentTemp();
+      const timer = setInterval(() => store.fetchCurrentTemp(), 30000);
+      onUnmounted(() => clearInterval(timer));
+    });
 
     const renderTile = (tile) => (
       <div class="tile" key={tile.id} onClick={() => store.toggleTile(tile.id)}>

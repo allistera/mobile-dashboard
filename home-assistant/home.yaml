@@ -2,7 +2,7 @@ page: Home
 route: /
 component: src/views/HomeView.jsx
 description: >-
-  Landing dashboard. Climate hero, "Running now" media + door activity, and the
+  Lan3333ding dashboard. Climate hero, "Running now" media + door activity, and the
   "Quick controls" tile grid all reflect live device state.
 
 elements:
@@ -23,10 +23,14 @@ elements:
   - id: climate_current_temp
     label: Current temperature (the big number)
     location: climate hero · ".temp"
-    domain: climate
-    entity: climate.living_room
-    value: attributes.current_temperature
+    domain: sensor
+    entity: sensor.average_temperature_helper
+    value: state
     unit: "°"
+    notes: >-
+      Averaging helper sensor — the temperature is the entity state (e.g.
+      "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js
+      (fetchCurrentTemp) and rounded for the hero display.
 
   - id: climate_set_temp
     label: Target temperature ("Set to 23°")

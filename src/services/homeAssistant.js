@@ -1,0 +1,46 @@
+/* Minimal Home Assistant REST client for the dashboard.
+
+   The Hubs screen persists a verified connection (base URL + long-lived access
+   token) to localStorage; this module reads it back and fetches live entity
+   state so views can show real device values instead of design placeholders. */
+
+const STORAGE_KEY = "homeAssistant";
+
+/* Read the saved connection. Returns null when nothing is configured yet, so
+   callers can fall back to their default/placeholder value silently. */
+export function getConfig() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    const url = (stored.url ?? "").trim().replace(/\/+$/, "");
+    const token = (stored.token ?? "").trim();
+    if (!url || !token) return null;
+    return { url, token };
+  } catch {
+    return null;
+  }
+}
+
+/* Fetch a single entity's state object from the REST API.
+   GET /api/states/<entity_id> → { state, attributes, last_changed, ... }. */
+export async function fetchState(entityId) {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const response = await fetch(`${config.url}/api/states/${entityId}`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for ${entityId}.`);
+  }
+  return response.json();
+}
+
+/* Resolve a home.yaml `value:` path against a fetched state object:
+   "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */
+export function readValue(stateObj, path = "state") {
+  if (path === "state") return stateObj.state;
+  if (path.startsWith("attributes.")) {
+    return stateObj.attributes?.[path.slice("attributes.".length)];
+  }
+  return undefined;
+}
