@@ -35,6 +35,7 @@ export default defineComponent({
       mediaTitle,
       mediaSource,
       mediaState,
+      display,
       tiles,
     } = storeToRefs(store);
     const chiprow = useDragScroll();
@@ -152,44 +153,60 @@ export default defineComponent({
           <span class="section-link">See all</span>
         </div>
         <div class="list">
-          <div class="listrow">
-            <div class="thumb">
-              <span>art</span>
-            </div>
-            <div class="meta">
-              <div
-                class={["t", "marquee", { "is-scrolling": titleScrolling.value }]}
-                ref={titleBox}
-              >
-                <span class="marquee__inner" ref={titleInner}>
-                  {mediaTitle.value}
-                </span>
+          {(display.value.media_now_playing_title ||
+            display.value.media_now_playing_source ||
+            display.value.media_play_state) && (
+            <div class="listrow">
+              <div class="thumb">
+                <span>art</span>
               </div>
-              <div class="s">{mediaSource.value}</div>
+              <div class="meta">
+                {display.value.media_now_playing_title && (
+                  <div
+                    class={["t", "marquee", { "is-scrolling": titleScrolling.value }]}
+                    ref={titleBox}
+                  >
+                    <span class="marquee__inner" ref={titleInner}>
+                      {mediaTitle.value}
+                    </span>
+                  </div>
+                )}
+                {display.value.media_now_playing_source && <div class="s">{mediaSource.value}</div>}
+              </div>
+              {display.value.media_play_state && (
+                <div class="media-ctrls">
+                  <Icon name="skip_previous" />
+                  <button
+                    type="button"
+                    class="playbtn"
+                    aria-label="Play or pause"
+                    onClick={() => store.toggleMediaPlayer()}
+                  >
+                    <Icon name={mediaState.value === "playing" ? "pause" : "play_arrow"} fill />
+                  </button>
+                  <Icon name="skip_next" />
+                </div>
+              )}
             </div>
-            <div class="media-ctrls">
-              <Icon name="skip_previous" />
-              <button
-                type="button"
-                class="playbtn"
-                aria-label="Play or pause"
-                onClick={() => store.toggleMediaPlayer()}
-              >
-                <Icon name={mediaState.value === "playing" ? "pause" : "play_arrow"} fill />
-              </button>
-              <Icon name="skip_next" />
+          )}
+          {(display.value.front_door_lock_state || display.value.front_door_last_changed) && (
+            <div class="listrow">
+              <div class="iconcell">
+                <Icon name="lock" fill />
+              </div>
+              <div class="meta">
+                <div class="t">Front door</div>
+                <div class="s">
+                  {display.value.front_door_lock_state && <span>Locked</span>}
+                  {display.value.front_door_lock_state &&
+                    display.value.front_door_last_changed &&
+                    " · "}
+                  {display.value.front_door_last_changed && <span>2m ago</span>}
+                </div>
+              </div>
+              {display.value.front_door_lock_state && <div class="badge">Secured</div>}
             </div>
-          </div>
-          <div class="listrow">
-            <div class="iconcell">
-              <Icon name="lock" fill />
-            </div>
-            <div class="meta">
-              <div class="t">Front door</div>
-              <div class="s">Locked · 2m ago</div>
-            </div>
-            <div class="badge">Secured</div>
-          </div>
+          )}
         </div>
 
         {/* quick controls */}

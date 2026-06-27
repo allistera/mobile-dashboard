@@ -61,7 +61,7 @@ elements:
     label: Zone name ("· Living Room")
     location: climate hero · ".sub"
     domain: climate
-    entity: climate.wireless_temperature_sensor_x
+    entity: 'House Heating'
     value: attributes.friendly_name
     notes: >-
       Wired via fetchClimateStatus. This entity's friendly_name is "Wireless
@@ -76,10 +76,11 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: attributes.media_title
+    display: true
     notes: >-
       Wired via fetchMedia. media_title is absent when nothing is playing, in
-      which case the row keeps its last/placeholder title. Long titles truncate
-      with an ellipsis.
+      which case the row keeps its last/placeholder title. Long titles
+      marquee-scroll (useMarquee) when they overflow.
 
   - id: media_now_playing_source
     label: Source/speaker label ("Kitchen speakers")
@@ -87,6 +88,7 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: attributes.friendly_name
+    display: true
     notes: friendly_name of this entity is "Apple TV".
 
   - id: media_play_state
@@ -95,11 +97,12 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: state
+    display: true
     notes: >-
       state is playing | paused | idle — picks pause vs play_arrow icon.
       Bidirectional: the play button calls media_player.media_play_pause
-      (toggleMediaPlayer). The skip_previous/skip_next icons are still
-      decorative — not wired.
+      (toggleMediaPlayer). display:false hides the whole transport block
+      (the decorative skip_previous/skip_next icons go with it).
 
   # --- running now: front door activity ---------------------------------
   - id: front_door_lock_state
@@ -108,7 +111,10 @@ elements:
     domain: lock
     entity: lock.front_door
     value: state
-    notes: state is locked | unlocked.
+    display: true
+    notes: >-
+      state is locked | unlocked. display controls the "Locked" text and the
+      "Secured" badge.
 
   - id: front_door_last_changed
     label: Relative time ("2m ago")
@@ -117,6 +123,7 @@ elements:
     entity: lock.front_door
     value: derived
     derive: now() - entity.last_changed, formatted as a relative duration.
+    display: true
 
   # --- quick controls tiles ---------------------------------------------
   - id: tile_living_lights

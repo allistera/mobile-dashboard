@@ -41,6 +41,17 @@ export const useDashboardStore = defineStore("dashboard", {
     mediaSource: "Kitchen speakers",
     mediaState: "playing", // playing | paused | idle
     isPlaying: true, // room-detail media card transport (local-only)
+    // Per-field visibility for the "Running now" rows. Mirrors the `display:`
+    // flags in home-assistant/home.yaml (that YAML is the spec; this is the
+    // runtime source until it's imported). Set false to hide a field; a row
+    // hides entirely once all of its fields are hidden.
+    display: {
+      media_now_playing_title: true,
+      media_now_playing_source: true,
+      media_play_state: true,
+      front_door_lock_state: true,
+      front_door_last_changed: true,
+    },
     tiles: [
       {
         id: "living",

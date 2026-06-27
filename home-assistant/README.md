@@ -28,6 +28,7 @@ spec for a future wiring step.
   entity: climate.living_room      # TODO: replace with a real entity_id
   value: attributes.current_temperature  # state | attributes.<name> | derived
   unit: "°"                        # optional display unit / suffix
+  display: true                    # optional; false hides this element in the UI
   notes: ...                       # optional clarification
 ```
 
@@ -38,6 +39,11 @@ spec for a future wiring step.
 - `value: derived` — computed from one or more entities; `derive:` explains how
   (e.g. "count of `light.*` in the area whose state is `on`"). `entities:` lists
   the inputs.
+
+- `display: false` — hide this element in the UI (default when omitted is
+  `true`). For the home "Running now" rows this is honoured at runtime (mirrored
+  in `src/stores/dashboard.js` → `display`); a row hides entirely once all of
+  its fields are hidden.
 
 `entity` / `entities` values are **placeholders** — set them to your own
 entity_ids when wiring.
