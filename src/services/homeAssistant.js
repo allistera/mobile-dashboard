@@ -35,6 +35,26 @@ export async function fetchState(entityId) {
   return response.json();
 }
 
+/* Call a Home Assistant service to change device state.
+   POST /api/services/<domain>/<service> with a JSON body (entity_id + data). */
+export async function callService(domain, service, data) {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const response = await fetch(`${config.url}/api/services/${domain}/${service}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for ${domain}.${service}.`);
+  }
+  return response.json();
+}
+
 /* Resolve a home.yaml `value:` path against a fetched state object:
    "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */
 export function readValue(stateObj, path = "state") {

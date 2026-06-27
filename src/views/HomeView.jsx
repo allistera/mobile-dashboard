@@ -18,11 +18,15 @@ export default defineComponent({
     const { scene, setTemp, currentTemp, isPlaying, tiles } = storeToRefs(store);
     const chiprow = useDragScroll();
 
-    // Pull the live current temperature from Home Assistant, then refresh it
-    // periodically so the hero number tracks the real reading.
+    // Pull the live climate values from Home Assistant, then refresh them
+    // periodically so the hero numbers track the real readings.
     onMounted(() => {
-      store.fetchCurrentTemp();
-      const timer = setInterval(() => store.fetchCurrentTemp(), 30000);
+      const refresh = () => {
+        store.fetchCurrentTemp();
+        store.fetchSetTemp();
+      };
+      refresh();
+      const timer = setInterval(refresh, 30000);
       onUnmounted(() => clearInterval(timer));
     });
 

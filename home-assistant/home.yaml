@@ -35,10 +35,15 @@ elements:
   - id: climate_set_temp
     label: Target temperature ("Set to 23°")
     location: climate hero · ".sub"
-    domain: climate
-    entity: climate.living_room
-    value: attributes.temperature
+    domain: input_number
+    entity: input_number.heating_target_temperature
+    value: state
     unit: "°"
+    notes: >-
+      Bidirectional. Wired live in src/stores/dashboard.js (fetchSetTemp); the
+      hero +/- stepper writes back via input_number.set_value (nudgeTemp). The
+      helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors
+      those instead of hard-coding a clamp.
 
   - id: climate_action
     label: Heating/cooling label ("HEATING")
