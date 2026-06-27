@@ -1,0 +1,155 @@
+page: Home
+route: /
+component: src/views/HomeView.jsx
+description: >-
+  Landing dashboard. Climate hero, "Running now" media + door activity, and the
+  "Quick controls" tile grid all reflect live device state.
+
+elements:
+  # --- scenes / chip row ------------------------------------------------
+  - id: active_scene
+    label: Active scene highlight (Home / Night / Movie / Away)
+    location: scene chip row · ".chip.active"
+    domain: input_select        # or scene.* activation tracked by a helper
+    entity: input_select.active_scene
+    value: state
+    notes: >-
+      HA scenes (scene.*) are stateless — activating one does not produce an
+      "active" state. To highlight the current chip, track the last-activated
+      scene in an input_select (or template sensor) and compare its state to
+      each chip id.
+
+  # --- climate hero -----------------------------------------------------
+  - id: climate_current_temp
+    label: Current temperature (the big number)
+    location: climate hero · ".temp"
+    domain: climate
+    entity: climate.living_room
+    value: attributes.current_temperature
+    unit: "°"
+
+  - id: climate_set_temp
+    label: Target temperature ("Set to 23°")
+    location: climate hero · ".sub"
+    domain: climate
+    entity: climate.living_room
+    value: attributes.temperature
+    unit: "°"
+
+  - id: climate_action
+    label: Heating/cooling label ("HEATING")
+    location: climate hero · ".label"
+    domain: climate
+    entity: climate.living_room
+    value: attributes.hvac_action
+    notes: hvac_action is heating | cooling | idle | off — drives the label + icon.
+
+  - id: climate_area_name
+    label: Zone name ("· Living Room")
+    location: climate hero · ".sub"
+    domain: climate
+    entity: climate.living_room
+    value: attributes.friendly_name
+
+  # --- running now: media -----------------------------------------------
+  - id: media_now_playing_title
+    label: Track title ("Golden Hour")
+    location: running-now list · first ".listrow" ".t"
+    domain: media_player
+    entity: media_player.kitchen
+    value: attributes.media_title
+
+  - id: media_now_playing_source
+    label: Source/speaker label ("Kitchen speakers")
+    location: running-now list · first ".listrow" ".s"
+    domain: media_player
+    entity: media_player.kitchen
+    value: attributes.friendly_name
+
+  - id: media_play_state
+    label: Play/pause icon
+    location: running-now list · ".playbtn" icon
+    domain: media_player
+    entity: media_player.kitchen
+    value: state
+    notes: state is playing | paused | idle — picks pause vs play_arrow icon.
+
+  # --- running now: front door activity ---------------------------------
+  - id: front_door_lock_state
+    label: Door status ("Locked") + "Secured" badge
+    location: running-now list · second ".listrow"
+    domain: lock
+    entity: lock.front_door
+    value: state
+    notes: state is locked | unlocked.
+
+  - id: front_door_last_changed
+    label: Relative time ("2m ago")
+    location: running-now list · second ".listrow" ".s"
+    domain: lock
+    entity: lock.front_door
+    value: derived
+    derive: now() - entity.last_changed, formatted as a relative duration.
+
+  # --- quick controls tiles ---------------------------------------------
+  - id: tile_living_lights
+    label: Living Room lights tile (on/off + "3 lights · On")
+    location: tiles grid · "Living Room"
+    domain: light
+    entities:
+      - light.living_room_1
+      - light.living_room_2
+      - light.living_room_3
+    value: derived
+    derive: >-
+      tile is "on" if any grouped light is on; stat counts total fixtures and
+      how many are on ("3 lights · On").
+
+  - id: tile_front_door
+    label: Front Door tile (on/off + "Locked · Secure")
+    location: tiles grid · "Front Door"
+    domain: lock
+    entity: lock.front_door
+    value: state
+    notes: state locked => on/"Locked · Secure"; unlocked => off/"Unlocked".
+
+  - id: tile_cameras
+    label: Cameras tile ("2 online")
+    location: tiles grid · "Cameras"
+    domain: camera
+    entities:
+      - camera.front_door
+      - camera.back_yard
+    value: derived
+    derive: count of camera entities whose state is not "unavailable".
+
+  - id: tile_speakers
+    label: Speakers tile (on/off + "Playing" / "Paused")
+    location: tiles grid · "Speakers"
+    domain: media_player
+    entity: media_player.living_room_speakers
+    value: state
+    notes: state playing => on/"Playing"; paused/idle => off/"Paused".
+
+  - id: tile_blinds
+    label: Blinds tile (percentage + fill bar, "60%")
+    location: tiles grid · "Blinds"
+    domain: cover
+    entity: cover.living_room_blinds
+    value: attributes.current_position
+    unit: "%"
+    notes: current_position 0-100 drives both the "60%" label and the fill width.
+
+  - id: tile_bedroom
+    label: Bedroom tile (on/off + "On" / "Off")
+    location: tiles grid · "Bedroom"
+    domain: light
+    entity: light.bedroom
+    value: state
+
+# Rendered from local time / static design content — NOT Home Assistant state:
+not_state_backed:
+  - Greeting eyebrow ("Good evening") — derive from local time of day.
+  - Heading ("Welcome home") — static copy.
+  - Avatar initials ("AL") — from the user profile, not a device.
+  - Album-art thumbnail swatch — decorative placeholder.

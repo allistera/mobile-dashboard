@@ -1,0 +1,26 @@
+page: Connected hubs
+route: /hubs
+component: src/views/HubsView.jsx
+description: >-
+  Home Assistant connection form (URL + long-lived token). This page configures
+  the HA connection rather than displaying device state, so it has no
+  state-backed elements. The only HA call is a one-off connectivity check.
+
+elements: []
+
+# This page does not display any HA entity state. For reference:
+connection_check:
+  - id: ha_reachable
+    label: Save-time connectivity verification
+    location: form submit · GET {url}/api/
+    endpoint: GET /api/
+    expects: 'HTTP 200 with body {"message": "API running."}'
+    notes: >-
+      Already implemented in HubsView.jsx onSubmit — pings the REST API root
+      with the bearer token to confirm URL + token before persisting. Not a
+      displayed value; a candidate future "connection status" indicator could
+      reuse this, plus GET /api/config for the instance name/version.
+
+not_state_backed:
+  - URL + API token inputs — configuration, stored in localStorage.
+  - Verifying / saved / error notices — local form UI state.

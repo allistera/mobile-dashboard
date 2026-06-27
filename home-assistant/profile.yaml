@@ -1,0 +1,26 @@
+page: Profile
+route: /profile
+component: src/views/ProfileView.jsx
+description: >-
+  Account/settings menu. Mostly static account info and navigation rows — very
+  little maps to device state. The only realistic HA-state element is the user's
+  presence.
+
+elements:
+  - id: user_presence
+    label: Optional presence indicator for the profile user
+    location: '".profile-head" (not currently shown in the UI)'
+    domain: person
+    entity: person.alex
+    value: state
+    notes: >-
+      person.* state is home | not_home (or a named zone). The current design
+      does not display presence; included here as the one HA-backed value this
+      page could surface.
+
+# Static account / navigation content — NOT Home Assistant state:
+not_state_backed:
+  - User name ("Alex Lane") and email ("alex@home.io") — account profile, not HA.
+  - Avatar initials ("AL") — derived from the name.
+  - Menu rows (My Home, Household & guests, Notifications, Connected hubs,
+    Automations) — navigation, no state.

@@ -1,0 +1,141 @@
+page: Room detail
+route: /rooms/:id
+component: src/views/RoomDetailView.jsx
+description: >-
+  Single-room control sheet: brightness dial, warmth, moods, the lights group,
+  a climate card, media, and shades. Entities below are scoped to the room
+  identified by :id (the area).
+
+elements:
+  # --- hero -------------------------------------------------------------
+  - id: room_detail_summary
+    label: Hero subtitle ("5 devices · 3 on · 23°")
+    location: hero · ".title" ".sub"
+    domain: mixed
+    value: derived
+    derive: >-
+      device count + how many on for the area, plus the area's current
+      temperature (climate.<area> attributes.current_temperature).
+
+  # --- brightness dial --------------------------------------------------
+  - id: room_brightness
+    label: Brightness dial value ("70%")
+    location: dial ".face" ".val" and ".dial .handle"
+    domain: light
+    entity: light.<area>_main
+    value: attributes.brightness
+    unit: "%"
+    notes: brightness is 0-255 in HA; convert to a 0-100% for display.
+
+  # --- warmth segmented -------------------------------------------------
+  - id: room_color_warmth
+    label: Warmth selection (Warm / Neutral / Cool)
+    location: '".segmented" active ".seg"'
+    domain: light
+    entity: light.<area>_main
+    value: attributes.color_temp_kelvin
+    notes: >-
+      Map color_temp_kelvin into the three buckets (warm ≈ 2700K, neutral ≈
+      4000K, cool ≈ 5500K) to pick the active segment.
+
+  # --- moods ------------------------------------------------------------
+  - id: room_active_mood
+    label: Active mood highlight (Relax / Focus / Movie / Bright)
+    location: '".moods" active ".mood"'
+    domain: input_select        # or scene activation tracked by a helper
+    entity: input_select.<area>_mood
+    value: state
+    notes: >-
+      Like Home scenes, HA scenes are stateless; track the active mood with an
+      input_select (or template sensor) to drive the highlight.
+
+  # --- lights group -----------------------------------------------------
+  - id: lights_group_count
+    label: Lights group subheading ("3 fixtures")
+    location: ".group .ghead .gc"
+    domain: light
+    entities:
+      - light.<area>_ceiling
+      - light.<area>_lamp
+      - light.<area>_accent
+    value: derived
+    derive: count of light entities in the room.
+
+  - id: light_ceiling
+    label: Ceiling light (on/off + "70%" + fill bar)
+    location: '".group" lights list · "Ceiling"'
+    domain: light
+    entity: light.<area>_ceiling
+    value: attributes.brightness
+    unit: "%"
+    notes: state on/off drives the icon tint; brightness drives "70%" + bar width.
+
+  - id: light_floor_lamp
+    label: Floor lamp (on/off + "40%" + fill bar)
+    location: '".group" lights list · "Floor lamp"'
+    domain: light
+    entity: light.<area>_lamp
+    value: attributes.brightness
+    unit: "%"
+
+  - id: light_accent_strip
+    label: Accent strip (on/off + "Off" + empty bar)
+    location: '".group" lights list · "Accent strip"'
+    domain: light
+    entity: light.<area>_accent
+    value: state
+    notes: when off, the design shows "Off" and a dimmed/empty track.
+
+  # --- climate card -----------------------------------------------------
+  - id: room_climate_target
+    label: Climate card target ("Target 23°" + big "23°")
+    location: ".climate-card"
+    domain: climate
+    entity: climate.<area>
+    value: attributes.temperature
+    unit: "°"
+
+  - id: room_climate_action
+    label: Climate card label ("HEATING")
+    location: ".climate-card .label"
+    domain: climate
+    entity: climate.<area>
+    value: attributes.hvac_action
+
+  # --- media card -------------------------------------------------------
+  - id: room_media_title
+    label: Track title ("Golden Hour")
+    location: ".media-card .t"
+    domain: media_player
+    entity: media_player.<area>
+    value: attributes.media_title
+
+  - id: room_media_source
+    label: Player/source label ("Sonos · Living Room")
+    location: ".media-card .s"
+    domain: media_player
+    entity: media_player.<area>
+    value: attributes.friendly_name
+
+  - id: room_media_play_state
+    label: Play/pause icon
+    location: ".media-card .playbtn"
+    domain: media_player
+    entity: media_player.<area>
+    value: state
+
+  # --- shades -----------------------------------------------------------
+  - id: room_shades_position
+    label: Shades ("60% open" + fill bar)
+    location: ".shades-card"
+    domain: cover
+    entity: cover.<area>_shades
+    value: attributes.current_position
+    unit: "%"
+
+# Static / local design content — NOT Home Assistant state:
+not_state_backed:
+  - Room name + hero image tag — from src/data/rooms.js.
+  - Mood tile colors/gradients and labels — static design.
+  - Warmth swatch styling — static; only the active selection is state-driven.
+  - '"All off" / "Scenes" action bar — actions, no state.'

@@ -1,0 +1,116 @@
+page: Security
+route: /security
+component: src/views/SecurityView.jsx
+description: >-
+  Alarm status hero, live camera grid, zone sensors, and a recent-activity
+  timeline — nearly all of it is live HA state.
+
+elements:
+  # --- armed hero -------------------------------------------------------
+  - id: alarm_state
+    label: System armed banner + current mode ("Away mode")
+    location: '".armed-hero" ".eyebrow2" + ".mode"'
+    domain: alarm_control_panel
+    entity: alarm_control_panel.home
+    value: state
+    notes: >-
+      state is disarmed | armed_home | armed_away | armed_night | arming |
+      pending | triggered. Maps to the Off/Home/Away/Night segmented control and
+      the "SYSTEM ARMED" eyebrow.
+
+  - id: alarm_mode_segment
+    label: Armed-mode segmented control (Off / Home / Away / Night)
+    location: '".armseg" active ".opt"'
+    domain: alarm_control_panel
+    entity: alarm_control_panel.home
+    value: state
+    notes: active segment = current alarm state.
+
+  - id: security_summary
+    label: Hero description ("Protecting 6 zones · 4 cameras live")
+    location: ".armed-hero .desc"
+    domain: mixed
+    value: derived
+    derive: >-
+      zones = count of monitored binary_sensors; cameras = count of camera
+      entities whose state is streaming/recording (not unavailable).
+
+  # --- cameras ----------------------------------------------------------
+  - id: camera_feeds
+    label: Camera tiles (live thumbnail + LIVE badge, per camera)
+    location: ".cams .cam"
+    domain: camera
+    entities:
+      - camera.front_door
+      - camera.back_yard
+      - camera.garage
+      - camera.driveway
+    value: derived
+    derive: >-
+      state (idle | streaming | recording) drives the LIVE badge; the still
+      image comes from the camera's entity_picture / snapshot endpoint.
+
+  # --- zones ------------------------------------------------------------
+  - id: zone_front_door
+    label: Front Door zone ("Locked")
+    location: '".zones" · "Front Door"'
+    domain: lock
+    entity: lock.front_door
+    value: state
+    notes: locked => "Locked" (ok tone); unlocked => "Unlocked" (warn).
+
+  - id: zone_garage_door
+    label: Garage Door zone ("Open")
+    location: '".zones" · "Garage Door"'
+    domain: cover
+    entity: cover.garage_door
+    value: state
+    notes: open => "Open" (warn tone); closed => "Closed" (ok).
+
+  - id: zone_windows
+    label: Windows zone ("Closed", count of 3)
+    location: '".zones" · "Windows · 3"'
+    domain: binary_sensor
+    entities:
+      - binary_sensor.window_1   # device_class: window
+      - binary_sensor.window_2
+      - binary_sensor.window_3
+    value: derived
+    derive: >-
+      count = number of window sensors; status = "Open" (warn) if any is on,
+      else "Closed" (ok).
+
+  - id: zone_motion
+    label: Motion sensors zone ("Clear")
+    location: '".zones" · "Motion sensors"'
+    domain: binary_sensor
+    entities:
+      - binary_sensor.motion_1   # device_class: motion
+      - binary_sensor.motion_2
+    value: derived
+    derive: '"Detected" (warn) if any motion sensor is on, else "Clear" (ok).'
+
+  - id: zones_sensor_count
+    label: Zones section link ("6 sensors")
+    location: zones header · ".section-link"
+    domain: binary_sensor
+    value: derived
+    derive: total count of monitored security sensors.
+
+  # --- recent activity --------------------------------------------------
+  - id: activity_timeline
+    label: Recent-activity timeline (events + relative time)
+    location: ".timeline .tl-item"
+    domain: logbook
+    entity: /api/logbook  or  /api/history
+    value: derived
+    derive: >-
+      Pull recent state changes for the security entities (lock/cover/motion/
+      alarm) from the HA logbook/history API; each entry = title + "N min ago".
+    notes: This is event history, not a single entity state.
+
+# Local / static design content — NOT Home Assistant state:
+not_state_backed:
+  - Header subtitle date ("Tuesday") — from local date.
+  - '"all systems online" — could be derived from entity availability.'
+  - Camera background gradients — decorative placeholders for the feed image.
