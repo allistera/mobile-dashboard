@@ -1,6 +1,7 @@
 import { defineComponent } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
+import Avatar from "../components/Avatar.jsx";
 
 /* `to` makes a row navigate; rows without it are inert (design placeholders). */
 const rows = [
@@ -50,7 +51,7 @@ export default defineComponent({
     return () => (
       <section class="screen" id="screen-profile" style="gap:14px">
         <div class="profile-head">
-          <div class="avatar">AA</div>
+          <Avatar />
           <div style="text-align:center;display:flex;flex-direction:column;gap:10px">
             <div class="nm">Allister Antosik</div>
             <div class="em">allistera@gmail.com</div>

@@ -5,6 +5,7 @@ import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
 import { homeChips } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
+import Avatar from "../components/Avatar.jsx";
 
 // Climate hero label + icon per hvac_action (or hvac_mode fallback).
 const hvacLabels = {
@@ -178,7 +179,7 @@ export default defineComponent({
               Welcome home
             </div>
           </div>
-          <div class="avatar">AA</div>
+          <Avatar />
         </div>
 
         {/* scenes */}
