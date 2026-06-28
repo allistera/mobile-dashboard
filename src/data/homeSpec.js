@@ -16,13 +16,15 @@ export const homeDisplay = Object.fromEntries(
   Object.values(homeElements).map((element) => [element.id, element.display !== false]),
 );
 
-/* Scene chip actions, keyed by the short chip id used in HomeView's `scenes`
-   list (home/night/movie/away → spec elements scene_home, …). Each chip is
-   either `domain: scene` (tap → scene.turn_on) or `domain: script` (tap →
-   script.turn_on, and it stays active while the script entity is "on"). */
-export const homeSceneActions = Object.fromEntries(
-  ["home", "night", "movie", "away"].map((id) => {
-    const element = homeElements[`scene_${id}`] ?? {};
-    return [id, { domain: element.domain ?? null, entity: element.entity ?? null }];
-  }),
-);
+/* The scene chip row, straight from the YAML `chips:` list (label + icon are
+   shown; domain + entity drive the tap action). Add/remove/reorder chips in
+   home.yaml and the row follows. Each chip is either `domain: scene` (tap →
+   scene.turn_on) or `domain: script` (tap → script.turn_on, and it stays active
+   while the script entity is "on"). */
+export const homeChips = (homeSpec.chips ?? []).map((chip) => ({
+  id: chip.id,
+  label: chip.label ?? chip.id,
+  icon: chip.icon ?? "bolt",
+  domain: chip.domain ?? null,
+  entity: chip.entity ?? null,
+}));

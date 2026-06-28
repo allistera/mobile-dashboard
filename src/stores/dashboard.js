@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
-import { homeDisplay, homeElements, homeSceneActions } from "../data/homeSpec.js";
+import { homeDisplay, homeElements, homeChips } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -35,6 +35,9 @@ let livingEditedAt = 0;
 const scriptTimers = {};
 const SCRIPT_POLL_MS = 1000; // how often to re-check a running script
 const SCRIPT_START_MS = 800; // grace before the first check (let HA flip to "on")
+// Default selected chip = the first scene-type chip (script chips only light up
+// while running, so they can't be the default selection).
+const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
 
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
@@ -46,7 +49,7 @@ export const useDashboardStore = defineStore("dashboard", {
     setTempMin: 15, // bounds/step mirror the input_number helper's own config
     setTempMax: 25,
     setTempStep: 0.5,
-    scene: "home", // selected scene chip (home | night | movie | away)
+    scene: DEFAULT_SCENE, // selected scene chip id (scene-type chips)
     runningScenes: {}, // chip id → true while its script runs (script chips only)
     roomFilter: "all", // all | active | favorites
     securityMode: "Away", // Off | Home | Away | Night
@@ -273,7 +276,7 @@ export const useDashboardStore = defineStore("dashboard", {
        the script entity returns to "off"). With no entity configured it just
        selects locally (design fallback). */
     activateScene(id) {
-      const action = homeSceneActions[id] ?? {};
+      const action = homeChips.find((chip) => chip.id === id) ?? {};
       if (action.domain === "script" && action.entity) {
         this.runningScenes[id] = true; // optimistic until the poll confirms
         callService("script", "turn_on", { entity_id: action.entity }).catch(() => {
@@ -307,11 +310,11 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Refresh which script chips are currently running (catches scripts started
        elsewhere); scene chips have no running state. */
     async fetchSceneStates() {
-      for (const [id, action] of Object.entries(homeSceneActions)) {
-        if (action.domain !== "script" || !action.entity) continue;
+      for (const chip of homeChips) {
+        if (chip.domain !== "script" || !chip.entity) continue;
         try {
-          const state = await fetchState(action.entity);
-          this.runningScenes[id] = state.state === "on";
+          const state = await fetchState(chip.entity);
+          this.runningScenes[chip.id] = state.state === "on";
         } catch {
           // not connected / offline — keep current value
         }

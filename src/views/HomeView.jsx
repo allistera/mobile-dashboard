@@ -3,14 +3,8 @@ import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
+import { homeChips } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
-
-const scenes = [
-  { id: "home", icon: "home", label: "Home" },
-  { id: "night", icon: "bedtime", label: "Night" },
-  { id: "movie", icon: "movie", label: "Movie" },
-  { id: "away", icon: "logout", label: "Away" },
-];
 
 // Climate hero label + icon per hvac_action (or hvac_mode fallback).
 const hvacLabels = {
@@ -189,7 +183,7 @@ export default defineComponent({
 
         {/* scenes */}
         <div class="chiprow" ref={chiprow}>
-          {scenes.map((item) => (
+          {homeChips.map((item) => (
             <button
               key={item.id}
               type="button"

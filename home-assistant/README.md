@@ -43,11 +43,7 @@ element's `display` flag — see below.
   (e.g. "count of `light.*` in the area whose state is `on`"). `entities:` lists
   the inputs.
 - `value: action` — the element triggers a service on tap rather than reading a
-  value. The scene chips use this: `domain: scene` taps `scene.turn_on` (the
-  chip becomes the selected/highlighted scene); `domain: script` taps
-  `script.turn_on` and the chip stays highlighted while the script entity is
-  `on`, clearing when it finishes. Wired in `src/stores/dashboard.js`
-  (`activateScene`) via `src/data/homeSpec.js` → `homeSceneActions`.
+  value (see the scene chips below).
 
 - `display: false` — hide this element in the UI (default when omitted is
   `true`). For `home.yaml` this is honoured at runtime: the spec is imported and
@@ -59,6 +55,30 @@ element's `display` flag — see below.
   the light's brightness % while it's on (drag/click writes `brightness_pct` to
   HA), plus an on/off toggle switch (shown alone while the light is off).
   Honoured at runtime via `src/data/homeSpec.js` → the dashboard store.
+
+## Scene chips (`chips:`)
+
+`home.yaml` also has a top-level **`chips:`** list (separate from `elements:`)
+that drives the top chip row, rendered dynamically — add/remove/reorder chips
+here and the row follows. Each chip:
+
+```yaml
+chips:
+  - id: scene_home      # stable key
+    label: Home         # button text
+    icon: home          # material-symbol name
+    domain: scene       # scene | script
+    entity: scene.home  # the scene/script to run on tap
+    value: action
+```
+
+- `domain: scene` — tap runs `scene.turn_on`; the chip becomes the selected
+  (highlighted) scene and stays highlighted until another scene is picked.
+- `domain: script` — tap runs `script.turn_on`; the chip stays highlighted while
+  the script entity is `on`, then clears when it finishes.
+
+Wired in `src/data/homeSpec.js` (`homeChips`) → `src/stores/dashboard.js`
+(`activateScene` / `watchScript`); rendered by `HomeView`.
 
 `entity` / `entities` values are **placeholders** — set them to your own
 entity_ids when wiring.

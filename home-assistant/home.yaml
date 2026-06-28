@@ -5,45 +5,22 @@ description: >-
   Lan3333ding dashboard. Climate hero, "Running now" media + door activity, and the
   "Quick controls" tile grid all reflect live device state.
 
-elements:
-  # --- scenes / chip row ------------------------------------------------
-  # One element per chip. domain: scene → tap runs scene.turn_on and the chip
-  # becomes the selected (highlighted) scene. domain: script → tap runs
-  # script.turn_on and the chip stays highlighted while the script entity is
-  # "on", then clears when it finishes. Display label + icon live in HomeView's
-  # `scenes` list; domain + entity are read from here (homeSceneActions). The
-  # entities below are EXAMPLES — set domain + entity per chip for your setup.
+# --- scenes / chip row --------------------------------------------------
+# The top chip row, rendered dynamically from this list (add/remove/reorder
+# chips here — label + icon are shown, tapping runs the action):
+#   domain: scene  → tap runs scene.turn_on; the chip becomes the selected
+#                    (highlighted) scene.
+#   domain: script → tap runs script.turn_on; the chip stays highlighted while
+#                    the script entity is "on", then clears when it finishes.
+chips:
   - id: scene_home
-    label: Home chip
-    location: scene chip row · ".chip" (Home)
-    domain: scene
-    entity: scene.kitchen_energise
-    value: action
-
-  - id: scene_night
-    label: Night chip
-    location: scene chip row · ".chip" (Night)
-    domain: scene
-    entity: scene.bedroom_night
-    value: action
-
-  - id: scene_movie
-    label: Movie chip (runs a script)
-    location: scene chip row · ".chip" (Movie)
-    domain: script
-    entity: script.boost_livingroom
-    value: action
-    notes: >-
-      domain: script → the chip stays active while script.boost_livingroom is
-      running (entity state "on"), then clears.
-
-  - id: scene_away
-    label: Away chip (runs a script)
-    location: scene chip row · ".chip" (Away)
+    label: Jaicob
+    icon: home
     domain: script
     entity: script.alert_jaicob
     value: action
 
+elements:
   # --- climate hero -----------------------------------------------------
   - id: climate_current_temp
     label: Current temperature (the big number)
