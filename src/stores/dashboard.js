@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
-import { homeDisplay, homeElements } from "../data/homeSpec.js";
+import { homeDisplay, homeElements, homeSceneActions } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -31,6 +31,11 @@ const LIVING_LIGHTS_BRIGHTNESS =
 const LIVING_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
 let livingEditedAt = 0;
 
+// Per-chip timers for polling a running script until it finishes.
+const scriptTimers = {};
+const SCRIPT_POLL_MS = 1000; // how often to re-check a running script
+const SCRIPT_START_MS = 800; // grace before the first check (let HA flip to "on")
+
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
    it survives navigation between screens. */
@@ -41,7 +46,8 @@ export const useDashboardStore = defineStore("dashboard", {
     setTempMin: 15, // bounds/step mirror the input_number helper's own config
     setTempMax: 25,
     setTempStep: 0.5,
-    scene: "home", // home | night | movie | away
+    scene: "home", // selected scene chip (home | night | movie | away)
+    runningScenes: {}, // chip id → true while its script runs (script chips only)
     roomFilter: "all", // all | active | favorites
     securityMode: "Away", // Off | Home | Away | Night
     // climate hero status (climate.wireless_temperature_sensor_x)
@@ -261,8 +267,55 @@ export const useDashboardStore = defineStore("dashboard", {
         // write failed (offline / rejected) — the next poll reconciles
       });
     },
-    setScene(scene) {
-      this.scene = scene;
+    /* Tap a scene chip. A `scene` chip runs scene.turn_on and becomes the
+       selected (highlighted) scene; a `script` chip runs script.turn_on and
+       stays highlighted while the script is running (watchScript clears it when
+       the script entity returns to "off"). With no entity configured it just
+       selects locally (design fallback). */
+    activateScene(id) {
+      const action = homeSceneActions[id] ?? {};
+      if (action.domain === "script" && action.entity) {
+        this.runningScenes[id] = true; // optimistic until the poll confirms
+        callService("script", "turn_on", { entity_id: action.entity }).catch(() => {
+          this.runningScenes[id] = false;
+        });
+        this.watchScript(id, action.entity);
+        return;
+      }
+      this.scene = id; // scene chip (or unconfigured) → selected highlight
+      if (action.entity) {
+        callService("scene", "turn_on", { entity_id: action.entity }).catch(() => {
+          // write failed (offline / rejected) — selection highlight still holds
+        });
+      }
+    },
+    /* Poll a script entity until it stops running, keeping its chip active. */
+    watchScript(id, entity) {
+      clearTimeout(scriptTimers[id]);
+      const check = async () => {
+        try {
+          const state = await fetchState(entity);
+          const running = state.state === "on";
+          this.runningScenes[id] = running;
+          if (running) scriptTimers[id] = setTimeout(check, SCRIPT_POLL_MS);
+        } catch {
+          this.runningScenes[id] = false; // can't reach HA — stop showing active
+        }
+      };
+      scriptTimers[id] = setTimeout(check, SCRIPT_START_MS);
+    },
+    /* Refresh which script chips are currently running (catches scripts started
+       elsewhere); scene chips have no running state. */
+    async fetchSceneStates() {
+      for (const [id, action] of Object.entries(homeSceneActions)) {
+        if (action.domain !== "script" || !action.entity) continue;
+        try {
+          const state = await fetchState(action.entity);
+          this.runningScenes[id] = state.state === "on";
+        } catch {
+          // not connected / offline — keep current value
+        }
+      }
     },
     setRoomFilter(filter) {
       this.roomFilter = filter;

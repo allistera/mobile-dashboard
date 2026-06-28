@@ -42,6 +42,12 @@ element's `display` flag — see below.
 - `value: derived` — computed from one or more entities; `derive:` explains how
   (e.g. "count of `light.*` in the area whose state is `on`"). `entities:` lists
   the inputs.
+- `value: action` — the element triggers a service on tap rather than reading a
+  value. The scene chips use this: `domain: scene` taps `scene.turn_on` (the
+  chip becomes the selected/highlighted scene); `domain: script` taps
+  `script.turn_on` and the chip stays highlighted while the script entity is
+  `on`, clearing when it finishes. Wired in `src/stores/dashboard.js`
+  (`activateScene`) via `src/data/homeSpec.js` → `homeSceneActions`.
 
 - `display: false` — hide this element in the UI (default when omitted is
   `true`). For `home.yaml` this is honoured at runtime: the spec is imported and

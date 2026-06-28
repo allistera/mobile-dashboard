@@ -28,6 +28,7 @@ export default defineComponent({
     const store = useDashboardStore();
     const {
       scene,
+      runningScenes,
       setTemp,
       currentTemp,
       climateAction,
@@ -63,6 +64,7 @@ export default defineComponent({
         store.fetchClimateStatus();
         store.fetchMedia();
         store.fetchLivingBrightness();
+        store.fetchSceneStates();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
@@ -191,8 +193,8 @@ export default defineComponent({
             <button
               key={item.id}
               type="button"
-              class={["chip", { active: scene.value === item.id }]}
-              onClick={() => store.setScene(item.id)}
+              class={["chip", { active: scene.value === item.id || runningScenes.value[item.id] }]}
+              onClick={() => store.activateScene(item.id)}
             >
               <Icon name={item.icon} />
               {item.label}

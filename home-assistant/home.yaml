@@ -7,25 +7,50 @@ description: >-
 
 elements:
   # --- scenes / chip row ------------------------------------------------
-  - id: active_scene
-    label: Active scene highlight (Home / Night / Movie / Away)
-    location: scene chip row · ".chip.active"
-    domain: input_select        # or scene.* activation tracked by a helper
-    entity: input_select.active_scene
-    value: state
+  # One element per chip. domain: scene → tap runs scene.turn_on and the chip
+  # becomes the selected (highlighted) scene. domain: script → tap runs
+  # script.turn_on and the chip stays highlighted while the script entity is
+  # "on", then clears when it finishes. Display label + icon live in HomeView's
+  # `scenes` list; domain + entity are read from here (homeSceneActions). The
+  # entities below are EXAMPLES — set domain + entity per chip for your setup.
+  - id: scene_home
+    label: Home chip
+    location: scene chip row · ".chip" (Home)
+    domain: scene
+    entity: scene.kitchen_energise
+    value: action
+
+  - id: scene_night
+    label: Night chip
+    location: scene chip row · ".chip" (Night)
+    domain: scene
+    entity: scene.bedroom_night
+    value: action
+
+  - id: scene_movie
+    label: Movie chip (runs a script)
+    location: scene chip row · ".chip" (Movie)
+    domain: script
+    entity: script.boost_livingroom
+    value: action
     notes: >-
-      HA scenes (scene.*) are stateless — activating one does not produce an
-      "active" state. To highlight the current chip, track the last-activated
-      scene in an input_select (or template sensor) and compare its state to
-      each chip id.
+      domain: script → the chip stays active while script.boost_livingroom is
+      running (entity state "on"), then clears.
+
+  - id: scene_away
+    label: Away chip (runs a script)
+    location: scene chip row · ".chip" (Away)
+    domain: script
+    entity: script.alert_jaicob
+    value: action
 
   # --- climate hero -----------------------------------------------------
   - id: climate_current_temp
     label: Current temperature (the big number)
     location: climate hero · ".temp"
-    domain: sensor
-    entity: sensor.average_temperature_helper
-    value: state
+    domain: climate
+    entity: climate.wireless_temperature_sensor_x
+    value: current_temperature
     unit: "°"
     notes: >-
       Averaging helper sensor — the temperature is the entity state (e.g.
