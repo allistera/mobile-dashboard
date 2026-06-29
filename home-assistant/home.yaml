@@ -11,7 +11,6 @@ description: >-
 #                    (highlighted) scene.
 #   domain: script → tap runs script.turn_on; the chip stays highlighted while
 #                    the script entity is "on", then clears when it finishes.
-#                    Tapping again while it's running stops it (script.turn_off).
 chips:
 - id: scene_home
   label: Get Jaicob
@@ -22,7 +21,7 @@ chips:
 
 - id: scene-home
   label: Cosey
-  icon: sc`w`ene
+  icon: scene
   domain: script
   entity: script.hue_cosey_livingroom
   value: action
