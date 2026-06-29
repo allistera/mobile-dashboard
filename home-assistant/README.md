@@ -75,7 +75,8 @@ chips:
 - `domain: scene` — tap runs `scene.turn_on`; the chip becomes the selected
   (highlighted) scene and stays highlighted until another scene is picked.
 - `domain: script` — tap runs `script.turn_on`; the chip stays highlighted while
-  the script entity is `on`, then clears when it finishes.
+  the script entity is `on`, then clears when it finishes. Tapping the chip again
+  while it's still running stops the script (`script.turn_off`).
 
 Wired in `src/data/homeSpec.js` (`homeChips`) → `src/stores/dashboard.js`
 (`activateScene` / `watchScript`); rendered by `HomeView`.

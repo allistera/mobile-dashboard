@@ -2,8 +2,7 @@ page: Home
 route: /
 component: src/views/HomeView.jsx
 description: >-
-  Lan3333ding dashboard. Climate hero, "Running now" media + door activity, and the
-  "Quick controls" tile grid all reflect live device state.
+  Lan3333ding dashboard. Climate hero, "Running now" media + door activity, and the "Quick controls" tile grid all reflect live device state.
 
 # --- scenes / chip row --------------------------------------------------
 # The top chip row, rendered dynamically from this list (add/remove/reorder
@@ -12,194 +11,177 @@ description: >-
 #                    (highlighted) scene.
 #   domain: script → tap runs script.turn_on; the chip stays highlighted while
 #                    the script entity is "on", then clears when it finishes.
+#                    Tapping again while it's running stops it (script.turn_off).
 chips:
-  - id: scene_home
-    label: Jaicob
-    icon: home
-    domain: script
-    entity: script.alert_jaicob
-    value: action
+- id: scene_home
+  label: Get Jaicob
+  icon: boy
+  domain: script
+  entity: script.alert_jaicob
+  value: action
+
+- id: scene-home
+  label: Cosey
+  icon: sc`w`ene
+  domain: script
+  entity: script.hue_cosey_livingroom
+  value: action
 
 elements:
-  # --- climate hero -----------------------------------------------------
-  - id: climate_current_temp
-    label: Current temperature (the big number)
-    location: climate hero · ".temp"
-    domain: climate
-    entity: climate.wireless_temperature_sensor_x
-    value: current_temperature
-    unit: "°"
-    notes: >-
-      Averaging helper sensor — the temperature is the entity state (e.g.
-      "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js
-      (fetchCurrentTemp) and rounded for the hero display.
+# --- climate hero -----------------------------------------------------
+- id: climate_current_temp
+  label: Current temperature (the big number)
+  location: climate hero · ".temp"
+  domain: climate
+  entity: climate.wireless_temperature_sensor_x
+  value: current_temperature
+  unit: "°"
+  notes: >-
+    Averaging helper sensor — the temperature is the entity state (e.g. "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
 
-  - id: climate_set_temp
-    label: Target temperature ("Set to 23°")
-    location: climate hero · ".sub"
-    domain: input_number
-    entity: input_number.heating_target_temperature
-    value: state
-    unit: "°"
-    notes: >-
-      Bidirectional. Wired live in src/stores/dashboard.js (fetchSetTemp); the
-      hero +/- stepper writes back via input_number.set_value (nudgeTemp). The
-      helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors
-      those instead of hard-coding a clamp.
+- id: climate_set_temp
+  label: Target temperature ("Set to 23°")
+  location: climate hero · ".sub"
+  domain: input_number
+  entity: input_number.heating_target_temperature
+  value: state
+  unit: "°"
+  notes: >-
+    Bidirectional. Wired live in src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
 
-  - id: climate_action
-    label: Heating/cooling label ("HEATING")
-    location: climate hero · ".label"
-    domain: climate
-    entity: climate.wireless_temperature_sensor_x
-    value: attributes.hvac_action
-    notes: >-
-      hvac_action is heating | cooling | idle | off — drives the label + icon.
-      NOTE: this entity does NOT report hvac_action, so fetchClimateStatus falls
-      back to the hvac mode (entity state: off | heat). Wired in
-      src/stores/dashboard.js + HomeView hvacLabels.
+- id: climate_action
+  label: Heating/cooling label ("HEATING")
+  location: climate hero · ".label"
+  domain: climate
+  entity: climate.wireless_temperature_sensor_x
+  value: attributes.hvac_action
+  notes: >-
+    hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: this entity does NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
 
-  - id: climate_area_name
-    label: Zone name ("· Living Room")
-    location: climate hero · ".sub"
-    domain: climate
-    entity: 'House Heating'
-    value: attributes.friendly_name
-    notes: >-
-      Wired via fetchClimateStatus. This entity's friendly_name is "Wireless
-      Temperature Sensor X", so the sub line currently reads "· Wireless
-      Temperature Sensor X" rather than a room name — rename the entity or point
-      at a room-named entity to fix the label.
+- id: climate_area_name
+  label: Zone name ("· Living Room")
+  location: climate hero · ".sub"
+  domain: climate
+  entity: 'House Heating'
+  value: attributes.friendly_name
+  notes: >-
+    Wired via fetchClimateStatus. This entity's friendly_name is "Wireless Temperature Sensor X", so the sub line currently reads "· Wireless Temperature Sensor X" rather than a room name — rename the entity or point at a room-named entity to fix the label.
 
-  # --- running now: media -----------------------------------------------
-  - id: media_now_playing_art
-    label: Album/show artwork thumbnail
-    location: running-now list · first ".listrow" ".thumb"
-    domain: media_player
-    entity: media_player.apple_tv
-    value: attributes.entity_picture
-    display: true
-    notes: >-
-      entity_picture is a token-signed path on the HA instance; resolveImageUrl
-      prepends the base URL. Rendered as an <img> that covers the fixed 50×50
-      rounded thumb, falling back to the "art" placeholder swatch when absent.
+# --- running now: media -----------------------------------------------
+- id: media_now_playing_art
+  label: Album/show artwork thumbnail
+  location: running-now list · first ".listrow" ".thumb"
+  domain: media_player
+  entity: media_player.apple_tv
+  value: attributes.entity_picture
+  display: true
+  notes: >-
+    entity_picture is a token-signed path on the HA instance; resolveImageUrl prepends the base URL. Rendered as an <img> that covers the fixed 50×50 rounded thumb, falling back to the "art" placeholder swatch when absent.
 
-  - id: media_now_playing_title
-    label: Track title ("Golden Hour")
-    location: running-now list · first ".listrow" ".t"
-    domain: media_player
-    entity: media_player.apple_tv
-    value: attributes.media_title
-    display: true
-    notes: >-
-      Wired via fetchMedia. media_title is absent when nothing is playing, in
-      which case the row keeps its last/placeholder title. Long titles
-      marquee-scroll (useMarquee) when they overflow.
+- id: media_now_playing_title
+  label: Track title ("Golden Hour")
+  location: running-now list · first ".listrow" ".t"
+  domain: media_player
+  entity: media_player.apple_tv
+  value: attributes.media_title
+  display: true
+  notes: >-
+    Wired via fetchMedia. media_title is absent when nothing is playing, in which case the row keeps its last/placeholder title. Long titles marquee-scroll (useMarquee) when they overflow.
 
-  - id: media_now_playing_source
-    label: Source/speaker label ("Kitchen speakers")
-    location: running-now list · first ".listrow" ".s"
-    domain: media_player
-    entity: media_player.apple_tv
-    value: attributes.friendly_name
-    display: true
-    notes: friendly_name of this entity is "Apple TV".
+- id: media_now_playing_source
+  label: Source/speaker label ("Kitchen speakers")
+  location: running-now list · first ".listrow" ".s"
+  domain: media_player
+  entity: media_player.apple_tv
+  value: attributes.friendly_name
+  display: true
+  notes: friendly_name of this entity is "Apple TV".
 
-  - id: media_play_state
-    label: Play/pause icon
-    location: running-now list · ".playbtn" icon
-    domain: media_player
-    entity: media_player.apple_tv
-    value: state
-    display: true
-    notes: >-
-      state is playing | paused | idle — picks pause vs play_arrow icon.
-      Bidirectional: the play button calls media_player.media_play_pause
-      (toggleMediaPlayer). display:false hides the whole transport block
-      (the decorative skip_previous/skip_next icons go with it).
+- id: media_play_state
+  label: Play/pause icon
+  location: running-now list · ".playbtn" icon
+  domain: media_player
+  entity: media_player.apple_tv
+  value: state
+  display: true
+  notes: >-
+    state is playing | paused | idle — picks pause vs play_arrow icon. Bidirectional: the play button calls media_player.media_play_pause (toggleMediaPlayer). display:false hides the whole transport block (the decorative skip_previous/skip_next icons go with it).
 
-  # --- running now: front door activity ---------------------------------
-  - id: front_door_lock_state
-    label: Door status ("Locked") + "Secured" badge
-    location: running-now list · second ".listrow"
-    domain: lock
-    entity: lock.front_door
-    value: state
-    display: false
-    notes: >-
-      state is locked | unlocked. display controls the "Locked" text and the
-      "Secured" badge.
+# --- running now: front door activity ---------------------------------
+- id: front_door_lock_state
+  label: Door status ("Locked") + "Secured" badge
+  location: running-now list · second ".listrow"
+  domain: lock
+  entity: lock.front_door
+  value: state
+  display: false
+  notes: >-
+    state is locked | unlocked. display controls the "Locked" text and the "Secured" badge.
 
-  - id: front_door_last_changed
-    label: Relative time ("2m ago")
-    location: running-now list · second ".listrow" ".s"
-    domain: lock
-    entity: lock.front_door
-    value: derived
-    derive: now() - entity.last_changed, formatted as a relative duration.
-    display: false
+- id: front_door_last_changed
+  label: Relative time ("2m ago")
+  location: running-now list · second ".listrow" ".s"
+  domain: lock
+  entity: lock.front_door
+  value: derived
+  derive: now() - entity.last_changed, formatted as a relative duration.
+  display: false
 
-  # --- quick controls tiles ---------------------------------------------
-  - id: tile_living_lights
-    label: Living Room lights tile (brightness % + fill bar)
-    location: tiles grid · "Living Room"
-    domain: light
-    entity: light.living_room
-    value: attributes.brightness
-    brightness: true
-    notes: >-
-      brightness: true makes this light tile show a draggable fill bar with the
-      brightness % while the light is on; when off it shows the normal on/off
-      toggle so it can be switched back on. The switch calls light.turn_on /
-      turn_off (toggleLivingLight); dragging/clicking the bar sets the level via
-      light.turn_on brightness_pct (setLivingBrightness). Brightness is read via
-      fetchLivingBrightness (light.brightness 0-255 → %). Only applies when
-      domain is light.
+# --- quick controls tiles ---------------------------------------------
+- id: tile_living_lights
+  label: Living Room lights tile (brightness % + fill bar)
+  location: tiles grid · "Living Room"
+  domain: light
+  entity: light.livingroom_light
+  value: attributes.brightness
+  brightness: true
+  notes: >-
+    brightness: true makes this light tile show a draggable fill bar with the brightness % while the light is on; when off it shows the normal on/off toggle so it can be switched back on. The switch calls light.turn_on / turn_off (toggleLivingLight); dragging/clicking the bar sets the level via light.turn_on brightness_pct (setLivingBrightness). Brightness is read via fetchLivingBrightness (light.brightness 0-255 → %). Only applies when domain is light.
 
-  - id: tile_front_door
-    label: Front Door tile (on/off + "Locked · Secure")
-    location: tiles grid · "Front Door"
-    domain: lock
-    entity: lock.front_door
-    value: state
-    notes: state locked => on/"Locked · Secure"; unlocked => off/"Unlocked".
+- id: tile_front_door
+  label: Livingroom Sidelights
+  location: tiles grid · "Livingroom Sidelights"
+  domain: light
+  entity: light.livingroom_hue_floor_lights
+  value: attributes.brightness
+  brightness: true
 
-  - id: tile_cameras
-    label: Cameras tile ("2 online")
-    location: tiles grid · "Cameras"
-    domain: camera
-    entities:
-      - camera.front_door
-      - camera.back_yard
-    value: derived
-    derive: count of camera entities whose state is not "unavailable".
+- id: tile_cameras
+  label: Cameras tile ("2 online")
+  location: tiles grid · "Cameras"
+  domain: camera
+  entities:
+  - camera.front_door
+  - camera.back_yard
+  value: derived
+  derive: count of camera entities whose state is not "unavailable".
 
-  - id: tile_speakers
-    label: Speakers tile (on/off + "Playing" / "Paused")
-    location: tiles grid · "Speakers"
-    domain: media_player
-    entity: media_player.living_room_speakers
-    value: state
-    notes: state playing => on/"Playing"; paused/idle => off/"Paused".
+- id: tile_speakers
+  label: Speakers tile (on/off + "Playing" / "Paused")
+  location: tiles grid · "Speakers"
+  domain: media_player
+  entity: media_player.living_room_speakers
+  value: state
+  notes: state playing => on/"Playing"; paused/idle => off/"Paused".
 
-  - id: tile_blinds
-    label: Blinds tile (percentage + fill bar, "60%")
-    location: tiles grid · "Blinds"
-    domain: cover
-    entity: cover.living_room_blinds
-    value: attributes.current_position
-    unit: "%"
-    notes: current_position 0-100 drives both the "60%" label and the fill width.
+- id: tile_blinds
+  label: Blinds tile (percentage + fill bar, "60%")
+  location: tiles grid · "Blinds"
+  domain: cover
+  entity: cover.living_room_blinds
+  value: attributes.current_position
+  unit: "%"
+  notes: current_position 0-100 drives both the "60%" label and the fill width.
 
-  - id: tile_bedroom
-    label: Bedroom tile (on/off + "On" / "Off")
-    location: tiles grid · "Bedroom"
-    domain: light
-    entity: light.bedroom
-    value: state
+- id: tile_bedroom
+  label: Bedroom tile (on/off + "On" / "Off")
+  location: tiles grid · "Bedroom"
+  domain: light
+  entity: light.bedroom
+  value: state
 
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:
-  - Greeting eyebrow ("Good evening") — derive from local time of day.
-  - Heading ("Welcome home") — static copy.
-  - Avatar initials ("AL") — from the user profile, not a device.
+- Greeting eyebrow ("Good evening") — derive from local time of day.
+- Heading ("Welcome home") — static copy.
+- Avatar initials ("AL") — from the user profile, not a device.

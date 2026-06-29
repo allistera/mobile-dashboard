@@ -273,11 +273,21 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Tap a scene chip. A `scene` chip runs scene.turn_on and becomes the
        selected (highlighted) scene; a `script` chip runs script.turn_on and
        stays highlighted while the script is running (watchScript clears it when
-       the script entity returns to "off"). With no entity configured it just
-       selects locally (design fallback). */
+       the script entity returns to "off"). Tapping a script chip that's already
+       running stops it (script.turn_off) instead of starting another run. With
+       no entity configured it just selects locally (design fallback). */
     activateScene(id) {
       const action = homeChips.find((chip) => chip.id === id) ?? {};
       if (action.domain === "script" && action.entity) {
+        if (this.runningScenes[id]) {
+          // already running → stop it
+          this.runningScenes[id] = false;
+          clearTimeout(scriptTimers[id]);
+          callService("script", "turn_off", { entity_id: action.entity }).catch(() => {
+            this.runningScenes[id] = true; // stop failed — it's still running
+          });
+          return;
+        }
         this.runningScenes[id] = true; // optimistic until the poll confirms
         callService("script", "turn_on", { entity_id: action.entity }).catch(() => {
           this.runningScenes[id] = false;
