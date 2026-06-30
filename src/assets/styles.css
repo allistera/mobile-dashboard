@@ -521,6 +521,9 @@ body {
     overflow: hidden;
     animation: none;
   }
+  .tile .ic.spin .mi {
+    animation: none;
+  }
 }
 
 .listrow .iconcell {
@@ -607,6 +610,12 @@ body {
 .tile .ic.off {
   background: var(--tile-neutral);
   color: var(--text);
+}
+/* Spin the fan glyph while the tile is on (the .spin class is only present
+   when on). Reuses the @keyframes spin defined lower in this file; disabled
+   under prefers-reduced-motion below. */
+.tile .ic.spin .mi {
+  animation: spin 1.6s linear infinite;
 }
 .tile .name {
   font-size: 14px;

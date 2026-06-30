@@ -93,6 +93,7 @@ export const useDashboardStore = defineStore("dashboard", {
         on: false,
         statOn: "On",
         statOff: "Off",
+        spin: true, // spin the icon while the tile is on (see renderTile / CSS)
         domain: "switch", // wired to a real HA entity (see toggleTile / fetchFan)
         entity: FAN_ENTITY,
       },

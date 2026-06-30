@@ -153,7 +153,7 @@ export default defineComponent({
       ) : (
         <div class="tile" key={tile.id} onClick={() => store.toggleTile(tile.id)}>
           <div class="row-between">
-            <div class={["ic", tile.on ? "on" : "off"]}>
+            <div class={["ic", tile.on ? "on" : "off", { spin: tile.spin && tile.on }]}>
               <Icon name={tile.icon} fill={tile.fill} />
             </div>
             <button
