@@ -59,6 +59,7 @@ export default defineComponent({
         store.fetchClimateStatus();
         store.fetchMedia();
         store.fetchLivingBrightness();
+        store.fetchFan();
         store.fetchSceneStates();
       };
       refresh();

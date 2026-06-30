@@ -137,13 +137,16 @@ elements:
   notes: >-
     brightness: true makes this light tile show a draggable fill bar with the brightness % while the light is on; when off it shows the normal on/off toggle so it can be switched back on. The switch calls light.turn_on / turn_off (toggleLivingLight); dragging/clicking the bar sets the level via light.turn_on brightness_pct (setLivingBrightness). Brightness is read via fetchLivingBrightness (light.brightness 0-255 → %). Only applies when domain is light.
 
-- id: tile_front_door
-  label: Livingroom Sidelights
-  location: tiles grid · "Livingroom Sidelights"
-  domain: light
-  entity: light.livingroom_hue_floor_lights
-  value: attributes.brightness
-  brightness: true
+- id: tile_fan
+  label: Fan tile (on/off + "On" / "Off")
+  location: tiles grid · "Fan"
+  domain: fan
+  entity: fan.h7127
+  value: state
+  notes: >-
+    state on => on/"On"; off/unavailable => off/"Off". Tapping the tile calls
+    fan.turn_on / fan.turn_off (toggleTile) and the on/off is read back via
+    fetchFan.
 
 - id: tile_cameras
   label: Cameras tile ("2 online")

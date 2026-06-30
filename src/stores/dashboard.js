@@ -31,6 +31,13 @@ const LIVING_LIGHTS_BRIGHTNESS =
 const LIVING_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
 let livingEditedAt = 0;
 
+/* Fan quick-control tile. Tapping the tile calls fan.turn_on / turn_off on this
+   entity and the poll reads its on/off back. Spec: home-assistant/home.yaml →
+   tile_fan. */
+const FAN_ENTITY = "fan.h7127";
+const FAN_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
+let fanEditedAt = 0;
+
 // Per-chip timers for polling a running script until it finishes.
 const scriptTimers = {};
 const SCRIPT_POLL_MS = 1000; // how often to re-check a running script
@@ -79,13 +86,15 @@ export const useDashboardStore = defineStore("dashboard", {
         pct: 0, // brightness %, populated by fetchLivingBrightness
       },
       {
-        id: "door",
-        name: "Front Door",
-        icon: "lock",
+        id: "fan",
+        name: "Fan",
+        icon: "mode_fan",
         fill: true,
-        on: true,
-        statOn: "Locked · Secure",
-        statOff: "Unlocked",
+        on: false,
+        statOn: "On",
+        statOff: "Off",
+        domain: "fan", // wired to a real HA entity (see toggleTile / fetchFan)
+        entity: FAN_ENTITY,
       },
       {
         id: "cameras",
@@ -220,6 +229,19 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
+    /* Pull the fan's on/off for its quick-control tile. Skips the update briefly
+       after a local toggle so a poll can't revert it mid-write. */
+    async fetchFan() {
+      const tile = this.tiles.find((t) => t.id === "fan");
+      if (!tile) return;
+      try {
+        const state = await fetchState(FAN_ENTITY);
+        if (Date.now() - fanEditedAt < FAN_GUARD_MS) return;
+        tile.on = state.state === "on";
+      } catch {
+        // not connected / offline — keep current value
+      }
+    },
     /* Turn the Living Room light on/off, optimistically, then tell HA. Turning
        on with no brightness lets HA restore the light's previous level. */
     toggleLivingLight() {
@@ -341,7 +363,18 @@ export const useDashboardStore = defineStore("dashboard", {
     },
     toggleTile(id) {
       const tile = this.tiles.find((t) => t.id === id);
-      if (tile) tile.on = !tile.on;
+      if (!tile) return;
+      tile.on = !tile.on;
+      // Tiles wired to a real entity (currently the fan) write through to HA;
+      // cosmetic tiles (cameras / speakers / bedroom) just flip locally.
+      if (tile.domain === "fan" && tile.entity) {
+        fanEditedAt = Date.now();
+        callService("fan", tile.on ? "turn_on" : "turn_off", {
+          entity_id: tile.entity,
+        }).catch(() => {
+          // write failed (offline / rejected) — the next poll reconciles
+        });
+      }
     },
   },
 });
