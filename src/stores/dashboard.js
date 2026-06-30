@@ -31,10 +31,10 @@ const LIVING_LIGHTS_BRIGHTNESS =
 const LIVING_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
 let livingEditedAt = 0;
 
-/* Fan quick-control tile. Tapping the tile calls fan.turn_on / turn_off on this
-   entity and the poll reads its on/off back. Spec: home-assistant/home.yaml →
-   tile_fan. */
-const FAN_ENTITY = "fan.h7127";
+/* Fan quick-control tile. Backed by a switch entity, so tapping the tile calls
+   switch.turn_on / turn_off and the poll reads its on/off back. Spec:
+   home-assistant/home.yaml → tile_fan. */
+const FAN_ENTITY = "switch.fan";
 const FAN_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
 let fanEditedAt = 0;
 
@@ -93,7 +93,7 @@ export const useDashboardStore = defineStore("dashboard", {
         on: false,
         statOn: "On",
         statOff: "Off",
-        domain: "fan", // wired to a real HA entity (see toggleTile / fetchFan)
+        domain: "switch", // wired to a real HA entity (see toggleTile / fetchFan)
         entity: FAN_ENTITY,
       },
       {
@@ -365,11 +365,11 @@ export const useDashboardStore = defineStore("dashboard", {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile) return;
       tile.on = !tile.on;
-      // Tiles wired to a real entity (currently the fan) write through to HA;
-      // cosmetic tiles (cameras / speakers / bedroom) just flip locally.
-      if (tile.domain === "fan" && tile.entity) {
+      // Tiles wired to a real entity (currently the fan switch) write through to
+      // HA; cosmetic tiles (cameras / speakers / bedroom) just flip locally.
+      if (tile.domain === "switch" && tile.entity) {
         fanEditedAt = Date.now();
-        callService("fan", tile.on ? "turn_on" : "turn_off", {
+        callService("switch", tile.on ? "turn_on" : "turn_off", {
           entity_id: tile.entity,
         }).catch(() => {
           // write failed (offline / rejected) — the next poll reconciles

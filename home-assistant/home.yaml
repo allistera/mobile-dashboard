@@ -140,13 +140,13 @@ elements:
 - id: tile_fan
   label: Fan tile (on/off + "On" / "Off")
   location: tiles grid · "Fan"
-  domain: fan
-  entity: fan.h7127
+  domain: switch
+  entity: switch.fan
   value: state
   notes: >-
-    state on => on/"On"; off/unavailable => off/"Off". Tapping the tile calls
-    fan.turn_on / fan.turn_off (toggleTile) and the on/off is read back via
-    fetchFan.
+    Fan is backed by a switch entity. state on => on/"On"; off/unavailable =>
+    off/"Off". Tapping the tile calls switch.turn_on / switch.turn_off
+    (toggleTile) and the on/off is read back via fetchFan.
 
 - id: tile_cameras
   label: Cameras tile ("2 online")
