@@ -58,7 +58,8 @@ export default defineComponent({
         store.fetchSetTemp();
         store.fetchClimateStatus();
         store.fetchMedia();
-        store.fetchLivingBrightness();
+        store.fetchLightBrightness("living");
+        store.fetchLightBrightness("hallway");
         store.fetchFan();
         store.fetchSceneStates();
       };
@@ -69,15 +70,15 @@ export default defineComponent({
 
     // Drag/click the brightness bar to set the light's level. Pointer capture
     // keeps tracking the drag even if it leaves the bar; HA is written on
-    // release (previewLivingBrightness is visual-only during the drag).
-    const onBrightnessPointer = (event) => {
+    // release (previewBrightness is visual-only during the drag).
+    const onBrightnessPointer = (tile) => (event) => {
       const el = event.currentTarget;
       let pct = 0;
       const apply = (clientX) => {
         const rect = el.getBoundingClientRect();
         const ratio = rect.width ? (clientX - rect.left) / rect.width : 0;
         pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
-        store.previewLivingBrightness(pct);
+        store.previewBrightness(tile.id, pct);
       };
       el.setPointerCapture?.(event.pointerId);
       apply(event.clientX);
@@ -86,7 +87,7 @@ export default defineComponent({
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", end);
         el.removeEventListener("pointercancel", end);
-        store.setLivingBrightness(pct);
+        store.setBrightness(tile.id, pct);
       };
       el.addEventListener("pointermove", move);
       el.addEventListener("pointerup", end);
@@ -102,7 +103,7 @@ export default defineComponent({
             : 0;
       if (!delta) return;
       event.preventDefault();
-      store.setLivingBrightness(tile.pct + delta);
+      store.setBrightness(tile.id, tile.pct + delta);
     };
 
     // Brightness tiles keep the on/off toggle (on the switch), and while the
@@ -119,7 +120,7 @@ export default defineComponent({
               type="button"
               class={["switch", { on: tile.on }]}
               aria-label={`Toggle ${tile.name}`}
-              onClick={() => store.toggleLivingLight()}
+              onClick={() => store.toggleLight(tile.id)}
             >
               <span class="knob"></span>
             </button>
@@ -138,7 +139,7 @@ export default defineComponent({
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow={tile.pct}
-                onPointerdown={onBrightnessPointer}
+                onPointerdown={onBrightnessPointer(tile)}
                 onKeydown={onBrightnessKey(tile)}
               >
                 <div class="track">

@@ -21,15 +21,22 @@ const MEDIA_ENTITY = "media_player.apple_tv";
 const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
 let mediaEditedAt = 0;
 
-/* Living Room lights tile. When the spec marks a light tile with `brightness:
+/* Brightness light tiles. When the spec marks a light tile with `brightness:
    true` it renders as a blinds-style fill bar showing the light's brightness %
-   (light.brightness is 0-255). Spec: home-assistant/home.yaml → tile_living_lights. */
+   (light.brightness is 0-255). The tile carries its own HA entity, so the light
+   actions below (toggleLight / previewBrightness / setBrightness /
+   fetchLightBrightness) are keyed by tile id and work for any such tile.
+   Spec: home-assistant/home.yaml → tile_living_lights, tile_hallway. */
 const LIVING_LIGHTS_SPEC = homeElements.tile_living_lights ?? {};
 const LIVING_LIGHTS_ENTITY = "light.living_room";
 const LIVING_LIGHTS_BRIGHTNESS =
   LIVING_LIGHTS_SPEC.domain === "light" && LIVING_LIGHTS_SPEC.brightness === true;
-const LIVING_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
-let livingEditedAt = 0;
+const HALLWAY_LIGHTS_SPEC = homeElements.tile_hallway ?? {};
+const HALLWAY_LIGHTS_ENTITY = "light.hallway_lights";
+const HALLWAY_LIGHTS_BRIGHTNESS =
+  HALLWAY_LIGHTS_SPEC.domain === "light" && HALLWAY_LIGHTS_SPEC.brightness === true;
+const LIGHT_GUARD_MS = 6000; // ignore polled state briefly after a local edit
+const lightEditedAt = {}; // tile id → timestamp of the last local edit
 
 /* Fan quick-control tile. Backed by a switch entity, so tapping the tile calls
    switch.turn_on / turn_off and the poll reads its on/off back. Spec:
@@ -83,7 +90,9 @@ export const useDashboardStore = defineStore("dashboard", {
         statOn: "On",
         statOff: "Off",
         brightness: LIVING_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
-        pct: 0, // brightness %, populated by fetchLivingBrightness
+        pct: 0, // brightness %, populated by fetchLightBrightness
+        domain: "light",
+        entity: LIVING_LIGHTS_ENTITY,
       },
       {
         id: "fan",
@@ -98,13 +107,17 @@ export const useDashboardStore = defineStore("dashboard", {
         entity: FAN_ENTITY,
       },
       {
-        id: "cameras",
-        name: "Cameras",
-        icon: "videocam",
-        fill: false,
+        id: "hallway",
+        name: "Hallway",
+        icon: "lightbulb",
+        fill: true,
         on: true,
-        statOn: "2 online",
+        statOn: "On",
         statOff: "Off",
+        brightness: HALLWAY_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
+        pct: 0, // brightness %, populated by fetchLightBrightness
+        domain: "light",
+        entity: HALLWAY_LIGHTS_ENTITY,
       },
       {
         id: "speakers",
@@ -210,18 +223,16 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
-    /* Pull the Living Room light's on/off + brightness for the tile. The fill
-       bar shows the brightness % while the light is on; when off the tile shows
-       the on/off toggle instead. No-op unless the spec enabled brightness for
-       this tile. Skips the update briefly after a local toggle so a poll can't
-       revert it mid-write. */
-    async fetchLivingBrightness() {
-      if (!LIVING_LIGHTS_BRIGHTNESS) return;
-      const tile = this.tiles.find((t) => t.id === "living");
-      if (!tile) return;
+    /* Pull a light tile's on/off + brightness. The fill bar shows the brightness
+       % while the light is on; when off the tile shows the on/off toggle instead.
+       No-op unless the tile is a brightness tile wired to an entity. Skips the
+       update briefly after a local edit so a poll can't revert it mid-write. */
+    async fetchLightBrightness(id) {
+      const tile = this.tiles.find((t) => t.id === id);
+      if (!tile || !tile.brightness || !tile.entity) return;
       try {
-        const state = await fetchState(LIVING_LIGHTS_ENTITY);
-        if (Date.now() - livingEditedAt < LIVING_GUARD_MS) return;
+        const state = await fetchState(tile.entity);
+        if (Date.now() - (lightEditedAt[id] ?? 0) < LIGHT_GUARD_MS) return;
         tile.on = state.state === "on";
         const brightness = Number(state.attributes?.brightness);
         tile.pct =
@@ -243,42 +254,42 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current value
       }
     },
-    /* Turn the Living Room light on/off, optimistically, then tell HA. Turning
-       on with no brightness lets HA restore the light's previous level. */
-    toggleLivingLight() {
-      const tile = this.tiles.find((t) => t.id === "living");
-      if (!tile) return;
+    /* Turn a light tile on/off, optimistically, then tell HA. Turning on with no
+       brightness lets HA restore the light's previous level. */
+    toggleLight(id) {
+      const tile = this.tiles.find((t) => t.id === id);
+      if (!tile || !tile.entity) return;
       tile.on = !tile.on;
       if (!tile.on) tile.pct = 0; // off → empty the bar immediately
-      livingEditedAt = Date.now();
+      lightEditedAt[id] = Date.now();
       callService("light", tile.on ? "turn_on" : "turn_off", {
-        entity_id: LIVING_LIGHTS_ENTITY,
+        entity_id: tile.entity,
       }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     },
     /* Move the brightness bar while dragging — visual only, no HA write yet. */
-    previewLivingBrightness(pct) {
-      const tile = this.tiles.find((t) => t.id === "living");
+    previewBrightness(id, pct) {
+      const tile = this.tiles.find((t) => t.id === id);
       if (!tile) return;
       tile.pct = Math.min(100, Math.max(0, Math.round(pct)));
       tile.on = true;
-      livingEditedAt = Date.now();
+      lightEditedAt[id] = Date.now();
     },
     /* Commit a brightness level to HA (light.turn_on with brightness_pct; 0
        turns it off). Called on release / keyboard adjust. */
-    setLivingBrightness(pct) {
-      const tile = this.tiles.find((t) => t.id === "living");
-      if (!tile) return;
+    setBrightness(id, pct) {
+      const tile = this.tiles.find((t) => t.id === id);
+      if (!tile || !tile.entity) return;
       const value = Math.min(100, Math.max(0, Math.round(pct)));
       tile.pct = value;
       tile.on = value > 0;
-      livingEditedAt = Date.now();
+      lightEditedAt[id] = Date.now();
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
         value > 0
-          ? { entity_id: LIVING_LIGHTS_ENTITY, brightness_pct: value }
-          : { entity_id: LIVING_LIGHTS_ENTITY };
+          ? { entity_id: tile.entity, brightness_pct: value }
+          : { entity_id: tile.entity };
       callService("light", service, data).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
@@ -367,7 +378,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!tile) return;
       tile.on = !tile.on;
       // Tiles wired to a real entity (currently the fan switch) write through to
-      // HA; cosmetic tiles (cameras / speakers / bedroom) just flip locally.
+      // HA; cosmetic tiles (speakers / bedroom) just flip locally.
       if (tile.domain === "switch" && tile.entity) {
         fanEditedAt = Date.now();
         callService("switch", tile.on ? "turn_on" : "turn_off", {
