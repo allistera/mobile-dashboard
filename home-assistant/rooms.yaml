@@ -45,4 +45,5 @@ elements:
 not_state_backed:
   - Room names, photos/gradients, tag text, and icons — from src/data/rooms.js.
   - '"Add room" button — action, no state.'
-  - Filter chips (All / Active / Favorites) — local UI filter state.
+  - Filter chips (All / Upstairs / Downstairs) — local UI filter over each
+    room's `floor` (src/data/rooms.js).

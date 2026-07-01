@@ -1,4 +1,4 @@
-import { defineComponent } from "vue";
+import { computed, defineComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { rooms } from "../data/rooms.js";
@@ -6,8 +6,8 @@ import Icon from "../components/Icon.jsx";
 
 const filters = [
   { id: "all", label: "All" },
-  { id: "active", label: "Active" },
-  { id: "favorites", label: "Favorites" },
+  { id: "upstairs", label: "Upstairs" },
+  { id: "downstairs", label: "Downstairs" },
 ];
 
 export default defineComponent({
@@ -15,7 +15,13 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
     const router = useRouter();
-    const activeCount = rooms.filter((room) => room.on).length;
+    // "All" shows every room; "upstairs"/"downstairs" filter by the room's floor.
+    const visibleRooms = computed(() =>
+      store.roomFilter === "all"
+        ? rooms
+        : rooms.filter((room) => room.floor === store.roomFilter),
+    );
+    const activeCount = computed(() => visibleRooms.value.filter((room) => room.on).length);
 
     return () => (
       <section class="screen" id="screen-rooms">
@@ -23,7 +29,7 @@ export default defineComponent({
           <div>
             <div class="h1">Rooms</div>
             <div class="subtle" style="margin-top:2px">
-              {rooms.length} rooms · {activeCount} active
+              {visibleRooms.value.length} rooms · {activeCount.value} active
             </div>
           </div>
           <button type="button" class="iconbtn accent" aria-label="Add room">
@@ -45,7 +51,7 @@ export default defineComponent({
         </div>
 
         <div class="rooms">
-          {rooms.map((room) => (
+          {visibleRooms.value.map((room) => (
             <button
               key={room.id}
               type="button"

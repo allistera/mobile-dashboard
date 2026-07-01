@@ -4,6 +4,7 @@
 export const rooms = [
   {
     id: "living-room",
+    floor: "downstairs",
     name: "Living Room",
     gridStat: "5 devices · 3 on",
     detailSub: "5 devices · 3 on · 23°",
@@ -17,6 +18,7 @@ export const rooms = [
   },
   {
     id: "kitchen",
+    floor: "downstairs",
     name: "Kitchen",
     gridStat: "6 devices · Off",
     detailSub: "6 devices · Off",
@@ -30,6 +32,7 @@ export const rooms = [
   },
   {
     id: "hallway",
+    floor: "downstairs",
     name: "Hallway",
     gridStat: "3 devices · 1 on",
     detailSub: "3 devices · 1 on",
@@ -43,6 +46,7 @@ export const rooms = [
   },
   {
     id: "toilet",
+    floor: "downstairs",
     name: "Toilet",
     gridStat: "1 device · Off",
     detailSub: "1 device · Off",
@@ -56,6 +60,7 @@ export const rooms = [
   },
   {
     id: "bathroom",
+    floor: "upstairs",
     name: "Bathroom",
     gridStat: "3 devices · Off",
     detailSub: "3 devices · Off",
@@ -69,6 +74,7 @@ export const rooms = [
   },
   {
     id: "bedroom",
+    floor: "upstairs",
     name: "Bedroom",
     gridStat: "4 devices · 1 on",
     detailSub: "4 devices · 1 on",
@@ -82,6 +88,7 @@ export const rooms = [
   },
   {
     id: "jaicobs-room",
+    floor: "upstairs",
     name: "Jaicob's Room",
     gridStat: "3 devices · Off",
     detailSub: "3 devices · Off",
@@ -95,6 +102,7 @@ export const rooms = [
   },
   {
     id: "elsies-room",
+    floor: "upstairs",
     name: "Elsie's Room",
     gridStat: "3 devices · 2 on",
     detailSub: "3 devices · 2 on",
