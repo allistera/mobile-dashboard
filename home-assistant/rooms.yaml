@@ -3,8 +3,82 @@ route: /rooms
 component: src/views/RoomsView.jsx
 description: >-
   Grid of room cards. Each card's status dot and device summary are aggregates
-  over the entities assigned to that HA area. Room list/catalogue itself is
-  static (src/data/rooms.js); only the live counts come from HA.
+  over the entities assigned to that HA area. The room catalogue itself is
+  defined below (rooms:) and read via src/data/rooms.js.
+
+# --- room catalogue ---------------------------------------------------
+# The Rooms grid (and the per-room detail screen) are built from this list, in
+# order. To add/remove/reorder a room, edit this list — no code changes needed.
+# Per room:
+#   id     – slug used in the /rooms/:id route (must be unique)
+#   label  – display name shown on the card + detail header
+#   floor  – upstairs | downstairs; drives the Upstairs/Downstairs filter chips
+#   icon   – Material Symbol shown on the card swatch
+#   hue    – 0-360 base hue for the card's gradient/tag colour
+#   active – optional; seeds the status dot until wired to live HA area state
+#   stat   – optional device summary line ("5 devices · 3 on")
+#   detailStat – optional override for the summary on the detail screen
+rooms:
+- id: living-room
+  label: Living Room
+  floor: downstairs
+  icon: weekend
+  hue: 60
+  active: true
+  stat: "5 devices · 3 on"
+  detailStat: "5 devices · 3 on · 23°"
+
+- id: kitchen
+  label: Kitchen
+  floor: downstairs
+  icon: countertops
+  hue: 45
+  stat: "6 devices · Off"
+
+- id: hallway
+  label: Hallway
+  floor: downstairs
+  icon: door_front
+  hue: 150
+  active: true
+  stat: "3 devices · 1 on"
+
+- id: toilet
+  label: Toilet
+  floor: downstairs
+  icon: wc
+  hue: 190
+  stat: "1 device · Off"
+
+- id: bathroom
+  label: Bathroom
+  floor: upstairs
+  icon: bathtub
+  hue: 215
+  stat: "3 devices · Off"
+
+- id: bedroom
+  label: Bedroom
+  floor: upstairs
+  icon: bed
+  hue: 330
+  active: true
+  stat: "4 devices · 1 on"
+
+- id: jaicobs-room
+  label: Jaicob's Room
+  floor: upstairs
+  icon: child_care
+  hue: 265
+  stat: "3 devices · Off"
+
+- id: elsies-room
+  label: Elsie's Room
+  floor: upstairs
+  icon: toys
+  hue: 15
+  active: true
+  stat: "3 devices · 2 on"
 
 elements:
   - id: rooms_summary
@@ -43,7 +117,8 @@ elements:
 
 # Static design content — NOT Home Assistant state:
 not_state_backed:
-  - Room names, photos/gradients, tag text, and icons — from src/data/rooms.js.
+  - Room catalogue (labels, floors, icons, gradient hues) — the `rooms:` list
+    above. Gradients/tag/icon colours are derived from each room's `hue`.
   - '"Add room" button — action, no state.'
   - Filter chips (All / Upstairs / Downstairs) — local UI filter over each
-    room's `floor` (src/data/rooms.js).
+    room's `floor`.

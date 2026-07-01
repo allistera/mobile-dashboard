@@ -1,120 +1,37 @@
-/* Static room catalogue shared by the Rooms grid and the Room detail screen.
-   `photo` is the full CSS `background:` declaration so the swatch gradients
-   match the original design exactly. */
-export const rooms = [
-  {
-    id: "living-room",
-    floor: "downstairs",
-    name: "Living Room",
-    gridStat: "5 devices · 3 on",
-    detailSub: "5 devices · 3 on · 23°",
-    on: true,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.84 0.025 60) 0 12px,oklch(0.8 0.03 52) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 55)",
-    tagText: "living room",
-    icon: "weekend",
-    iconColor: "var(--accent-deep)",
-  },
-  {
-    id: "kitchen",
-    floor: "downstairs",
-    name: "Kitchen",
-    gridStat: "6 devices · Off",
-    detailSub: "6 devices · Off",
-    on: false,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.03 45) 0 12px,oklch(0.81 0.035 40) 12px 24px)",
-    tagColor: "oklch(0.45 0.035 42)",
-    tagText: "kitchen",
-    icon: "countertops",
-    iconColor: "var(--text)",
-  },
-  {
-    id: "hallway",
-    floor: "downstairs",
-    name: "Hallway",
-    gridStat: "3 devices · 1 on",
-    detailSub: "3 devices · 1 on",
-    on: true,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.025 150) 0 12px,oklch(0.81 0.03 152) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 150)",
-    tagText: "hallway",
-    icon: "door_front",
-    iconColor: "var(--accent-deep)",
-  },
-  {
-    id: "toilet",
-    floor: "downstairs",
-    name: "Toilet",
-    gridStat: "1 device · Off",
-    detailSub: "1 device · Off",
-    on: false,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.022 190) 0 12px,oklch(0.81 0.028 192) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 190)",
-    tagText: "toilet",
-    icon: "wc",
-    iconColor: "var(--text)",
-  },
-  {
-    id: "bathroom",
-    floor: "upstairs",
-    name: "Bathroom",
-    gridStat: "3 devices · Off",
-    detailSub: "3 devices · Off",
-    on: false,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.022 215) 0 12px,oklch(0.81 0.028 218) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 216)",
-    tagText: "bathroom",
-    icon: "bathtub",
-    iconColor: "var(--text)",
-  },
-  {
-    id: "bedroom",
-    floor: "upstairs",
-    name: "Bedroom",
-    gridStat: "4 devices · 1 on",
-    detailSub: "4 devices · 1 on",
-    on: true,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.025 330) 0 12px,oklch(0.81 0.03 332) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 330)",
-    tagText: "bedroom",
-    icon: "bed",
-    iconColor: "var(--accent-deep)",
-  },
-  {
-    id: "jaicobs-room",
-    floor: "upstairs",
-    name: "Jaicob's Room",
-    gridStat: "3 devices · Off",
-    detailSub: "3 devices · Off",
-    on: false,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.025 265) 0 12px,oklch(0.81 0.03 268) 12px 24px)",
-    tagColor: "oklch(0.45 0.03 266)",
-    tagText: "jaicob's room",
-    icon: "child_care",
-    iconColor: "var(--text)",
-  },
-  {
-    id: "elsies-room",
-    floor: "upstairs",
-    name: "Elsie's Room",
-    gridStat: "3 devices · 2 on",
-    detailSub: "3 devices · 2 on",
-    on: true,
-    photo:
-      "background:repeating-linear-gradient(45deg,oklch(0.85 0.028 15) 0 12px,oklch(0.81 0.033 18) 12px 24px)",
-    tagColor: "oklch(0.45 0.035 16)",
-    tagText: "elsie's room",
-    icon: "toys",
-    iconColor: "var(--accent-deep)",
-  },
-];
+/* Room catalogue for the Rooms grid and the Room detail screen, built from the
+   `rooms:` list in home-assistant/rooms.yaml (the single source of truth — add
+   or reorder rooms there, no code changes needed). Each room's swatch gradient
+   and tag/icon colours are derived here from its `hue` so the YAML only has to
+   carry the meaningful bits (label, floor, icon, hue, …). */
+import roomsSpec from "../../home-assistant/rooms.yaml";
+
+/* Build the full CSS `background:` declaration for a room's swatch from its hue
+   (matches the original design's diagonal two-tone gradient). */
+function gradient(hue) {
+  return (
+    `background:repeating-linear-gradient(45deg,` +
+    `oklch(0.85 0.027 ${hue}) 0 12px,oklch(0.81 0.032 ${hue + 3}) 12px 24px)`
+  );
+}
+
+export const rooms = (roomsSpec.rooms ?? []).map((room) => {
+  const on = room.active === true;
+  const stat = room.stat ?? "";
+  return {
+    id: room.id,
+    name: room.label ?? room.id,
+    floor: room.floor ?? null,
+    icon: room.icon ?? "home_rooms",
+    on, // status dot until wired to live HA area state
+    gridStat: stat,
+    detailSub: room.detailStat ?? stat,
+    photo: gradient(room.hue ?? 0),
+    tagColor: `oklch(0.45 0.03 ${room.hue ?? 0})`,
+    tagText: (room.label ?? room.id).toLowerCase(),
+    // lit rooms get the deep-accent icon; quiet rooms use the neutral text colour
+    iconColor: on ? "var(--accent-deep)" : "var(--text)",
+  };
+});
 
 export function findRoom(id) {
   return rooms.find((room) => room.id === id) ?? rooms[0];
