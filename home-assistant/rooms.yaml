@@ -27,8 +27,8 @@ elements:
     value: derived
     derive: >-
       "on" if any controllable entity in the area's group is on, else "off".
-      Repeats for every room (living-room, bedroom, kitchen, bathroom, office,
-      garage).
+      Repeats for every room (living-room, kitchen, hallway, toilet, bathroom,
+      bedroom, jaicobs-room, elsies-room).
 
   - id: room_device_summary
     label: Per-room device count ("5 devices · 3 on")

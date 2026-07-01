@@ -167,6 +167,16 @@ elements:
   entity: switch.fan
   value: state
 
+- id: tile_kitchen
+  label: Kitchen Lights tile (brightness % + fill bar)
+  location: tiles grid · "Kitchen"
+  name: Kitchen
+  icon: lightbulb
+  domain: light
+  entity: light.kitchen_lights
+  value: attributes.brightness
+  brightness: true
+
 - id: tile_hallway
   label: Hallway Lights tile (brightness % + fill bar)
   location: tiles grid · "Hallway"

@@ -15,6 +15,7 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
     const router = useRouter();
+    const activeCount = rooms.filter((room) => room.on).length;
 
     return () => (
       <section class="screen" id="screen-rooms">
@@ -22,7 +23,7 @@ export default defineComponent({
           <div>
             <div class="h1">Rooms</div>
             <div class="subtle" style="margin-top:2px">
-              6 rooms · 4 active
+              {rooms.length} rooms · {activeCount} active
             </div>
           </div>
           <button type="button" class="iconbtn accent" aria-label="Add room">
