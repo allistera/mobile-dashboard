@@ -138,7 +138,7 @@ elements:
   label: Living Room lights tile (brightness % + fill bar)
   location: tiles grid · "Living Room"
   domain: light
-  entity: light.livingroom_light
+  entity: light.living_room_livingroom_light
   value: attributes.brightness
   brightness: true
   notes: >-
