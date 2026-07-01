@@ -58,10 +58,7 @@ export default defineComponent({
         store.fetchSetTemp();
         store.fetchClimateStatus();
         store.fetchMedia();
-        store.fetchLightBrightness("living");
-        store.fetchLightBrightness("hallway");
-        store.fetchLightBrightness("bedroom");
-        store.fetchFan();
+        store.refreshTiles();
         store.fetchSceneStates();
       };
       refresh();
@@ -121,7 +118,7 @@ export default defineComponent({
               type="button"
               class={["switch", { on: tile.on }]}
               aria-label={`Toggle ${tile.name}`}
-              onClick={() => store.toggleLight(tile.id)}
+              onClick={() => store.toggleTile(tile.id)}
             >
               <span class="knob"></span>
             </button>

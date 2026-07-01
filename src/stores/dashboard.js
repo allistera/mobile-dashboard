@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
-import { homeDisplay, homeElements, homeChips } from "../data/homeSpec.js";
+import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -21,33 +21,13 @@ const MEDIA_ENTITY = "media_player.apple_tv";
 const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
 let mediaEditedAt = 0;
 
-/* Brightness light tiles. When the spec marks a light tile with `brightness:
-   true` it renders as a blinds-style fill bar showing the light's brightness %
-   (light.brightness is 0-255). The tile carries its own HA entity, so the light
-   actions below (toggleLight / previewBrightness / setBrightness /
-   fetchLightBrightness) are keyed by tile id and work for any such tile.
-   Spec: home-assistant/home.yaml → tile_living_lights, tile_hallway. */
-const LIVING_LIGHTS_SPEC = homeElements.tile_living_lights ?? {};
-const LIVING_LIGHTS_ENTITY = "light.living_room";
-const LIVING_LIGHTS_BRIGHTNESS =
-  LIVING_LIGHTS_SPEC.domain === "light" && LIVING_LIGHTS_SPEC.brightness === true;
-const HALLWAY_LIGHTS_SPEC = homeElements.tile_hallway ?? {};
-const HALLWAY_LIGHTS_ENTITY = "light.hallway_lights";
-const HALLWAY_LIGHTS_BRIGHTNESS =
-  HALLWAY_LIGHTS_SPEC.domain === "light" && HALLWAY_LIGHTS_SPEC.brightness === true;
-const BEDROOM_LIGHT_SPEC = homeElements.tile_bedroom ?? {};
-const BEDROOM_LIGHT_ENTITY = "light.bedroom_light";
-const BEDROOM_LIGHT_BRIGHTNESS =
-  BEDROOM_LIGHT_SPEC.domain === "light" && BEDROOM_LIGHT_SPEC.brightness === true;
-const LIGHT_GUARD_MS = 6000; // ignore polled state briefly after a local edit
-const lightEditedAt = {}; // tile id → timestamp of the last local edit
-
-/* Fan quick-control tile. Backed by a switch entity, so tapping the tile calls
-   switch.turn_on / turn_off and the poll reads its on/off back. Spec:
-   home-assistant/home.yaml → tile_fan. */
-const FAN_ENTITY = "switch.fan";
-const FAN_GUARD_MS = 6000; // ignore polled state briefly after a local toggle
-let fanEditedAt = 0;
+/* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
+   home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
+   brightness fill bar) or a `switch` (on/off, e.g. a fan). The tile actions
+   below (toggleTile / previewBrightness / setBrightness / fetchTile) are keyed
+   by tile id and dispatch on `domain`, so a new tile needs no code — just YAML. */
+const TILE_GUARD_MS = 6000; // ignore polled state briefly after a local edit
+const tileEditedAt = {}; // tile id → timestamp of the last local edit
 
 // Per-chip timers for polling a running script until it finishes.
 const scriptTimers = {};
@@ -84,68 +64,9 @@ export const useDashboardStore = defineStore("dashboard", {
     // (element id → boolean). Set `display: false` on an element in that YAML to
     // hide it; a running-now row hides entirely once all its fields are hidden.
     display: { ...homeDisplay },
-    tiles: [
-      {
-        id: "living",
-        name: "Living Room",
-        icon: "lightbulb",
-        fill: true,
-        on: true,
-        statOn: "On",
-        statOff: "Off",
-        brightness: LIVING_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
-        pct: 0, // brightness %, populated by fetchLightBrightness
-        domain: "light",
-        entity: LIVING_LIGHTS_ENTITY,
-      },
-      {
-        id: "fan",
-        name: "Fan",
-        icon: "mode_fan",
-        fill: true,
-        on: false,
-        statOn: "On",
-        statOff: "Off",
-        spin: true, // spin the icon while the tile is on (see renderTile / CSS)
-        domain: "switch", // wired to a real HA entity (see toggleTile / fetchFan)
-        entity: FAN_ENTITY,
-      },
-      {
-        id: "hallway",
-        name: "Hallway",
-        icon: "lightbulb",
-        fill: true,
-        on: true,
-        statOn: "On",
-        statOff: "Off",
-        brightness: HALLWAY_LIGHTS_BRIGHTNESS, // render as a blinds-style fill bar
-        pct: 0, // brightness %, populated by fetchLightBrightness
-        domain: "light",
-        entity: HALLWAY_LIGHTS_ENTITY,
-      },
-      {
-        id: "speakers",
-        name: "Speakers",
-        icon: "music_note",
-        fill: true,
-        on: false,
-        statOn: "Playing",
-        statOff: "Paused",
-      },
-      {
-        id: "bedroom",
-        name: "Bedroom",
-        icon: "bed",
-        fill: true,
-        on: false,
-        statOn: "On",
-        statOff: "Off",
-        brightness: BEDROOM_LIGHT_BRIGHTNESS, // render as a blinds-style fill bar
-        pct: 0, // brightness %, populated by fetchLightBrightness
-        domain: "light",
-        entity: BEDROOM_LIGHT_ENTITY,
-      },
-    ],
+    // Quick-control tiles, built from the YAML spec (homeTiles). Each gets the
+    // runtime fields the UI toggles: `on` and (for brightness lights) `pct`.
+    tiles: homeTiles.map((tile) => ({ ...tile, on: false, pct: 0 })),
   }),
   actions: {
     /* Pull the current temperature from Home Assistant and update the hero
@@ -231,50 +152,31 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
-    /* Pull a light tile's on/off + brightness. The fill bar shows the brightness
-       % while the light is on; when off the tile shows the on/off toggle instead.
-       No-op unless the tile is a brightness tile wired to an entity. Skips the
-       update briefly after a local edit so a poll can't revert it mid-write. */
-    async fetchLightBrightness(id) {
+    /* Refresh every wired quick-control tile from HA (called on mount + poll). */
+    refreshTiles() {
+      for (const tile of this.tiles) {
+        if (tile.entity) this.fetchTile(tile.id);
+      }
+    },
+    /* Pull one tile's live state from HA. Light tiles read on/off + brightness
+       (the fill bar shows the % while on; off shows the on/off toggle); switch
+       tiles read on/off. Skips the update briefly after a local edit so a poll
+       can't revert it mid-write. */
+    async fetchTile(id) {
       const tile = this.tiles.find((t) => t.id === id);
-      if (!tile || !tile.brightness || !tile.entity) return;
+      if (!tile || !tile.entity) return;
       try {
         const state = await fetchState(tile.entity);
-        if (Date.now() - (lightEditedAt[id] ?? 0) < LIGHT_GUARD_MS) return;
+        if (Date.now() - (tileEditedAt[id] ?? 0) < TILE_GUARD_MS) return;
         tile.on = state.state === "on";
-        const brightness = Number(state.attributes?.brightness);
-        tile.pct =
-          tile.on && Number.isFinite(brightness) ? Math.round((brightness / 255) * 100) : 0;
+        if (tile.brightness) {
+          const brightness = Number(state.attributes?.brightness);
+          tile.pct =
+            tile.on && Number.isFinite(brightness) ? Math.round((brightness / 255) * 100) : 0;
+        }
       } catch {
         // not connected / offline — keep current values
       }
-    },
-    /* Pull the fan's on/off for its quick-control tile. Skips the update briefly
-       after a local toggle so a poll can't revert it mid-write. */
-    async fetchFan() {
-      const tile = this.tiles.find((t) => t.id === "fan");
-      if (!tile) return;
-      try {
-        const state = await fetchState(FAN_ENTITY);
-        if (Date.now() - fanEditedAt < FAN_GUARD_MS) return;
-        tile.on = state.state === "on";
-      } catch {
-        // not connected / offline — keep current value
-      }
-    },
-    /* Turn a light tile on/off, optimistically, then tell HA. Turning on with no
-       brightness lets HA restore the light's previous level. */
-    toggleLight(id) {
-      const tile = this.tiles.find((t) => t.id === id);
-      if (!tile || !tile.entity) return;
-      tile.on = !tile.on;
-      if (!tile.on) tile.pct = 0; // off → empty the bar immediately
-      lightEditedAt[id] = Date.now();
-      callService("light", tile.on ? "turn_on" : "turn_off", {
-        entity_id: tile.entity,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
-      });
     },
     /* Move the brightness bar while dragging — visual only, no HA write yet. */
     previewBrightness(id, pct) {
@@ -282,7 +184,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!tile) return;
       tile.pct = Math.min(100, Math.max(0, Math.round(pct)));
       tile.on = true;
-      lightEditedAt[id] = Date.now();
+      tileEditedAt[id] = Date.now();
     },
     /* Commit a brightness level to HA (light.turn_on with brightness_pct; 0
        turns it off). Called on release / keyboard adjust. */
@@ -292,7 +194,7 @@ export const useDashboardStore = defineStore("dashboard", {
       const value = Math.min(100, Math.max(0, Math.round(pct)));
       tile.pct = value;
       tile.on = value > 0;
-      lightEditedAt[id] = Date.now();
+      tileEditedAt[id] = Date.now();
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
         value > 0
@@ -381,20 +283,22 @@ export const useDashboardStore = defineStore("dashboard", {
     toggleMedia() {
       this.isPlaying = !this.isPlaying;
     },
+    /* Toggle a quick-control tile on/off, optimistically, then tell HA. Writes
+       through the tile's own domain (light.turn_on/off or switch.turn_on/off);
+       turning a light on with no brightness lets HA restore its previous level.
+       A tile with no entity just flips locally (design fallback). */
     toggleTile(id) {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile) return;
       tile.on = !tile.on;
-      // Tiles wired to a real entity (currently the fan switch) write through to
-      // HA; cosmetic tiles (speakers) just flip locally.
-      if (tile.domain === "switch" && tile.entity) {
-        fanEditedAt = Date.now();
-        callService("switch", tile.on ? "turn_on" : "turn_off", {
-          entity_id: tile.entity,
-        }).catch(() => {
-          // write failed (offline / rejected) — the next poll reconciles
-        });
-      }
+      if (!tile.on && tile.brightness) tile.pct = 0; // off → empty the bar
+      if (!tile.entity || (tile.domain !== "light" && tile.domain !== "switch")) return;
+      tileEditedAt[id] = Date.now();
+      callService(tile.domain, tile.on ? "turn_on" : "turn_off", {
+        entity_id: tile.entity,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
     },
   },
 });
