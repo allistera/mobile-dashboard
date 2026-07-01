@@ -35,6 +35,10 @@ const HALLWAY_LIGHTS_SPEC = homeElements.tile_hallway ?? {};
 const HALLWAY_LIGHTS_ENTITY = "light.hallway_lights";
 const HALLWAY_LIGHTS_BRIGHTNESS =
   HALLWAY_LIGHTS_SPEC.domain === "light" && HALLWAY_LIGHTS_SPEC.brightness === true;
+const BEDROOM_LIGHT_SPEC = homeElements.tile_bedroom ?? {};
+const BEDROOM_LIGHT_ENTITY = "light.bedroom_light";
+const BEDROOM_LIGHT_BRIGHTNESS =
+  BEDROOM_LIGHT_SPEC.domain === "light" && BEDROOM_LIGHT_SPEC.brightness === true;
 const LIGHT_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 const lightEditedAt = {}; // tile id → timestamp of the last local edit
 
@@ -132,10 +136,14 @@ export const useDashboardStore = defineStore("dashboard", {
         id: "bedroom",
         name: "Bedroom",
         icon: "bed",
-        fill: false,
+        fill: true,
         on: false,
         statOn: "On",
         statOff: "Off",
+        brightness: BEDROOM_LIGHT_BRIGHTNESS, // render as a blinds-style fill bar
+        pct: 0, // brightness %, populated by fetchLightBrightness
+        domain: "light",
+        entity: BEDROOM_LIGHT_ENTITY,
       },
     ],
   }),
@@ -378,7 +386,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!tile) return;
       tile.on = !tile.on;
       // Tiles wired to a real entity (currently the fan switch) write through to
-      // HA; cosmetic tiles (speakers / bedroom) just flip locally.
+      // HA; cosmetic tiles (speakers) just flip locally.
       if (tile.domain === "switch" && tile.entity) {
         fanEditedAt = Date.now();
         callService("switch", tile.on ? "turn_on" : "turn_off", {

@@ -173,21 +173,15 @@ elements:
   value: state
   notes: state playing => on/"Playing"; paused/idle => off/"Paused".
 
-- id: tile_blinds
-  label: Blinds tile (percentage + fill bar, "60%")
-  location: tiles grid · "Blinds"
-  domain: cover
-  entity: cover.living_room_blinds
-  value: attributes.current_position
-  unit: "%"
-  notes: current_position 0-100 drives both the "60%" label and the fill width.
-
 - id: tile_bedroom
-  label: Bedroom tile (on/off + "On" / "Off")
+  label: Bedroom Light tile (brightness % + fill bar)
   location: tiles grid · "Bedroom"
   domain: light
-  entity: light.bedroom
-  value: state
+  entity: light.bedroom_light
+  value: attributes.brightness
+  brightness: true
+  notes: >-
+    brightness: true makes this light tile show a draggable fill bar with the brightness % while the light is on; when off it shows the normal on/off toggle so it can be switched back on. The switch calls light.turn_on / turn_off (toggleLight); dragging/clicking the bar sets the level via light.turn_on brightness_pct (setBrightness). Brightness is read via fetchLightBrightness (light.brightness 0-255 → %). Only applies when domain is light.
 
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:

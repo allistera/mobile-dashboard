@@ -60,6 +60,7 @@ export default defineComponent({
         store.fetchMedia();
         store.fetchLightBrightness("living");
         store.fetchLightBrightness("hallway");
+        store.fetchLightBrightness("bedroom");
         store.fetchFan();
         store.fetchSceneStates();
       };
@@ -301,27 +302,7 @@ export default defineComponent({
           <span class="section-head">Quick controls</span>
           <span class="section-link accent">All devices</span>
         </div>
-        <div class="tiles">
-          {tiles.value.slice(0, 4).map(renderTile)}
-
-          {/* blinds (read-only percentage tile) */}
-          <div class="tile">
-            <div class="row-between">
-              <div class="ic on">
-                <Icon name="blinds" />
-              </div>
-              <span class="pct">60%</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:7px">
-              <div class="name">Blinds</div>
-              <div class="track">
-                <div class="fill" style="width:60%"></div>
-              </div>
-            </div>
-          </div>
-
-          {tiles.value.slice(4).map(renderTile)}
-        </div>
+        <div class="tiles">{tiles.value.map(renderTile)}</div>
       </section>
     );
   },
