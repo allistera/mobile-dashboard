@@ -21,9 +21,16 @@ chips:
 
 - id: scene-home
   label: Cosey
-  icon: scene
+  icon: Scene
   domain: script
   entity: script.hue_cosey_livingroom
+  value: action
+
+- id: scene-movie
+  label: Movie Mode
+  icon: Movie
+  domain: script
+  entity: script.sync_box_light_sync_keeper
   value: action
 
 elements:
