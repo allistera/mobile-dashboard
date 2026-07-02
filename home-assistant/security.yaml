@@ -49,8 +49,9 @@ elements:
     entity: camera.back_garden
     hue: 150
 
-  - id: cameras_garage
-    label: Garage
+  - id: cameras_front_garden
+    label: Front Garden
+    entity: camera.g5_turret_ultra
     hue: 60
 
   - id: cameras_driveway
