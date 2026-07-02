@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Vite+ manages the Node.js + npm versions itself (devEngines in
       # package.json), so no actions/setup-node step is needed.
