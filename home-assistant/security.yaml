@@ -73,6 +73,30 @@ elements:
   statOn: Detected
   statOff: Clear
 
+- id: zones_kitchen_motion
+  label: Kitchen Motion
+  icon: kitchen
+  entities:
+  - binary_sensor.kitchen_motion_sensor_occupancy
+  statOn: Detected
+  statOff: Clear
+
+- id: zones_livingroom_motion
+  label: Living Room Motion
+  icon: chair
+  entities:
+  - binary_sensor.presence_sensor_occupancy
+  statOn: Detected
+  statOff: Clear
+
+- id: zones_toilet_motion
+  label: Toilet Motion
+  icon: wash
+  entities:
+  - binary_sensor.toilet_sensor_occupancy
+  statOn: Detected
+  statOff: Clear
+
 # --- recent activity --------------------------------------------------
 - id: activity_timeline
   label: Recent-activity timeline (events + relative time)
