@@ -30,7 +30,7 @@ elements:
   domain: mixed
   value: derived
   derive: >-
-    zones = length of the `zones:` list (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
+    zones = count of `zones_*` elements (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
 
 # --- cameras ----------------------------------------------------------
 - id: camera_feeds
@@ -47,20 +47,21 @@ elements:
     state (idle | streaming | recording) drives the LIVE badge; the still image comes from the camera's entity_picture / snapshot endpoint.
 
 # --- zones ------------------------------------------------------------
-- id: zones_grid
-  label: Zone sensor cards (one per entry in the `zones:` list below)
-  location: '".zones" .zone'
-  domain: binary_sensor
-  value: state
-  notes: >-
-    Data-driven from the top-level `zones:` list (src/data/securitySpec.js) — add/remove/reorder zones there, no code changes. Wired live in src/stores/dashboard.js (refreshZones/fetchZone). An "open" sensor state (on | open | unlocked) renders the alert icon tone + warn status pill (the old Garage Door styling); anything else is neutral/ok.
+# Every `zones_*` element becomes a card in the Zones grid, in file order
+# (src/data/securitySpec.js) — add a sensor here and the app picks it up,
+# no code changes. Per zone: label (card title), entity (the HA sensor),
+# icon (Material Symbol name); optional fill (default true) and
+# statOn/statOff status labels (default "Open"/"Closed"). An "open" state
+# (on | open | unlocked) renders the alert icon tone + warn status pill.
+- id: zones_front_door
+  label: Front Door
+  icon: door_front
+  entity: binary_sensor.front_door_sensor_contact
 
-- id: zones_sensor_count
-  label: Zones section link ("4 sensors")
-  location: zones header · ".section-link"
-  domain: binary_sensor
-  value: derived
-  derive: length of the `zones:` list.
+- id: zones_back_door
+  label: Back Door
+  icon: door_back
+  entity: binary_sensor.backdoor_sensor_contact
 
 # --- recent activity --------------------------------------------------
 - id: activity_timeline
@@ -78,27 +79,3 @@ not_state_backed:
 - Header subtitle date ("Tuesday") — from local date.
 - '"all systems online" — could be derived from entity availability.'
 - Camera background gradients — decorative placeholders for the feed image.
-
-# --- zone catalogue -----------------------------------------------------
-# One card in the Zones grid per entry, in order. Per zone:
-#   label   - card title
-#   sensor  - the HA entity whose state drives the card
-#   icon    - Material Symbol name
-#   fill    - optional, filled icon variant (default true)
-#   statOn  - optional label while open (default "Open")
-#   statOff - optional label while closed (default "Closed")
-zones:
-- label: Front Door
-  sensor: binary_sensor.front_door_sensor_contact
-  icon: door_front
-- label: Back Door
-  sensor: binary_sensor.backdoor_sensor_contact
-  icon: door_back
-- label: Kitchen Window
-  sensor: binary_sensor.kitchen_valve_window_open
-  icon: window
-- label: Garden Motion
-  sensor: binary_sensor.back_garden_motion
-  icon: sensors
-  statOn: Detected
-  statOff: Clear
