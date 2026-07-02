@@ -54,8 +54,9 @@ elements:
     entity: camera.g5_turret_ultra
     hue: 60
 
-  - id: cameras_driveway
-    label: Driveway
+  - id: cameras_front_door
+    label: Front Door
+    entity: camera.g4_doorbell_pro_poe
     hue: 290
 
   # --- zones ------------------------------------------------------------
