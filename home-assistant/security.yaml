@@ -66,7 +66,7 @@ elements:
 
 - id: zones_hallway_motion
   label: Hallway Motion
-  icon: motion_sensor
+  icon: directions_walk
   entities:
   - binary_sensor.hallway_sensor_occupancy
   - binary_sensor.hallway_upstairs_sensor_occupancy

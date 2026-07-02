@@ -10,7 +10,7 @@
   --bg-phone: oklch(0.965 0.013 75);
   --card: #fffdfa;
   --card-border: oklch(0.91 0.012 80);
-  --hairline: oklch(0.93 0.01 80);
+  --hairline: oklch(0.87 0.012 80);
 
   /* brand */
   --accent: oklch(0.59 0.16 320);
