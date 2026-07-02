@@ -21,6 +21,29 @@ const MEDIA_ENTITY = "media_player.apple_tv";
 const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
 let mediaEditedAt = 0;
 
+/* Live HA mapping for the Security page's armed hero + mode segmented control.
+   Spec: home-assistant/security.yaml → alarm_state / alarm_mode_segment.
+   Alarmo reports code_arm_required: false and no code_format, so the segments
+   arm/disarm directly without a code prompt. */
+const ALARM_ENTITY = "alarm_control_panel.alarmo";
+const ALARM_GUARD_MS = 6000; // ignore polled state briefly after a local edit
+let alarmEditedAt = 0;
+// HA alarm state → segment label. Transitional states (arming/pending) aren't
+// listed — they resolve through Alarmo's arm_mode attribute instead, so the
+// target segment stays highlighted through the exit delay.
+const ALARM_STATE_TO_MODE = {
+  disarmed: "Off",
+  armed_home: "Home",
+  armed_away: "Away",
+  armed_night: "Night",
+};
+const ALARM_MODE_TO_SERVICE = {
+  Off: "alarm_disarm",
+  Home: "alarm_arm_home",
+  Away: "alarm_arm_away",
+  Night: "alarm_arm_night",
+};
+
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
    home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
    brightness fill bar) or a `switch` (on/off, e.g. a fan). The tile actions
@@ -50,7 +73,8 @@ export const useDashboardStore = defineStore("dashboard", {
     scene: DEFAULT_SCENE, // selected scene chip id (scene-type chips)
     runningScenes: {}, // chip id → true while its script runs (script chips only)
     roomFilter: "all", // all | active | favorites
-    securityMode: "Away", // Off | Home | Away | Night
+    securityMode: "Away", // Off | Home | Away | Night (mirrors alarm_control_panel.alarmo)
+    securityState: "armed_away", // raw alarm state (disarmed|armed_*|arming|pending|triggered)
     // climate hero status (climate.wireless_temperature_sensor_x)
     climateAction: "heat", // hvac_action if reported, else hvac_mode (entity state)
     climateArea: "Living Room", // climate entity friendly_name
@@ -275,8 +299,35 @@ export const useDashboardStore = defineStore("dashboard", {
     setRoomFilter(filter) {
       this.roomFilter = filter;
     },
+    /* Pull the alarm panel state from HA and map it onto the Off/Home/Away/
+       Night segmented control. While arming/pending, Alarmo's arm_mode
+       attribute names the target mode, so the tapped segment stays active
+       through the exit delay. Skips the update briefly after a tap so a poll
+       can't revert an in-flight arm/disarm. */
+    async fetchAlarm() {
+      try {
+        const state = await fetchState(ALARM_ENTITY);
+        if (Date.now() - alarmEditedAt < ALARM_GUARD_MS) return;
+        this.securityState = state.state;
+        const mode =
+          ALARM_STATE_TO_MODE[state.state] ?? ALARM_STATE_TO_MODE[state.attributes?.arm_mode];
+        if (mode) this.securityMode = mode;
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Tap a segment: optimistically select it, then arm/disarm Alarmo through
+       the matching alarm_control_panel service (no code — Alarmo is configured
+       with code_arm_required: false). */
     setSecurityMode(mode) {
+      const service = ALARM_MODE_TO_SERVICE[mode];
       this.securityMode = mode;
+      if (!service) return;
+      this.securityState = mode === "Off" ? "disarmed" : "arming";
+      alarmEditedAt = Date.now();
+      callService("alarm_control_panel", service, { entity_id: ALARM_ENTITY }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
     },
     toggleMedia() {
       this.isPlaying = !this.isPlaying;

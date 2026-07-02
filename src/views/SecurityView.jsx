@@ -1,4 +1,4 @@
-import { defineComponent } from "vue";
+import { computed, defineComponent, onMounted, onUnmounted } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
 import Icon from "../components/Icon.jsx";
 
@@ -88,6 +88,22 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
 
+    // Keep the armed hero + segmented control in sync with Alarmo.
+    onMounted(() => {
+      const refresh = () => store.fetchAlarm();
+      refresh();
+      const timer = setInterval(refresh, 30000);
+      onUnmounted(() => clearInterval(timer));
+    });
+
+    // Hero eyebrow follows the raw alarm state, not just the selected segment.
+    const eyebrow = computed(() => {
+      if (store.securityState === "triggered") return "ALARM TRIGGERED";
+      if (store.securityState === "arming" || store.securityState === "pending")
+        return "SYSTEM ARMING";
+      return store.securityMode === "Off" ? "SYSTEM DISARMED" : "SYSTEM ARMED";
+    });
+
     return () => (
       <section class="screen" id="screen-security" style="gap:18px">
         <div class="row-between" style="align-items:flex-start;padding-top:4px">
@@ -110,7 +126,7 @@ export default defineComponent({
                 <Icon name="shield" fill />
               </div>
               <div>
-                <div class="eyebrow2">SYSTEM ARMED</div>
+                <div class="eyebrow2">{eyebrow.value}</div>
                 <div class="mode">{store.securityMode} mode</div>
               </div>
             </div>
