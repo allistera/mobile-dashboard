@@ -328,25 +328,27 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Refresh every zone card from HA (called on mount + poll). */
     refreshZones() {
       for (const zone of this.zones) {
-        if (zone.sensor) this.fetchZone(zone.id);
+        if (zone.sensors.length) this.fetchZone(zone.id);
       }
     },
-    /* Pull one zone's sensor state from HA. An "open" state (on | open |
-       unlocked) flips the card to the alert icon + warn pill and shows the
-       zone's statOn label; a closed/secure state shows statOff. Unknown or
-       unavailable sensors keep the card as-is rather than flashing a bogus
-       "Open". */
+    /* Pull one zone's sensor state(s) from HA. A zone can watch several
+       entities (e.g. two hallway occupancy sensors) — it reads as open while
+       ANY of them reports an "open" state (on | open | unlocked), flipping
+       the card to the alert icon + warn pill with the zone's statOn label.
+       Sensors that are unreachable/unavailable/unknown are ignored; if none
+       report a usable state the card keeps its last value rather than
+       flashing a bogus "Open". */
     async fetchZone(id) {
       const zone = this.zones.find((z) => z.id === id);
-      if (!zone || !zone.sensor) return;
-      try {
-        const state = await fetchState(zone.sensor);
-        if (state.state === "unavailable" || state.state === "unknown") return;
-        zone.open = ZONE_OPEN_STATES.has(state.state);
-        zone.status = zone.open ? zone.statOn : zone.statOff;
-      } catch {
-        // not connected / offline — keep current values
-      }
+      if (!zone || !zone.sensors.length) return;
+      const results = await Promise.allSettled(zone.sensors.map((sensor) => fetchState(sensor)));
+      const states = results
+        .filter((result) => result.status === "fulfilled")
+        .map((result) => result.value.state)
+        .filter((state) => state !== "unavailable" && state !== "unknown");
+      if (!states.length) return; // offline / all unavailable — keep current values
+      zone.open = states.some((state) => ZONE_OPEN_STATES.has(state));
+      zone.status = zone.open ? zone.statOn : zone.statOff;
     },
     /* Tap a segment: optimistically select it, then arm/disarm Alarmo through
        the matching alarm_control_panel service (no code — Alarmo is configured

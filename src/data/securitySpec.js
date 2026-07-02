@@ -4,9 +4,10 @@
 import securitySpec from "../../home-assistant/security.yaml";
 
 /* The Zones grid, built from every `zones_*` element in the YAML (in file
-   order — same pattern as the home page's `tile_*` quick controls). Each zone
-   card is one sensor: its state drives the icon tone + status pill ("open"
-   states — on | open | unlocked — get the alert/warn styling). Adding a
+   order — same pattern as the home page's `tile_*` quick controls). A zone
+   watches one sensor (`entity:`) or several (`entities:` list — e.g. the
+   hallway's two occupancy sensors); it reads as "open" (alert/warn styling)
+   while ANY of them reports an open state (on | open | unlocked). Adding a
    `zones_*` element to security.yaml is all it takes; nothing here or in the
    store is hard-coded per zone. */
 export const securityZones = (securitySpec.elements ?? [])
@@ -14,7 +15,7 @@ export const securityZones = (securitySpec.elements ?? [])
   .map((element) => ({
     id: element.id,
     name: element.label ?? element.id,
-    sensor: element.entity ?? null,
+    sensors: element.entities ?? (element.entity ? [element.entity] : []),
     icon: element.icon ?? "sensors",
     fill: element.fill !== false, // filled icon variant unless explicitly disabled
     statOn: element.statOn ?? "Open",

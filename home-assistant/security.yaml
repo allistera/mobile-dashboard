@@ -49,9 +49,10 @@ elements:
 # --- zones ------------------------------------------------------------
 # Every `zones_*` element becomes a card in the Zones grid, in file order
 # (src/data/securitySpec.js) — add a sensor here and the app picks it up,
-# no code changes. Per zone: label (card title), entity (the HA sensor),
-# icon (Material Symbol name); optional fill (default true) and
-# statOn/statOff status labels (default "Open"/"Closed"). An "open" state
+# no code changes. Per zone: label (card title), entity (the HA sensor) OR
+# entities (a list — the zone is open while ANY of them is open), icon
+# (Material Symbol name); optional fill (default true) and statOn/statOff
+# status labels (default "Open"/"Closed"). An "open" state
 # (on | open | unlocked) renders the alert icon tone + warn status pill.
 - id: zones_front_door
   label: Front Door
@@ -62,6 +63,15 @@ elements:
   label: Back Door
   icon: door_back
   entity: binary_sensor.backdoor_sensor_contact
+
+- id: zones_hallway_motion
+  label: Hallway Motion
+  icon: motion_sensor
+  entities:
+  - binary_sensor.hallway_sensor_occupancy
+  - binary_sensor.hallway_upstairs_sensor_occupancy
+  statOn: Detected
+  statOff: Clear
 
 # --- recent activity --------------------------------------------------
 - id: activity_timeline
