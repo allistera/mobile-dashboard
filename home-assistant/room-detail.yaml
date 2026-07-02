@@ -42,7 +42,7 @@ elements:
   - id: room_active_mood
     label: Active mood highlight (Relax / Focus / Movie / Bright)
     location: '".moods" active ".mood"'
-    domain: input_select        # or scene activation tracked by a helper
+    domain: input_select # or scene activation tracked by a helper
     entity: input_select.<area>_mood
     value: state
     notes: >-

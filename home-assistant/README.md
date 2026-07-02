@@ -11,28 +11,28 @@ element's `display` flag — see below.
 
 ## File per page
 
-| File                  | Route        | Component            |
-| --------------------- | ------------ | -------------------- |
-| `home.yaml`           | `/`          | `HomeView.jsx`       |
-| `rooms.yaml`          | `/rooms`     | `RoomsView.jsx`      |
-| `room-detail.yaml`    | `/rooms/:id` | `RoomDetailView.jsx` |
-| `security.yaml`       | `/security`  | `SecurityView.jsx`   |
-| `profile.yaml`        | `/profile`   | `ProfileView.jsx`    |
-| `hubs.yaml`           | `/hubs`      | `HubsView.jsx`       |
+| File               | Route        | Component            |
+| ------------------ | ------------ | -------------------- |
+| `home.yaml`        | `/`          | `HomeView.jsx`       |
+| `rooms.yaml`       | `/rooms`     | `RoomsView.jsx`      |
+| `room-detail.yaml` | `/rooms/:id` | `RoomDetailView.jsx` |
+| `security.yaml`    | `/security`  | `SecurityView.jsx`   |
+| `profile.yaml`     | `/profile`   | `ProfileView.jsx`    |
+| `hubs.yaml`        | `/hubs`      | `HubsView.jsx`       |
 
 ## Element schema
 
 ```yaml
-- id: climate_current_temp        # stable key for this element
-  label: Current temperature       # what it represents in the UI
-  location: climate hero · big number   # where it renders on the page
-  domain: climate                  # expected HA entity domain
-  entity: climate.living_room      # TODO: replace with a real entity_id
-  value: attributes.current_temperature  # state | attributes.<name> | derived
-  unit: "°"                        # optional display unit / suffix
-  display: true                    # optional; false hides this element in the UI
-  brightness: true                 # optional; light tile renders as a fill bar
-  notes: ...                       # optional clarification
+- id: climate_current_temp # stable key for this element
+  label: Current temperature # what it represents in the UI
+  location: climate hero · big number # where it renders on the page
+  domain: climate # expected HA entity domain
+  entity: climate.living_room # TODO: replace with a real entity_id
+  value: attributes.current_temperature # state | attributes.<name> | derived
+  unit: "°" # optional display unit / suffix
+  display: true # optional; false hides this element in the UI
+  brightness: true # optional; light tile renders as a fill bar
+  notes: ... # optional clarification
 ```
 
 - `value: state` — read `entity.state` directly (e.g. `on`/`off`, `locked`,
@@ -64,11 +64,11 @@ here and the row follows. Each chip:
 
 ```yaml
 chips:
-  - id: scene_home      # stable key
-    label: Home         # button text
-    icon: home          # material-symbol name
-    domain: scene       # scene | script
-    entity: scene.home  # the scene/script to run on tap
+  - id: scene_home # stable key
+    label: Home # button text
+    icon: home # material-symbol name
+    domain: scene # scene | script
+    entity: scene.home # the scene/script to run on tap
     value: action
 ```
 

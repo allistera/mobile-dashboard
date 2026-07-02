@@ -19,66 +19,66 @@ description: >-
 #   stat   – optional device summary line ("5 devices · 3 on")
 #   detailStat – optional override for the summary on the detail screen
 rooms:
-- id: living-room
-  label: Living Room
-  floor: downstairs
-  icon: weekend
-  hue: 60
-  active: true
-  stat: "5 devices · 3 on"
-  detailStat: "5 devices · 3 on · 23°"
+  - id: living-room
+    label: Living Room
+    floor: downstairs
+    icon: weekend
+    hue: 60
+    active: true
+    stat: "5 devices · 3 on"
+    detailStat: "5 devices · 3 on · 23°"
 
-- id: kitchen
-  label: Kitchen
-  floor: downstairs
-  icon: countertops
-  hue: 45
-  stat: "6 devices · Off"
+  - id: kitchen
+    label: Kitchen
+    floor: downstairs
+    icon: countertops
+    hue: 45
+    stat: "6 devices · Off"
 
-- id: hallway
-  label: Hallway
-  floor: downstairs
-  icon: door_front
-  hue: 150
-  active: true
-  stat: "3 devices · 1 on"
+  - id: hallway
+    label: Hallway
+    floor: downstairs
+    icon: door_front
+    hue: 150
+    active: true
+    stat: "3 devices · 1 on"
 
-- id: toilet
-  label: Toilet
-  floor: downstairs
-  icon: wc
-  hue: 190
-  stat: "1 device · Off"
+  - id: toilet
+    label: Toilet
+    floor: downstairs
+    icon: wc
+    hue: 190
+    stat: "1 device · Off"
 
-- id: bathroom
-  label: Bathroom
-  floor: upstairs
-  icon: bathtub
-  hue: 215
-  stat: "3 devices · Off"
+  - id: bathroom
+    label: Bathroom
+    floor: upstairs
+    icon: bathtub
+    hue: 215
+    stat: "3 devices · Off"
 
-- id: bedroom
-  label: Bedroom
-  floor: upstairs
-  icon: bed
-  hue: 330
-  active: true
-  stat: "4 devices · 1 on"
+  - id: bedroom
+    label: Bedroom
+    floor: upstairs
+    icon: bed
+    hue: 330
+    active: true
+    stat: "4 devices · 1 on"
 
-- id: jaicobs-room
-  label: Jaicob's Room
-  floor: upstairs
-  icon: child_care
-  hue: 265
-  stat: "3 devices · Off"
+  - id: jaicobs-room
+    label: Jaicob's Room
+    floor: upstairs
+    icon: child_care
+    hue: 265
+    stat: "3 devices · Off"
 
-- id: elsies-room
-  label: Elsie's Room
-  floor: upstairs
-  icon: toys
-  hue: 15
-  active: true
-  stat: "3 devices · 2 on"
+  - id: elsies-room
+    label: Elsie's Room
+    floor: upstairs
+    icon: toys
+    hue: 15
+    active: true
+    stat: "3 devices · 2 on"
 
 elements:
   - id: rooms_summary

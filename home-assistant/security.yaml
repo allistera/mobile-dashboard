@@ -5,111 +5,111 @@ description: >-
   Alarm status hero, live camera grid, zone sensors, and a recent-activity timeline — nearly all of it is live HA state.
 
 elements:
-# --- armed hero -------------------------------------------------------
-- id: alarm_state
-  label: System armed banner + current mode ("Away mode")
-  location: '".armed-hero" ".eyebrow2" + ".mode"'
-  domain: alarm_control_panel
-  entity: alarm_control_panel.alarmo
-  value: state
-  notes: >-
-    state is disarmed | armed_home | armed_away | armed_night | arming | pending | triggered. Maps to the Off/Home/Away/Night segmented control and the "SYSTEM ARMED" eyebrow. Wired live in src/stores/dashboard.js (fetchAlarm); the eyebrow derives from the raw state in SecurityView (triggered/arming/disarmed/armed).
+  # --- armed hero -------------------------------------------------------
+  - id: alarm_state
+    label: System armed banner + current mode ("Away mode")
+    location: '".armed-hero" ".eyebrow2" + ".mode"'
+    domain: alarm_control_panel
+    entity: alarm_control_panel.alarmo
+    value: state
+    notes: >-
+      state is disarmed | armed_home | armed_away | armed_night | arming | pending | triggered. Maps to the Off/Home/Away/Night segmented control and the "SYSTEM ARMED" eyebrow. Wired live in src/stores/dashboard.js (fetchAlarm); the eyebrow derives from the raw state in SecurityView (triggered/arming/disarmed/armed).
 
-- id: alarm_mode_segment
-  label: Armed-mode segmented control (Off / Home / Away / Night)
-  location: '".armseg" active ".opt"'
-  domain: alarm_control_panel
-  entity: alarm_control_panel.alarmo
-  value: state
-  notes: >-
-    active segment = current alarm state; while arming/pending the segment follows Alarmo's arm_mode attribute. Bidirectional — wired in src/stores/dashboard.js (fetchAlarm / setSecurityMode): tapping a segment calls alarm_control_panel.alarm_disarm / alarm_arm_home / alarm_arm_away / alarm_arm_night (no code — Alarmo has code_arm_required: false and no code_format).
+  - id: alarm_mode_segment
+    label: Armed-mode segmented control (Off / Home / Away / Night)
+    location: '".armseg" active ".opt"'
+    domain: alarm_control_panel
+    entity: alarm_control_panel.alarmo
+    value: state
+    notes: >-
+      active segment = current alarm state; while arming/pending the segment follows Alarmo's arm_mode attribute. Bidirectional — wired in src/stores/dashboard.js (fetchAlarm / setSecurityMode): tapping a segment calls alarm_control_panel.alarm_disarm / alarm_arm_home / alarm_arm_away / alarm_arm_night (no code — Alarmo has code_arm_required: false and no code_format).
 
-- id: security_summary
-  label: Hero description ("Protecting 6 zones · 4 cameras live")
-  location: ".armed-hero .desc"
-  domain: mixed
-  value: derived
-  derive: >-
-    zones = count of `zones_*` elements (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
+  - id: security_summary
+    label: Hero description ("Protecting 6 zones · 4 cameras live")
+    location: ".armed-hero .desc"
+    domain: mixed
+    value: derived
+    derive: >-
+      zones = count of `zones_*` elements (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
 
-# --- cameras ----------------------------------------------------------
-- id: camera_feeds
-  label: Camera tiles (live thumbnail + LIVE badge, per camera)
-  location: ".cams .cam"
-  domain: camera
-  entities:
-  - camera.front_door
-  - camera.back_yard
-  - camera.garage
-  - camera.driveway
-  value: derived
-  derive: >-
-    state (idle | streaming | recording) drives the LIVE badge; the still image comes from the camera's entity_picture / snapshot endpoint.
+  # --- cameras ----------------------------------------------------------
+  - id: camera_feeds
+    label: Camera tiles (live thumbnail + LIVE badge, per camera)
+    location: ".cams .cam"
+    domain: camera
+    entities:
+      - camera.front_door
+      - camera.back_yard
+      - camera.garage
+      - camera.driveway
+    value: derived
+    derive: >-
+      state (idle | streaming | recording) drives the LIVE badge; the still image comes from the camera's entity_picture / snapshot endpoint.
 
-# --- zones ------------------------------------------------------------
-# Every `zones_*` element becomes a card in the Zones grid, in file order
-# (src/data/securitySpec.js) — add a sensor here and the app picks it up,
-# no code changes. Per zone: label (card title), entity (the HA sensor) OR
-# entities (a list — the zone is open while ANY of them is open), icon
-# (Material Symbol name); optional fill (default true) and statOn/statOff
-# status labels (default "Open"/"Closed"). An "open" state
-# (on | open | unlocked) renders the alert icon tone + warn status pill.
-- id: zones_front_door
-  label: Front Door
-  icon: door_front
-  entity: binary_sensor.front_door_sensor_contact
+  # --- zones ------------------------------------------------------------
+  # Every `zones_*` element becomes a card in the Zones grid, in file order
+  # (src/data/securitySpec.js) — add a sensor here and the app picks it up,
+  # no code changes. Per zone: label (card title), entity (the HA sensor) OR
+  # entities (a list — the zone is open while ANY of them is open), icon
+  # (Material Symbol name); optional fill (default true) and statOn/statOff
+  # status labels (default "Open"/"Closed"). An "open" state
+  # (on | open | unlocked) renders the alert icon tone + warn status pill.
+  - id: zones_front_door
+    label: Front Door
+    icon: door_front
+    entity: binary_sensor.front_door_sensor_contact
 
-- id: zones_back_door
-  label: Back Door
-  icon: door_back
-  entity: binary_sensor.backdoor_sensor_contact
+  - id: zones_back_door
+    label: Back Door
+    icon: door_back
+    entity: binary_sensor.backdoor_sensor_contact
 
-- id: zones_hallway_motion
-  label: Hallway Motion
-  icon: directions_walk
-  entities:
-  - binary_sensor.hallway_sensor_occupancy
-  - binary_sensor.hallway_upstairs_sensor_occupancy
-  statOn: Detected
-  statOff: Clear
+  - id: zones_hallway_motion
+    label: Hallway Motion
+    icon: directions_walk
+    entities:
+      - binary_sensor.hallway_sensor_occupancy
+      - binary_sensor.hallway_upstairs_sensor_occupancy
+    statOn: Detected
+    statOff: Clear
 
-- id: zones_kitchen_motion
-  label: Kitchen Motion
-  icon: kitchen
-  entities:
-  - binary_sensor.kitchen_motion_sensor_occupancy
-  statOn: Detected
-  statOff: Clear
+  - id: zones_kitchen_motion
+    label: Kitchen Motion
+    icon: kitchen
+    entities:
+      - binary_sensor.kitchen_motion_sensor_occupancy
+    statOn: Detected
+    statOff: Clear
 
-- id: zones_livingroom_motion
-  label: Living Room Motion
-  icon: chair
-  entities:
-  - binary_sensor.presence_sensor_occupancy
-  statOn: Detected
-  statOff: Clear
+  - id: zones_livingroom_motion
+    label: Living Room Motion
+    icon: chair
+    entities:
+      - binary_sensor.presence_sensor_occupancy
+    statOn: Detected
+    statOff: Clear
 
-- id: zones_toilet_motion
-  label: Toilet Motion
-  icon: wash
-  entities:
-  - binary_sensor.toilet_sensor_occupancy
-  statOn: Detected
-  statOff: Clear
+  - id: zones_toilet_motion
+    label: Toilet Motion
+    icon: wash
+    entities:
+      - binary_sensor.toilet_sensor_occupancy
+    statOn: Detected
+    statOff: Clear
 
-# --- recent activity --------------------------------------------------
-- id: activity_timeline
-  label: Recent-activity timeline (events + relative time)
-  location: ".timeline .tl-item"
-  domain: logbook
-  entity: /api/logbook  or  /api/history
-  value: derived
-  derive: >-
-    Pull recent state changes for the security entities (lock/cover/motion/ alarm) from the HA logbook/history API; each entry = title + "N min ago".
-  notes: This is event history, not a single entity state.
+  # --- recent activity --------------------------------------------------
+  - id: activity_timeline
+    label: Recent-activity timeline (events + relative time)
+    location: ".timeline .tl-item"
+    domain: logbook
+    entity: /api/logbook  or  /api/history
+    value: derived
+    derive: >-
+      Pull recent state changes for the security entities (lock/cover/motion/ alarm) from the HA logbook/history API; each entry = title + "N min ago".
+    notes: This is event history, not a single entity state.
 
 # Local / static design content — NOT Home Assistant state:
 not_state_backed:
-- Header subtitle date ("Tuesday") — from local date.
-- '"all systems online" — could be derived from entity availability.'
-- Camera background gradients — decorative placeholders for the feed image.
+  - Header subtitle date ("Tuesday") — from local date.
+  - '"all systems online" — could be derived from entity availability.'
+  - Camera background gradients — decorative placeholders for the feed image.
