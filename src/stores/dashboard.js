@@ -197,9 +197,7 @@ export const useDashboardStore = defineStore("dashboard", {
       tileEditedAt[id] = Date.now();
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
-        value > 0
-          ? { entity_id: tile.entity, brightness_pct: value }
-          : { entity_id: tile.entity };
+        value > 0 ? { entity_id: tile.entity, brightness_pct: value } : { entity_id: tile.entity };
       callService("light", service, data).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });

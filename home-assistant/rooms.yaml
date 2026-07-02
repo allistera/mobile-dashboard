@@ -119,6 +119,5 @@ elements:
 not_state_backed:
   - Room catalogue (labels, floors, icons, gradient hues) — the `rooms:` list
     above. Gradients/tag/icon colours are derived from each room's `hue`.
-  - '"Add room" button — action, no state.'
   - Filter chips (All / Upstairs / Downstairs) — local UI filter over each
     room's `floor`.
