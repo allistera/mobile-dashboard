@@ -25,16 +25,11 @@ export default defineComponent({
 
     return () => (
       <section class="screen" id="screen-rooms">
-        <div class="row-between" style="align-items:flex-start;padding-top:4px">
-          <div>
-            <div class="h1">Rooms</div>
-            <div class="subtle" style="margin-top:2px">
-              {visibleRooms.value.length} rooms · {activeCount.value} active
-            </div>
+        <div style="padding-top:4px">
+          <div class="h1">Rooms</div>
+          <div class="subtle" style="margin-top:2px">
+            {visibleRooms.value.length} rooms · {activeCount.value} active
           </div>
-          <button type="button" class="iconbtn accent" aria-label="Add room">
-            <Icon name="add" />
-          </button>
         </div>
 
         <div class="chiprow">
