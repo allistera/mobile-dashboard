@@ -30,7 +30,7 @@ elements:
   domain: mixed
   value: derived
   derive: >-
-    zones = count of monitored binary_sensors; cameras = count of camera entities whose state is streaming/recording (not unavailable).
+    zones = length of the `zones:` list (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
 
 # --- cameras ----------------------------------------------------------
 - id: camera_feeds
@@ -47,50 +47,20 @@ elements:
     state (idle | streaming | recording) drives the LIVE badge; the still image comes from the camera's entity_picture / snapshot endpoint.
 
 # --- zones ------------------------------------------------------------
-- id: zone_front_door
-  label: Front Door zone ("Locked")
-  location: '".zones" · "Front Door"'
-  domain: lock
-  entity: lock.front_door
-  value: state
-  notes: locked => "Locked" (ok tone); unlocked => "Unlocked" (warn).
-
-- id: zone_garage_door
-  label: Garage Door zone ("Open")
-  location: '".zones" · "Garage Door"'
-  domain: cover
-  entity: cover.garage_door
-  value: state
-  notes: open => "Open" (warn tone); closed => "Closed" (ok).
-
-- id: zone_windows
-  label: Windows zone ("Closed", count of 3)
-  location: '".zones" · "Windows · 3"'
+- id: zones_grid
+  label: Zone sensor cards (one per entry in the `zones:` list below)
+  location: '".zones" .zone'
   domain: binary_sensor
-  entities:
-  - binary_sensor.window_1 # device_class: window
-  - binary_sensor.window_2
-  - binary_sensor.window_3
-  value: derived
-  derive: >-
-    count = number of window sensors; status = "Open" (warn) if any is on, else "Closed" (ok).
-
-- id: zone_motion
-  label: Motion sensors zone ("Clear")
-  location: '".zones" · "Motion sensors"'
-  domain: binary_sensor
-  entities:
-  - binary_sensor.motion_1 # device_class: motion
-  - binary_sensor.motion_2
-  value: derived
-  derive: '"Detected" (warn) if any motion sensor is on, else "Clear" (ok).'
+  value: state
+  notes: >-
+    Data-driven from the top-level `zones:` list (src/data/securitySpec.js) — add/remove/reorder zones there, no code changes. Wired live in src/stores/dashboard.js (refreshZones/fetchZone). An "open" sensor state (on | open | unlocked) renders the alert icon tone + warn status pill (the old Garage Door styling); anything else is neutral/ok.
 
 - id: zones_sensor_count
-  label: Zones section link ("6 sensors")
+  label: Zones section link ("4 sensors")
   location: zones header · ".section-link"
   domain: binary_sensor
   value: derived
-  derive: total count of monitored security sensors.
+  derive: length of the `zones:` list.
 
 # --- recent activity --------------------------------------------------
 - id: activity_timeline
@@ -108,3 +78,27 @@ not_state_backed:
 - Header subtitle date ("Tuesday") — from local date.
 - '"all systems online" — could be derived from entity availability.'
 - Camera background gradients — decorative placeholders for the feed image.
+
+# --- zone catalogue -----------------------------------------------------
+# One card in the Zones grid per entry, in order. Per zone:
+#   label   - card title
+#   sensor  - the HA entity whose state drives the card
+#   icon    - Material Symbol name
+#   fill    - optional, filled icon variant (default true)
+#   statOn  - optional label while open (default "Open")
+#   statOff - optional label while closed (default "Closed")
+zones:
+- label: Front Door
+  sensor: binary_sensor.front_door_sensor_contact
+  icon: door_front
+- label: Back Door
+  sensor: binary_sensor.backdoor_sensor_contact
+  icon: door_back
+- label: Kitchen Window
+  sensor: binary_sensor.kitchen_valve_window_open
+  icon: window
+- label: Garden Motion
+  sensor: binary_sensor.back_garden_motion
+  icon: sensors
+  statOn: Detected
+  statOff: Clear

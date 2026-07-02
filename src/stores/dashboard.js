@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
+import { securityZones } from "../data/securitySpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -43,6 +44,11 @@ const ALARM_MODE_TO_SERVICE = {
   Away: "alarm_arm_away",
   Night: "alarm_arm_night",
 };
+
+/* Zone cards are data-driven from the `zones:` list in security.yaml (see
+   securityZones / src/data/securitySpec.js). A zone whose sensor reports an
+   "open" state gets the alert icon + warn pill; anything else reads as secure. */
+const ZONE_OPEN_STATES = new Set(["on", "open", "unlocked"]);
 
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
    home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
@@ -91,6 +97,9 @@ export const useDashboardStore = defineStore("dashboard", {
     // Quick-control tiles, built from the YAML spec (homeTiles). Each gets the
     // runtime fields the UI toggles: `on` and (for brightness lights) `pct`.
     tiles: homeTiles.map((tile) => ({ ...tile, on: false, pct: 0 })),
+    // Security zone cards, built from the YAML spec (securityZones). Each gets
+    // the runtime fields the poll updates: `open` and its `status` label.
+    zones: securityZones.map((zone) => ({ ...zone, open: false, status: zone.statOff })),
   }),
   actions: {
     /* Pull the current temperature from Home Assistant and update the hero
@@ -312,6 +321,29 @@ export const useDashboardStore = defineStore("dashboard", {
         const mode =
           ALARM_STATE_TO_MODE[state.state] ?? ALARM_STATE_TO_MODE[state.attributes?.arm_mode];
         if (mode) this.securityMode = mode;
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Refresh every zone card from HA (called on mount + poll). */
+    refreshZones() {
+      for (const zone of this.zones) {
+        if (zone.sensor) this.fetchZone(zone.id);
+      }
+    },
+    /* Pull one zone's sensor state from HA. An "open" state (on | open |
+       unlocked) flips the card to the alert icon + warn pill and shows the
+       zone's statOn label; a closed/secure state shows statOff. Unknown or
+       unavailable sensors keep the card as-is rather than flashing a bogus
+       "Open". */
+    async fetchZone(id) {
+      const zone = this.zones.find((z) => z.id === id);
+      if (!zone || !zone.sensor) return;
+      try {
+        const state = await fetchState(zone.sensor);
+        if (state.state === "unavailable" || state.state === "unknown") return;
+        zone.open = ZONE_OPEN_STATES.has(state.state);
+        zone.status = zone.open ? zone.statOn : zone.statOff;
       } catch {
         // not connected / offline — keep current values
       }

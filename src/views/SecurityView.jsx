@@ -31,45 +31,6 @@ const cameras = [
   },
 ];
 
-const zones = [
-  {
-    id: "door",
-    icon: "lock",
-    fill: true,
-    tone: "neutral",
-    name: "Front Door",
-    status: "Locked",
-    statusTone: "ok",
-  },
-  {
-    id: "garage",
-    icon: "garage",
-    fill: true,
-    tone: "alert",
-    name: "Garage Door",
-    status: "Open",
-    statusTone: "warn",
-  },
-  {
-    id: "windows",
-    icon: "window",
-    fill: false,
-    tone: "neutral",
-    name: "Windows · 3",
-    status: "Closed",
-    statusTone: "ok",
-  },
-  {
-    id: "motion",
-    icon: "sensors",
-    fill: false,
-    tone: "neutral",
-    name: "Motion sensors",
-    status: "Clear",
-    statusTone: "ok",
-  },
-];
-
 const activity = [
   { id: "a", node: "accent", line: true, title: "Front door locked", sub: "2 min ago · auto-lock" },
   {
@@ -88,9 +49,13 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
 
-    // Keep the armed hero + segmented control in sync with Alarmo.
+    // Keep the armed hero + segmented control in sync with Alarmo, and the
+    // zone cards in sync with their sensors.
     onMounted(() => {
-      const refresh = () => store.fetchAlarm();
+      const refresh = () => {
+        store.fetchAlarm();
+        store.refreshZones();
+      };
       refresh();
       const timer = setInterval(refresh, 30000);
       onUnmounted(() => clearInterval(timer));
@@ -132,7 +97,7 @@ export default defineComponent({
             </div>
             <div class="pulse"></div>
           </div>
-          <div class="desc">Protecting 6 zones · 4 cameras live</div>
+          <div class="desc">Protecting {store.zones.length} zones · 4 cameras live</div>
           <div class="armseg">
             {modes.map((mode) => (
               <button
@@ -178,16 +143,16 @@ export default defineComponent({
         <div>
           <div class="row-between" style="margin-bottom:11px">
             <span class="section-head">Zones</span>
-            <span class="section-link">6 sensors</span>
+            <span class="section-link">{store.zones.length} sensors</span>
           </div>
           <div class="zones">
-            {zones.map((zone) => (
+            {store.zones.map((zone) => (
               <div class="zone" key={zone.id}>
-                <div class={["ic", zone.tone]}>
+                <div class={["ic", zone.open ? "alert" : "neutral"]}>
                   <Icon name={zone.icon} fill={zone.fill} />
                 </div>
                 <div class="nm">{zone.name}</div>
-                <div class={["pill-status", zone.statusTone]}>
+                <div class={["pill-status", zone.open ? "warn" : "ok"]}>
                   <span class="pd"></span>
                   {zone.status}
                 </div>
