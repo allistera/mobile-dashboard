@@ -18,6 +18,7 @@ export const securityZones = (securitySpec.elements ?? [])
     sensors: element.entities ?? (element.entity ? [element.entity] : []),
     icon: element.icon ?? "sensors",
     fill: element.fill !== false, // filled icon variant unless explicitly disabled
+    separator: element.separator === true, // bold group divider above this zone
     statOn: element.statOn ?? "Open",
     statOff: element.statOff ?? "Closed",
   }));

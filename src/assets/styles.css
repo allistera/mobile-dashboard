@@ -1482,6 +1482,14 @@ body {
 .zone:last-child {
   border-bottom: 0;
 }
+/* group separator (YAML `separator: true`): a bolder rule above the zone
+   that starts a new group, e.g. doors → motion sensors */
+.zone.sep {
+  border-top: 2px solid oklch(0.78 0.018 80);
+}
+.zone:has(+ .zone.sep) {
+  border-bottom: 0; /* don't stack the hairline on top of the group rule */
+}
 .zone .ic {
   width: 38px;
   height: 38px;

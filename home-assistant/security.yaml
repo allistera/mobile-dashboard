@@ -54,6 +54,8 @@ elements:
   # (Material Symbol name); optional fill (default true) and statOn/statOff
   # status labels (default "Open"/"Closed"). An "open" state
   # (on | open | unlocked) renders the alert icon tone + warn status pill.
+  # `separator: true` draws a bold group divider ABOVE that zone (use it on
+  # the first zone of a new group, e.g. doors → motion sensors).
   - id: zones_front_door
     label: Front Door
     icon: door_front
@@ -67,6 +69,7 @@ elements:
   - id: zones_hallway_motion
     label: Hallway Motion
     icon: directions_walk
+    separator: true # doors above, motion sensors below
     entities:
       - binary_sensor.hallway_sensor_occupancy
       - binary_sensor.hallway_upstairs_sensor_occupancy

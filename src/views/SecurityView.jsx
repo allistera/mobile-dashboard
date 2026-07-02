@@ -147,7 +147,7 @@ export default defineComponent({
           </div>
           <div class="zones">
             {store.zones.map((zone) => (
-              <div class="zone" key={zone.id}>
+              <div class={["zone", { sep: zone.separator }]} key={zone.id}>
                 <div class={["ic", zone.open ? "alert" : "neutral"]}>
                   <Icon name={zone.icon} fill={zone.fill} />
                 </div>
