@@ -44,8 +44,9 @@ elements:
     entity: camera.camera_hub_g3_5099
     hue: 265
 
-  - id: cameras_back_yard
-    label: Back Yard
+  - id: cameras_back_garden
+    label: Back Garden
+    entity: camera.back_garden
     hue: 150
 
   - id: cameras_garage
