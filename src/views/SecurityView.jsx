@@ -1,5 +1,7 @@
-import { computed, defineComponent, onMounted, onUnmounted } from "vue";
+import { computed, defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
+import { fetchState, resolveImageUrl } from "../services/homeAssistant.js";
+import { useEscape } from "../composables/useEscape.js";
 import Icon from "../components/Icon.jsx";
 
 const modes = ["Off", "Home", "Away", "Night"];
@@ -34,6 +36,30 @@ export default defineComponent({
       const timer = setInterval(refresh, 30000);
       onUnmounted(() => clearInterval(timer));
     });
+
+    // Fullscreen live-feed viewer, opened from a wired camera tile's expand
+    // icon. The MJPEG stream URL (/api/camera_proxy_stream) needs a fresh
+    // access token, so fetch the camera's state at open time; until it
+    // arrives (or if HA is unreachable) show the tile's last still instead.
+    const viewer = ref(null); // { name, src } | null
+    const openCamera = async (cam) => {
+      if (!cam.entity) return; // placeholder tile — no feed to open
+      viewer.value = { name: cam.name, src: cam.img };
+      try {
+        const state = await fetchState(cam.entity);
+        const token = state.attributes?.access_token;
+        if (token && viewer.value?.name === cam.name) {
+          viewer.value = {
+            name: cam.name,
+            src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${token}`),
+          };
+        }
+      } catch {
+        // not connected / offline — keep showing the still
+      }
+    };
+    const closeViewer = () => (viewer.value = null);
+    useEscape(closeViewer);
 
     // Hero eyebrow follows the raw alarm state, not just the selected segment.
     const eyebrow = computed(() => {
@@ -117,9 +143,16 @@ export default defineComponent({
                   <div class="c1">{cam.name}</div>
                   <div class="c2">now</div>
                 </div>
-                <div class="expand">
-                  <Icon name="fullscreen" />
-                </div>
+                {cam.entity && (
+                  <button
+                    type="button"
+                    class="expand"
+                    aria-label={`Open ${cam.name} live feed`}
+                    onClick={() => openCamera(cam)}
+                  >
+                    <Icon name="fullscreen" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -167,6 +200,29 @@ export default defineComponent({
             ))}
           </div>
         </div>
+
+        {/* fullscreen live-feed viewer (tap backdrop, ✕, or Esc to close) */}
+        {viewer.value && (
+          <div class="camviewer" onClick={closeViewer}>
+            <div class="cv-head">
+              <div>
+                <div class="cv-title">{viewer.value.name}</div>
+                <div class="cv-sub">
+                  <span class="ld"></span> live feed
+                </div>
+              </div>
+              <button type="button" class="cv-close" aria-label="Close" onClick={closeViewer}>
+                <Icon name="close" />
+              </button>
+            </div>
+            <img
+              class="cv-feed"
+              src={viewer.value.src}
+              alt={`${viewer.value.name} live feed`}
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+        )}
       </section>
     );
   },
