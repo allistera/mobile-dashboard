@@ -17,9 +17,7 @@ export default defineComponent({
     const router = useRouter();
     // "All" shows every room; "upstairs"/"downstairs" filter by the room's floor.
     const visibleRooms = computed(() =>
-      store.roomFilter === "all"
-        ? rooms
-        : rooms.filter((room) => room.floor === store.roomFilter),
+      store.roomFilter === "all" ? rooms : rooms.filter((room) => room.floor === store.roomFilter),
     );
     const activeCount = computed(() => visibleRooms.value.filter((room) => room.on).length);
 
