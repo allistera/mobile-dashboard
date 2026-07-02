@@ -4,33 +4,6 @@ import Icon from "../components/Icon.jsx";
 
 const modes = ["Off", "Home", "Away", "Night"];
 
-const cameras = [
-  {
-    id: "front",
-    name: "Front Door",
-    tag: "front door",
-    bg: "background:repeating-linear-gradient(45deg,oklch(0.34 0.012 265) 0 14px,oklch(0.3 0.014 265) 14px 28px)",
-  },
-  {
-    id: "back",
-    name: "Back Yard",
-    tag: "back yard",
-    bg: "background:repeating-linear-gradient(45deg,oklch(0.36 0.014 150) 0 14px,oklch(0.32 0.016 150) 14px 28px)",
-  },
-  {
-    id: "garage",
-    name: "Garage",
-    tag: "garage",
-    bg: "background:repeating-linear-gradient(45deg,oklch(0.33 0.012 60) 0 14px,oklch(0.29 0.014 55) 14px 28px)",
-  },
-  {
-    id: "drive",
-    name: "Driveway",
-    tag: "driveway",
-    bg: "background:repeating-linear-gradient(45deg,oklch(0.34 0.012 290) 0 14px,oklch(0.3 0.014 290) 14px 28px)",
-  },
-];
-
 const activity = [
   { id: "a", node: "accent", line: true, title: "Front door locked", sub: "2 min ago · auto-lock" },
   {
@@ -49,12 +22,13 @@ export default defineComponent({
   setup() {
     const store = useDashboardStore();
 
-    // Keep the armed hero + segmented control in sync with Alarmo, and the
-    // zone cards in sync with their sensors.
+    // Keep the armed hero + segmented control in sync with Alarmo, the zone
+    // cards in sync with their sensors, and the camera stills fresh.
     onMounted(() => {
       const refresh = () => {
         store.fetchAlarm();
         store.refreshZones();
+        store.fetchCameras();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
@@ -119,14 +93,26 @@ export default defineComponent({
             <span class="section-link accent">View all</span>
           </div>
           <div class="cams">
-            {cameras.map((cam) => (
-              <div class="cam" key={cam.id} style={cam.bg}>
+            {store.cameras.map((cam) => (
+              <div
+                class="cam"
+                key={cam.id}
+                style={
+                  cam.img
+                    ? `background-image:url(${cam.img});background-size:cover;background-position:center`
+                    : cam.bg
+                }
+              >
                 <div class="scrim"></div>
                 <span class="feedtag">{cam.tag}</span>
-                <div class="live">
-                  <span class="ld"></span>
-                  <span class="lt">LIVE</span>
-                </div>
+                {/* wired cameras earn the badge by streaming/recording;
+                    placeholder tiles keep it as part of the design */}
+                {(cam.live || !cam.entity) && (
+                  <div class="live">
+                    <span class="ld"></span>
+                    <span class="lt">LIVE</span>
+                  </div>
+                )}
                 <div class="caption">
                   <div class="c1">{cam.name}</div>
                   <div class="c2">now</div>

@@ -33,18 +33,28 @@ elements:
       zones = count of `zones_*` elements (wired); cameras = count of camera entities whose state is streaming/recording (not unavailable — still static).
 
   # --- cameras ----------------------------------------------------------
-  - id: camera_feeds
-    label: Camera tiles (live thumbnail + LIVE badge, per camera)
-    location: ".cams .cam"
-    domain: camera
-    entities:
-      - camera.front_door
-      - camera.back_yard
-      - camera.garage
-      - camera.driveway
-    value: derived
-    derive: >-
-      state (idle | streaming | recording) drives the LIVE badge; the still image comes from the camera's entity_picture / snapshot endpoint.
+  # Every `cameras_*` element becomes a tile in the camera grid, in file order
+  # (src/data/securitySpec.js). Per camera: label (tile title), entity (the HA
+  # camera — omit for a design placeholder); optional tag (corner chip, default
+  # lowercase label) and hue (0-360, placeholder gradient colour). Wired tiles
+  # show the camera's entity_picture still (refreshed each poll) and the LIVE
+  # badge while the camera is streaming/recording.
+  - id: cameras_front_road
+    label: Front Road
+    entity: camera.camera_hub_g3_5099
+    hue: 265
+
+  - id: cameras_back_yard
+    label: Back Yard
+    hue: 150
+
+  - id: cameras_garage
+    label: Garage
+    hue: 60
+
+  - id: cameras_driveway
+    label: Driveway
+    hue: 290
 
   # --- zones ------------------------------------------------------------
   # Every `zones_*` element becomes a card in the Zones grid, in file order

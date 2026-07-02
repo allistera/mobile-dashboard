@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
-import { securityZones } from "../data/securitySpec.js";
+import { securityCameras, securityZones } from "../data/securitySpec.js";
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -100,6 +100,9 @@ export const useDashboardStore = defineStore("dashboard", {
     // Security zone cards, built from the YAML spec (securityZones). Each gets
     // the runtime fields the poll updates: `open` and its `status` label.
     zones: securityZones.map((zone) => ({ ...zone, open: false, status: zone.statOff })),
+    // Security camera tiles (securityCameras). Wired tiles get a live flag and
+    // a resolved still-image URL; unwired ones keep the placeholder gradient.
+    cameras: securityCameras.map((camera) => ({ ...camera, live: false, img: "" })),
   }),
   actions: {
     /* Pull the current temperature from Home Assistant and update the hero
@@ -323,6 +326,22 @@ export const useDashboardStore = defineStore("dashboard", {
         if (mode) this.securityMode = mode;
       } catch {
         // not connected / offline — keep current values
+      }
+    },
+    /* Refresh every wired camera tile from HA (called on mount + poll). The
+       LIVE badge tracks the camera state (streaming/recording) and the tile
+       background uses the entity_picture still — its access token rotates, so
+       re-resolving each poll also refreshes the thumbnail. */
+    async fetchCameras() {
+      for (const camera of this.cameras) {
+        if (!camera.entity) continue;
+        try {
+          const state = await fetchState(camera.entity);
+          camera.live = state.state === "streaming" || state.state === "recording";
+          camera.img = resolveImageUrl(readValue(state, "attributes.entity_picture"));
+        } catch {
+          // not connected / offline — keep current values
+        }
       }
     },
     /* Refresh every zone card from HA (called on mount + poll). */

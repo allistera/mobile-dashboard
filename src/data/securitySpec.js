@@ -10,6 +10,25 @@ import securitySpec from "../../home-assistant/security.yaml";
    while ANY of them reports an open state (on | open | unlocked). Adding a
    `zones_*` element to security.yaml is all it takes; nothing here or in the
    store is hard-coded per zone. */
+/* The camera grid, built from every `cameras_*` element in the YAML (in file
+   order). A camera with an `entity:` is wired live — its tile shows the
+   entity_picture still and the LIVE badge while streaming/recording; without
+   one the tile keeps its decorative placeholder gradient (from `hue`). */
+export const securityCameras = (securitySpec.elements ?? [])
+  .filter((element) => typeof element.id === "string" && element.id.startsWith("cameras_"))
+  .map((element) => {
+    const hue = element.hue ?? 265;
+    return {
+      id: element.id,
+      name: element.label ?? element.id,
+      tag: element.tag ?? (element.label ?? element.id).toLowerCase(),
+      entity: element.entity ?? null,
+      bg:
+        `background:repeating-linear-gradient(45deg,` +
+        `oklch(0.34 0.012 ${hue}) 0 14px,oklch(0.3 0.014 ${hue}) 14px 28px)`,
+    };
+  });
+
 export const securityZones = (securitySpec.elements ?? [])
   .filter((element) => typeof element.id === "string" && element.id.startsWith("zones_"))
   .map((element) => ({
