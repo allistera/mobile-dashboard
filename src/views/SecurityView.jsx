@@ -6,18 +6,24 @@ import Icon from "../components/Icon.jsx";
 
 const modes = ["Off", "Home", "Away", "Night"];
 
-const activity = [
-  { id: "a", node: "accent", line: true, title: "Front door locked", sub: "2 min ago · auto-lock" },
-  {
-    id: "b",
-    node: "warn",
-    line: true,
-    title: "Motion detected · Driveway",
-    sub: "18 min ago · clip saved",
-  },
-  { id: "c", node: "warn", line: true, title: "Garage door opened", sub: "1 hr ago · manual" },
-  { id: "d", node: "accent", line: false, title: "Away mode armed", sub: "3 hr ago · by Allister" },
+/* Design placeholder rows, shown only until real HA history arrives. */
+const fallbackActivity = [
+  { id: "a", node: "accent", title: "Front door locked", sub: "2 min ago · auto-lock" },
+  { id: "b", node: "warn", title: "Motion detected · Driveway", sub: "18 min ago · clip saved" },
+  { id: "c", node: "warn", title: "Garage door opened", sub: "1 hr ago · manual" },
+  { id: "d", node: "accent", title: "Away mode armed", sub: "3 hr ago · by Allister" },
 ];
+
+/* "2 min ago" / "1 hr ago" / "2 days ago" for a timeline timestamp. */
+function relativeTime(when) {
+  const mins = Math.round((Date.now() - when.getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} hr ago`;
+  const days = Math.round(hrs / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
 
 export default defineComponent({
   name: "SecurityView",
@@ -31,6 +37,7 @@ export default defineComponent({
         store.fetchAlarm();
         store.refreshZones();
         store.fetchCameras();
+        store.fetchActivity();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
@@ -186,11 +193,19 @@ export default defineComponent({
             <span class="section-head">Recent activity</span>
           </div>
           <div class="timeline">
-            {activity.map((item) => (
+            {(store.activity.length
+              ? store.activity.map((item) => ({
+                  id: item.id,
+                  node: item.warn ? "warn" : "accent",
+                  title: item.title,
+                  sub: relativeTime(item.when),
+                }))
+              : fallbackActivity
+            ).map((item, index, items) => (
               <div class="tl-item" key={item.id}>
                 <div class="tl-rail">
                   <div class={["node", item.node]}></div>
-                  {item.line && <div class="line"></div>}
+                  {index < items.length - 1 && <div class="line"></div>}
                 </div>
                 <div class="tl-body">
                   <div class="t">{item.title}</div>

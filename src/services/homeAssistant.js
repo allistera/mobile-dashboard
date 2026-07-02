@@ -55,6 +55,30 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
+/* Fetch recent state changes for a set of entities.
+   GET /api/history/period/<start>?filter_entity_id=a,b,c — returns one array
+   of state points per entity. minimal_response trims points to
+   { state, last_changed } (only each array's first point carries entity_id),
+   and the first point per entity is the state AT the window start, not a
+   change within it — callers should filter on the timestamp. */
+export async function fetchHistory(entityIds, startIso) {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const params = new URLSearchParams({
+    filter_entity_id: entityIds.join(","),
+    minimal_response: "",
+    no_attributes: "",
+  });
+  const response = await fetch(`${config.url}/api/history/period/${startIso}?${params}`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for history.`);
+  }
+  return response.json();
+}
+
 /* Resolve an entity_picture / media image to an absolute URL the browser can
    load directly. HA serves these as token-signed paths (e.g.
    /api/media_player_proxy/...?token=...), so no auth header is needed — we just

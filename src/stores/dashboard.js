@@ -1,5 +1,11 @@
 import { defineStore } from "pinia";
-import { callService, fetchState, readValue, resolveImageUrl } from "../services/homeAssistant.js";
+import {
+  callService,
+  fetchHistory,
+  fetchState,
+  readValue,
+  resolveImageUrl,
+} from "../services/homeAssistant.js";
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityCameras, securityZones } from "../data/securitySpec.js";
 
@@ -49,6 +55,12 @@ const ALARM_MODE_TO_SERVICE = {
    securityZones / src/data/securitySpec.js). A zone whose sensor reports an
    "open" state gets the alert icon + warn pill; anything else reads as secure. */
 const ZONE_OPEN_STATES = new Set(["on", "open", "unlocked"]);
+
+/* Recent-activity timeline: state changes over the last day for the alarm
+   panel + every zone sensor (derived from the YAML, so new zones show up
+   automatically), newest first, capped for the timeline. */
+const ACTIVITY_WINDOW_MS = 24 * 3600 * 1000;
+const ACTIVITY_LIMIT = 6;
 
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
    home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
@@ -103,6 +115,9 @@ export const useDashboardStore = defineStore("dashboard", {
     // Security camera tiles (securityCameras). Wired tiles get a live flag and
     // a resolved still-image URL; unwired ones keep the placeholder gradient.
     cameras: securityCameras.map((camera) => ({ ...camera, live: false, img: "" })),
+    // Recent security activity from HA history ({ id, when, title, warn });
+    // empty until fetched — the view keeps its design placeholder rows then.
+    activity: [],
   }),
   actions: {
     /* Pull the current temperature from Home Assistant and update the hero
@@ -324,6 +339,69 @@ export const useDashboardStore = defineStore("dashboard", {
         const mode =
           ALARM_STATE_TO_MODE[state.state] ?? ALARM_STATE_TO_MODE[state.attributes?.arm_mode];
         if (mode) this.securityMode = mode;
+      } catch {
+        // not connected / offline — keep current values
+      }
+    },
+    /* Rebuild the recent-activity timeline from HA history: last-day state
+       changes for the alarm panel and every zone sensor. Titles come from the
+       YAML zone labels + statOn/statOff (e.g. "Front Door open", "Hallway
+       Motion detected") rather than HA's entity names; alarm changes read as
+       "Home mode armed" / "Alarm disarmed" / "Alarm triggered". Transitional
+       arming/pending states and unavailable gaps are skipped. Only the latest
+       event per zone (and the alarm) is kept — busy motion sensors log
+       hundreds of on/off flips a day and would otherwise drown the timeline. */
+    async fetchActivity() {
+      const zoneBySensor = {};
+      for (const zone of this.zones) {
+        for (const sensor of zone.sensors) zoneBySensor[sensor] = zone;
+      }
+      const entities = [ALARM_ENTITY, ...Object.keys(zoneBySensor)];
+      const startMs = Date.now() - ACTIVITY_WINDOW_MS;
+      try {
+        const history = await fetchHistory(entities, new Date(startMs).toISOString());
+        const items = [];
+        for (const series of history) {
+          const entityId = series[0]?.entity_id;
+          if (!entityId) continue;
+          for (const point of series) {
+            const when = new Date(point.last_changed ?? point.last_updated);
+            // drop the state-at-window-start point and anything unusable
+            if (Number.isNaN(when.getTime()) || when.getTime() < startMs) continue;
+            const state = point.state;
+            if (state === "unavailable" || state === "unknown") continue;
+            let title;
+            let warn = false;
+            let key; // dedupe key: one timeline entry per zone / the alarm
+            if (entityId === ALARM_ENTITY) {
+              if (state === "arming" || state === "pending") continue;
+              const mode = ALARM_STATE_TO_MODE[state];
+              if (state === "triggered") {
+                title = "Alarm triggered";
+                warn = true;
+              } else if (mode === "Off") {
+                title = "Alarm disarmed";
+              } else if (mode) {
+                title = `${mode} mode armed`;
+              } else {
+                continue;
+              }
+              key = "alarm";
+            } else {
+              const zone = zoneBySensor[entityId];
+              const open = ZONE_OPEN_STATES.has(state);
+              title = `${zone.name} ${(open ? zone.statOn : zone.statOff).toLowerCase()}`;
+              warn = open;
+              key = zone.id;
+            }
+            items.push({ id: `${entityId}-${point.last_changed}`, key, when, title, warn });
+          }
+        }
+        items.sort((a, b) => b.when - a.when);
+        const seen = new Set();
+        this.activity = items
+          .filter((item) => !seen.has(item.key) && seen.add(item.key))
+          .slice(0, ACTIVITY_LIMIT);
       } catch {
         // not connected / offline — keep current values
       }

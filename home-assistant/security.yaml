@@ -117,12 +117,13 @@ elements:
   - id: activity_timeline
     label: Recent-activity timeline (events + relative time)
     location: ".timeline .tl-item"
-    domain: logbook
-    entity: /api/logbook  or  /api/history
+    domain: history
+    entity: /api/history/period
     value: derived
     derive: >-
-      Pull recent state changes for the security entities (lock/cover/motion/ alarm) from the HA logbook/history API; each entry = title + "N min ago".
-    notes: This is event history, not a single entity state.
+      Last-day state changes for the alarm panel + every zones_* sensor (entity list derives from this file, so new zones appear automatically). Titles use the zone label + statOn/statOff ("Front Door open", "Hallway Motion detected"); alarm events read "Home mode armed" / "Alarm disarmed" / "Alarm triggered". Newest first, 6 max, latest event per zone/alarm only (busy motion sensors log hundreds of flips a day); open/triggered events get the warn node.
+    notes: >-
+      Wired live in src/stores/dashboard.js (fetchActivity) via fetchHistory in the HA service (logbook REST only filters one entity, history accepts a comma-separated list). Event history, not a single entity state; design placeholder rows show until real data arrives.
 
 # Local / static design content — NOT Home Assistant state:
 not_state_backed:
