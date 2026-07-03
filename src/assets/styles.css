@@ -1529,6 +1529,33 @@ body {
   margin-top: 2px;
 }
 
+/* Automation detail: nested human-readable steps */
+.steps {
+  display: flex;
+  flex-direction: column;
+}
+.step {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  padding: 4.5px 0;
+}
+.step .sd {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+  transform: translateY(-1px);
+}
+.step .st {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .zones {
   background: var(--card);
   border: 1px solid var(--card-border);

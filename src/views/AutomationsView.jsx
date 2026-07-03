@@ -160,7 +160,20 @@ export default defineComponent({
             </div>
             {group.items.map((item) => (
               <div class="devrow" key={item.id}>
-                <div class="body">
+                <div
+                  class="body"
+                  role="button"
+                  tabindex={0}
+                  style="cursor:pointer"
+                  aria-label={`Open ${item.name}`}
+                  onClick={() => router.push(`/automations/${item.id.split(".")[1]}`)}
+                  onKeydown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(`/automations/${item.id.split(".")[1]}`);
+                    }
+                  }}
+                >
                   <div class="line">
                     <span class={["nm", { dim: !item.on }]}>{item.name}</span>
                   </div>

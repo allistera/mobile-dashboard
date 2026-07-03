@@ -113,6 +113,22 @@ export async function fetchAllStates() {
   return response.json();
 }
 
+/* Fetch one automation's full config (triggers/conditions/actions) by its
+   automation id (the state's attributes.id, not the entity_id). 404s for
+   YAML-defined automations the config API can't see. */
+export async function fetchAutomationConfig(automationId) {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const response = await fetch(`${config.url}/api/config/automation/config/${automationId}`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for the automation config.`);
+  }
+  return response.json();
+}
+
 /* Fetch the logbook: every individual event (state change, automation
    trigger, …) Home Assistant recorded since `startIso`, oldest first.
    GET /api/logbook/<start> → [{ when, name, message, entity_id, state,

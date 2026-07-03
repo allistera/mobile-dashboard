@@ -25,6 +25,15 @@ elements:
     derive: >-
       One row per automation.* entity, A→Z within category groups — friendly_name, enabled state (entity state on|off), and "Last run N ago" from attributes.last_triggered. Grouped by the HA category assigned to each automation (category + entity registries via the WebSocket API — REST doesn't expose them; uncategorised → "Other", no categories at all → one plain list). The row's switch toggles the automation via automation.turn_on/turn_off (optimistic, 6s poll guard). States polled every 30s; categories fetched once. Wired in src/views/AutomationsView.jsx via fetchAllStates + wsCommands in the HA service.
 
+  - id: automation_detail
+    label: Automation detail subpage (/automations/:id — tap a row)
+    location: '"#screen-automation-detail" ".group" .step'
+    domain: automation
+    entity: /api/config/automation/config/<attributes.id>
+    value: derived
+    derive: >-
+      Human-readable view of one automation: When / But only if / Then sections translated from the config's triggers, conditions, and actions (src/services/automationText.js — entity ids swapped for friendly names, nested choose/if/repeat steps indented, unknown shapes fall back to compact JSON). Header meta = enabled state · mode · last run. YAML-defined automations that 404 on the config API show status only.
+
   - id: user_presence
     label: Optional presence indicator for the profile user
     location: '".profile-head" (not currently shown in the UI)'
