@@ -55,6 +55,22 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
+/* Fetch every entity state in one call. GET /api/states → [{ entity_id,
+   state, attributes, … }]. Callers filter to the domain they need (there is
+   no server-side domain filter on this endpoint). */
+export async function fetchAllStates() {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const response = await fetch(`${config.url}/api/states`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for states.`);
+  }
+  return response.json();
+}
+
 /* Fetch the logbook: every individual event (state change, automation
    trigger, …) Home Assistant recorded since `startIso`, oldest first.
    GET /api/logbook/<start> → [{ when, name, message, entity_id, state,

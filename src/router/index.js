@@ -8,6 +8,7 @@ import ProfileView from "../views/ProfileView.jsx";
 import RoomDetailView from "../views/RoomDetailView.jsx";
 import HubsView from "../views/HubsView.jsx";
 import EventsView from "../views/EventsView.jsx";
+import AutomationsView from "../views/AutomationsView.jsx";
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
    lit and the hubs subpage keeps "Profile" lit). `depth` drives the slide
@@ -38,6 +39,12 @@ const routes = [
     path: "/events",
     name: "events",
     component: EventsView,
+    meta: { section: "profile", depth: 1 },
+  },
+  {
+    path: "/automations",
+    name: "automations",
+    component: AutomationsView,
     meta: { section: "profile", depth: 1 },
   },
   { path: "/:pathMatch(.*)*", redirect: "/" },

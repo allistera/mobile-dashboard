@@ -1522,6 +1522,13 @@ body {
 
 /* Events subpage reuses the security Recent-activity timeline styles. */
 
+/* Automations subpage: last-run sub-line under the devrow name */
+.devrow .body .auto-sub {
+  font-size: 11.5px;
+  color: var(--muted2);
+  margin-top: 2px;
+}
+
 .zones {
   background: var(--card);
   border: 1px solid var(--card-border);

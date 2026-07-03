@@ -8,7 +8,7 @@ const rows = [
   { id: "notifications", icon: "notifications", label: "Notifications" },
   { id: "hubs", icon: "hub", label: "Connected hubs", to: "/hubs" },
   { id: "events", icon: "bolt", label: "Events", to: "/events" },
-  { id: "automations", icon: "tune", label: "Automations" },
+  { id: "automations", icon: "tune", label: "Automations", to: "/automations" },
 ];
 
 export default defineComponent({
