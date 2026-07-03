@@ -55,6 +55,48 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
+/* Run a batch of WebSocket API commands over one short-lived connection and
+   resolve with their results in order. Needed for registry data (categories,
+   labels, …) that the REST API does not expose. */
+export function wsCommands(commands) {
+  const config = getConfig();
+  if (!config) return Promise.reject(new Error("Home Assistant is not connected."));
+
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${config.url.replace(/^http/, "ws")}/api/websocket`);
+    const results = Array.from({ length: commands.length });
+    let pending = commands.length;
+    const timer = setTimeout(() => fail("Home Assistant WebSocket timed out."), 10000);
+    function fail(message) {
+      clearTimeout(timer);
+      ws.close();
+      reject(new Error(message));
+    }
+    ws.onerror = () => fail("Could not reach the Home Assistant WebSocket.");
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "auth_required") {
+        ws.send(JSON.stringify({ type: "auth", access_token: config.token }));
+      } else if (msg.type === "auth_invalid") {
+        fail("Connection refused — the API token was rejected.");
+      } else if (msg.type === "auth_ok") {
+        commands.forEach((command, index) =>
+          ws.send(JSON.stringify({ id: index + 1, ...command })),
+        );
+      } else if (msg.type === "result") {
+        if (!msg.success) return fail(msg.error?.message ?? "WebSocket command failed.");
+        results[msg.id - 1] = msg.result;
+        pending -= 1;
+        if (pending === 0) {
+          clearTimeout(timer);
+          ws.close();
+          resolve(results);
+        }
+      }
+    };
+  });
+}
+
 /* Fetch every entity state in one call. GET /api/states → [{ entity_id,
    state, attributes, … }]. Callers filter to the domain they need (there is
    no server-side domain filter on this endpoint). */

@@ -1,7 +1,7 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { callService, fetchAllStates } from "../services/homeAssistant.js";
+import { callService, fetchAllStates, wsCommands } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
@@ -28,8 +28,31 @@ export default defineComponent({
     useEscape(close);
 
     const automations = ref([]); // { id, name, on, lastTriggered } A→Z
+    const categoryOf = ref({}); // entity_id → category name (from the registry)
     const error = ref("");
     const loaded = ref(false);
+
+    // Categories live in HA's registries (WebSocket API only): resolve each
+    // automation's category id via the entity registry, then map it to its
+    // display name via the category registry. Fetched once — categories
+    // rarely change; a failed fetch just leaves one ungrouped list.
+    const loadCategories = async (ids) => {
+      try {
+        const [cats, ...entries] = await wsCommands([
+          { type: "config/category_registry/list", scope: "automation" },
+          ...ids.map((id) => ({ type: "config/entity_registry/get", entity_id: id })),
+        ]);
+        const names = Object.fromEntries(cats.map((cat) => [cat.category_id, cat.name]));
+        const map = {};
+        for (const entry of entries) {
+          const categoryId = entry?.categories?.automation;
+          if (categoryId && names[categoryId]) map[entry.entity_id] = names[categoryId];
+        }
+        categoryOf.value = map;
+      } catch {
+        // no registry access (older HA / blocked WS) — keep a single group
+      }
+    };
 
     // Pull every automation.* entity from HA: friendly name, enabled state,
     // and when it last ran. Skips entities toggled in the last few seconds so
@@ -63,10 +86,28 @@ export default defineComponent({
           loaded.value = true;
         }
       };
-      refresh();
+      refresh().then(() => loadCategories(automations.value.map((item) => item.id)));
       const timer = setInterval(refresh, POLL_MS);
       onUnmounted(() => clearInterval(timer));
     });
+
+    // Bucket the automations by category name (A→Z); anything without a
+    // category lands in "Other" — or one unlabelled group when no categories
+    // exist at all.
+    const grouped = () => {
+      const buckets = new Map();
+      for (const item of automations.value) {
+        const category = categoryOf.value[item.id] ?? "Other";
+        if (!buckets.has(category)) buckets.set(category, []);
+        buckets.get(category).push(item);
+      }
+      if (buckets.size === 1 && buckets.has("Other")) {
+        return [{ label: "Automations", items: buckets.get("Other") }];
+      }
+      return [...buckets.entries()]
+        .sort(([a], [b]) => (a === "Other") - (b === "Other") || a.localeCompare(b))
+        .map(([label, items]) => ({ label, items }));
+    };
 
     /* Flip an automation on/off optimistically, then tell HA. */
     const toggle = (item) => {
@@ -109,19 +150,16 @@ export default defineComponent({
           <p class="subtle">No automations found.</p>
         )}
 
-        {automations.value.length > 0 && (
-          <div class="group" style="margin-bottom:14px">
+        {grouped().map((group) => (
+          <div class="group" key={group.label} style="margin-bottom:2px">
             <div class="ghead">
-              <span class="gt">Automations</span>
+              <span class="gt">{group.label}</span>
               <span class="gc">
-                {automations.value.filter((a) => a.on).length} of {automations.value.length} enabled
+                {group.items.filter((a) => a.on).length} of {group.items.length} enabled
               </span>
             </div>
-            {automations.value.map((item) => (
+            {group.items.map((item) => (
               <div class="devrow" key={item.id}>
-                <div class={["ic", item.on ? "on" : "off"]}>
-                  <Icon name="smart_toy" fill={item.on} />
-                </div>
                 <div class="body">
                   <div class="line">
                     <span class={["nm", { dim: !item.on }]}>{item.name}</span>
@@ -145,7 +183,7 @@ export default defineComponent({
               </div>
             ))}
           </div>
-        )}
+        ))}
       </section>
     );
   },

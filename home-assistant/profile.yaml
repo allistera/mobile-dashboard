@@ -23,7 +23,7 @@ elements:
     entity: /api/states (filtered to automation.*)
     value: derived
     derive: >-
-      One row per automation.* entity, A→Z — friendly_name, enabled state (entity state on|off), and "Last run N ago" from attributes.last_triggered. The row's switch toggles the automation via automation.turn_on/turn_off (optimistic, 6s poll guard). Polled every 30s. Wired in src/views/AutomationsView.jsx via fetchAllStates in the HA service.
+      One row per automation.* entity, A→Z within category groups — friendly_name, enabled state (entity state on|off), and "Last run N ago" from attributes.last_triggered. Grouped by the HA category assigned to each automation (category + entity registries via the WebSocket API — REST doesn't expose them; uncategorised → "Other", no categories at all → one plain list). The row's switch toggles the automation via automation.turn_on/turn_off (optimistic, 6s poll guard). States polled every 30s; categories fetched once. Wired in src/views/AutomationsView.jsx via fetchAllStates + wsCommands in the HA service.
 
   - id: user_presence
     label: Optional presence indicator for the profile user
