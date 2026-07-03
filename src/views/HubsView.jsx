@@ -42,6 +42,16 @@ export default defineComponent({
         error.value = "Enter both a Home Assistant URL and an API token.";
         return;
       }
+      // An https page cannot call an http Home Assistant — the browser blocks
+      // every request (and camera image) as mixed content before it leaves.
+      // Catch it here with a clear message instead of failing silently later.
+      if (window.location.protocol === "https:" && base.startsWith("http://")) {
+        error.value =
+          "This site is served over https, so the browser will block an http " +
+          "Home Assistant URL (mixed content). Use an https URL — e.g. a " +
+          "Cloudflare tunnel or Nabu Casa remote URL.";
+        return;
+      }
 
       verifying.value = true;
       try {
