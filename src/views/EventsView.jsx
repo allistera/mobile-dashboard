@@ -9,28 +9,8 @@ const POLL_MS = 10000; // refresh cadence for the live feed
 const WINDOW_MS = 3600 * 1000; // how far back the feed reaches (a busy hour is ~400 events)
 const MAX_ROWS = 60;
 
-/* Icon per entity domain (Material Symbols); anything unlisted gets a bolt. */
-const DOMAIN_ICONS = {
-  light: "lightbulb",
-  switch: "toggle_on",
-  binary_sensor: "sensors",
-  sensor: "speed",
-  media_player: "cast",
-  automation: "smart_toy",
-  script: "play_arrow",
-  scene: "palette",
-  camera: "videocam",
-  climate: "device_thermostat",
-  alarm_control_panel: "shield",
-  person: "person",
-  lock: "lock",
-  cover: "blinds",
-  fan: "mode_fan",
-  vacuum: "vacuum",
-};
-
-/* States that light the icon up amber (something is happening), matching the
-   logbook's active/inactive treatment. */
+/* States that get the amber (warn) timeline node — something is happening;
+   everything else gets the calm accent node, like the security timeline. */
 const ACTIVE_STATES = new Set([
   "on",
   "open",
@@ -113,9 +93,6 @@ export default defineComponent({
                     ? "Triggered"
                     : humanState(entry.message ?? ""),
                 sub: entry.entity_id ?? domain,
-                icon: /motion|occupancy|presence/i.test(entry.entity_id ?? "")
-                  ? "directions_walk"
-                  : (DOMAIN_ICONS[domain] ?? "bolt"),
                 active: state ? ACTIVE_STATES.has(state) : true,
               };
             })
@@ -133,35 +110,42 @@ export default defineComponent({
       onUnmounted(() => clearInterval(timer));
     });
 
-    const renderRows = () => {
-      const rows = [];
-      let lastDay = "";
+    // Group the feed by day, each group a security-style timeline: coloured
+    // node on a rail (amber = active state, accent = calm), title + sub line.
+    const renderGroups = () => {
+      const groups = [];
       for (const item of events.value) {
         const day = item.when.toDateString();
-        if (day !== lastDay) {
-          lastDay = day;
-          rows.push(
-            <div class="evt-day" key={`day-${day}`}>
-              {dayLabel(item.when)}
-            </div>,
-          );
+        if (!groups.length || groups[groups.length - 1].day !== day) {
+          groups.push({ day, label: dayLabel(item.when), items: [] });
         }
-        rows.push(
-          <div class="evt" key={item.id}>
-            <div class="tm">{item.when.toLocaleTimeString("en-GB", { hour12: false })}</div>
-            <div class={["ic", item.active ? "active" : "neutral"]}>
-              <Icon name={item.icon} fill={item.active} />
-            </div>
-            <div class="evt-body">
-              <div class="t">
-                {item.name} <span class="arrow">→</span> {item.label}
-              </div>
-              {item.sub && <div class="s">{item.sub}</div>}
-            </div>
-          </div>,
-        );
+        groups[groups.length - 1].items.push(item);
       }
-      return rows;
+      return groups.map((group) => (
+        <div key={group.day}>
+          <div class="row-between" style="margin-bottom:13px">
+            <span class="section-head">{group.label}</span>
+          </div>
+          <div class="timeline" style="margin-bottom:16px">
+            {group.items.map((item, index) => (
+              <div class="tl-item" key={item.id}>
+                <div class="tl-rail">
+                  <div class={["node", item.active ? "warn" : "accent"]}></div>
+                  {index < group.items.length - 1 && <div class="line"></div>}
+                </div>
+                <div class="tl-body">
+                  <div class="t">
+                    {item.name} → {item.label}
+                  </div>
+                  <div class="s">
+                    {item.when.toLocaleTimeString("en-GB", { hour12: false })} · {item.sub}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ));
     };
 
     return () => (
@@ -194,9 +178,7 @@ export default defineComponent({
           <p class="subtle">Nothing logged in the last few hours.</p>
         )}
 
-        <div class="evts" style="margin-bottom:14px">
-          {renderRows()}
-        </div>
+        {renderGroups()}
       </section>
     );
   },
