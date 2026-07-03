@@ -28,6 +28,13 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     photo: gradient(room.hue ?? 0),
     tagColor: `oklch(0.45 0.03 ${room.hue ?? 0})`,
     tagText: (room.label ?? room.id).toLowerCase(),
+    // HA wiring (all optional): the detail dial drives primaryLight and shows
+    // tempSensor in its centre; the rest are declared for future wiring.
+    primaryLight: room.primary_light ?? null,
+    secondaryLights: room.secondary_lights ?? [],
+    tempSensor: room.temp_sensor ?? null,
+    mediaPlayer: room.media_player ?? null,
+    climate: room.climate ?? null,
     // lit rooms get the deep-accent icon; quiet rooms use the neutral text colour
     iconColor: on ? "var(--accent-deep)" : "var(--text)",
   };

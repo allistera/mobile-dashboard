@@ -3,8 +3,9 @@ route: /rooms/:id
 component: src/views/RoomDetailView.jsx
 description: >-
   Single-room control sheet: brightness dial, warmth, moods, the lights group,
-  a climate card, media, and shades. Entities below are scoped to the room
-  identified by :id (the area).
+  a climate card, and media. Entities below are scoped to the room identified
+  by :id — the per-room entities (primary_light, temp_sensor, …) come from the
+  room's entry in rooms.yaml.
 
 elements:
   # --- hero -------------------------------------------------------------
@@ -19,13 +20,19 @@ elements:
 
   # --- brightness dial --------------------------------------------------
   - id: room_brightness
-    label: Brightness dial value ("70%")
+    label: Room dial (drag ring = primary light brightness; centre = temp)
     location: dial ".face" ".val" and ".dial .handle"
     domain: light
-    entity: light.<area>_main
+    entity: <room's primary_light from rooms.yaml>
     value: attributes.brightness
     unit: "%"
-    notes: brightness is 0-255 in HA; convert to a 0-100% for display.
+    notes: >-
+      Bidirectional — wired in RoomDetailView: dragging around the ring sets
+      the room's primary_light via light.turn_on brightness_pct (0 → turn_off),
+      optimistic with a 6s poll guard, handle parked along the 252° arc. The
+      centre number shows the room's temp_sensor (°C); while dragging — or for
+      rooms without a temp_sensor — it shows the brightness %. Rooms with no
+      primary_light keep a display-only dial.
 
   # --- warmth segmented -------------------------------------------------
   - id: room_color_warmth
@@ -123,15 +130,6 @@ elements:
     domain: media_player
     entity: media_player.<area>
     value: state
-
-  # --- shades -----------------------------------------------------------
-  - id: room_shades_position
-    label: Shades ("60% open" + fill bar)
-    location: ".shades-card"
-    domain: cover
-    entity: cover.<area>_shades
-    value: attributes.current_position
-    unit: "%"
 
 # Static / local design content — NOT Home Assistant state:
 not_state_backed:

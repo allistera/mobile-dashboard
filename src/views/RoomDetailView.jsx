@@ -1,11 +1,19 @@
-import { defineComponent, ref, computed } from "vue";
+import { defineComponent, ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
+import { callService, fetchState } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
+
+/* Dial geometry: the conic gradient's coloured arc starts at 218° (from the
+   top, clockwise) and sweeps 252°, so 0% brightness = 218° and 100% = 110°. */
+const DIAL_START_DEG = 218;
+const DIAL_SWEEP_DEG = 252;
+const DIAL_GUARD_MS = 6000; // ignore polled state briefly after a drag
+const DIAL_POLL_MS = 30000;
 
 const moods = [
   {
@@ -76,6 +84,95 @@ export default defineComponent({
     const close = () => router.push("/rooms");
     useEscape(close);
 
+    /* --- dial: primary-light brightness + room temperature ------------- */
+    const dialEl = ref(null);
+    const dialPct = ref(70); // design placeholder until the light reports in
+    const roomTemp = ref(null); // °C from temp_sensor; null → show brightness
+    const dragging = ref(false);
+    let dialEditedAt = 0;
+
+    // Pull the primary light's brightness and the room temperature; the drag
+    // guard keeps a poll from snapping the dial back mid-adjustment.
+    const refreshDial = async () => {
+      const { primaryLight, tempSensor } = room.value;
+      if (tempSensor) {
+        try {
+          const state = await fetchState(tempSensor);
+          const value = Number(state.state);
+          if (Number.isFinite(value)) roomTemp.value = value;
+        } catch {
+          // not connected / offline — keep current value
+        }
+      }
+      if (primaryLight) {
+        try {
+          const state = await fetchState(primaryLight);
+          if (dragging.value || Date.now() - dialEditedAt < DIAL_GUARD_MS) return;
+          if (state.state === "on") {
+            const brightness = Number(state.attributes?.brightness);
+            dialPct.value = Number.isFinite(brightness)
+              ? Math.max(1, Math.round((brightness / 255) * 100))
+              : 100;
+          } else {
+            dialPct.value = 0;
+          }
+        } catch {
+          // not connected / offline — keep current value
+        }
+      }
+    };
+
+    onMounted(() => {
+      refreshDial();
+      const timer = setInterval(refreshDial, DIAL_POLL_MS);
+      onUnmounted(() => clearInterval(timer));
+    });
+
+    /* Convert a pointer position to a % along the dial's coloured arc. */
+    const pctFromPointer = (event) => {
+      const rect = dialEl.value.getBoundingClientRect();
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const dy = event.clientY - (rect.top + rect.height / 2);
+      const angle = (Math.atan2(dx, -dy) * (180 / Math.PI) + 360) % 360;
+      const along = (angle - DIAL_START_DEG + 360) % 360;
+      if (along <= DIAL_SWEEP_DEG) return Math.round((along / DIAL_SWEEP_DEG) * 100);
+      // in the dead zone at the bottom — snap to the nearest end
+      return along < DIAL_SWEEP_DEG + (360 - DIAL_SWEEP_DEG) / 2 ? 100 : 0;
+    };
+
+    const onDialDown = (event) => {
+      if (!room.value.primaryLight) return; // unwired room — dial is display-only
+      dragging.value = true;
+      dialEditedAt = Date.now();
+      dialPct.value = pctFromPointer(event);
+      event.currentTarget.setPointerCapture(event.pointerId);
+    };
+    const onDialMove = (event) => {
+      if (!dragging.value) return;
+      dialEditedAt = Date.now();
+      dialPct.value = pctFromPointer(event);
+    };
+    const onDialUp = () => {
+      if (!dragging.value) return;
+      dragging.value = false;
+      dialEditedAt = Date.now();
+      const pct = dialPct.value;
+      callService(
+        "light",
+        pct > 0 ? "turn_on" : "turn_off",
+        pct > 0
+          ? { entity_id: room.value.primaryLight, brightness_pct: pct }
+          : { entity_id: room.value.primaryLight },
+      ).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    };
+
+    // Centre readout: the room temperature by default; brightness while
+    // dragging (live feedback) or when the room has no temperature sensor.
+    const showTemp = computed(() => !dragging.value && roomTemp.value != null);
+    const handleAngle = computed(() => DIAL_START_DEG + (dialPct.value / 100) * DIAL_SWEEP_DEG);
+
     return () => (
       <section id="screen-room">
         <div class="detail-scroll">
@@ -99,13 +196,25 @@ export default defineComponent({
 
           {/* sheet */}
           <div class="sheet">
-            {/* dial */}
-            <div class="dial">
-              <div class="handle"></div>
+            {/* dial — drag around the ring to set the primary light */}
+            <div
+              class="dial"
+              ref={dialEl}
+              style={room.value.primaryLight ? "touch-action:none" : undefined}
+              onPointerdown={onDialDown}
+              onPointermove={onDialMove}
+              onPointerup={onDialUp}
+              onPointercancel={onDialUp}
+            >
+              <div class="handle-arm" style={`transform:rotate(${handleAngle.value}deg)`}>
+                <div class="handle"></div>
+              </div>
               <div class="face">
-                <Icon name="wb_incandescent" fill />
-                <span class="val">70%</span>
-                <span class="cap">Brightness</span>
+                <Icon name={showTemp.value ? "device_thermostat" : "wb_incandescent"} fill />
+                <span class="val">
+                  {showTemp.value ? `${Math.round(roomTemp.value)}°` : `${dialPct.value}%`}
+                </span>
+                <span class="cap">{showTemp.value ? "Temperature" : "Brightness"}</span>
               </div>
             </div>
 
@@ -222,32 +331,6 @@ export default defineComponent({
                 >
                   <Icon name={store.isPlaying ? "pause" : "play_arrow"} fill />
                 </button>
-              </div>
-            </div>
-
-            {/* shades */}
-            <div class="shades-card">
-              <div
-                class="ic off"
-                style="width:38px;height:38px;border-radius:12px;background:var(--tile-neutral);color:var(--text);display:grid;place-items:center;flex-shrink:0"
-              >
-                <Icon name="blinds" />
-              </div>
-              <div class="body" style="flex:1;min-width:0">
-                <div
-                  class="line"
-                  style="display:flex;justify-content:space-between;align-items:center"
-                >
-                  <span class="nm" style="font-size:13.5px;font-weight:600;color:var(--ink-card)">
-                    Shades
-                  </span>
-                  <span class="vl" style="font-size:12px;font-weight:600;color:oklch(0.5 0.012 60)">
-                    60% open
-                  </span>
-                </div>
-                <div class="track" style="margin-top:7px">
-                  <div class="fill" style="width:60%"></div>
-                </div>
               </div>
             </div>
           </div>

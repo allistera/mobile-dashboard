@@ -18,6 +18,12 @@ description: >-
 #   active – optional; seeds the status dot until wired to live HA area state
 #   stat   – optional device summary line ("5 devices · 3 on")
 #   detailStat – optional override for the summary on the detail screen
+#   primary_light    – optional; the light the room-detail dial controls
+#   secondary_lights – optional list; the room's other lights
+#   temp_sensor      – optional; shown in the dial centre (falls back to the
+#                      primary light's brightness when absent)
+#   media_player     – optional; the room's media player
+#   climate          – optional; the room's climate entity
 rooms:
   - id: living-room
     label: Living Room
@@ -27,6 +33,13 @@ rooms:
     active: true
     stat: "5 devices · 3 on"
     detailStat: "5 devices · 3 on · 23°"
+    primary_light: light.living_room
+    secondary_lights:
+      - light.livingroom_floor_lamps
+      - light.hue_play_gradient_lightstrip_1
+    temp_sensor: sensor.wireless_temperature_sensor_x_temperature
+    media_player: media_player.apple_tv
+    climate: climate.wireless_temperature_sensor_x
 
   - id: kitchen
     label: Kitchen
@@ -34,6 +47,8 @@ rooms:
     icon: countertops
     hue: 45
     stat: "6 devices · Off"
+    primary_light: light.kitchen_lights
+    temp_sensor: sensor.kitchen_valve_local_temperature
 
   - id: hallway
     label: Hallway
@@ -42,6 +57,8 @@ rooms:
     hue: 150
     active: true
     stat: "3 devices · 1 on"
+    primary_light: light.hallway_lights
+    temp_sensor: sensor.hallway_thermometer_temperature
 
   - id: toilet
     label: Toilet
@@ -49,6 +66,7 @@ rooms:
     icon: wc
     hue: 190
     stat: "1 device · Off"
+    primary_light: light.toilet
 
   - id: bathroom
     label: Bathroom
@@ -64,6 +82,8 @@ rooms:
     hue: 330
     active: true
     stat: "4 devices · 1 on"
+    primary_light: light.bedroom_light
+    temp_sensor: sensor.bedroom_thermometer_temperature
 
   - id: jaicobs-room
     label: Jaicob's Room
@@ -71,6 +91,7 @@ rooms:
     icon: child_care
     hue: 265
     stat: "3 devices · Off"
+    primary_light: light.jaicobs_bedroom
 
   - id: elsies-room
     label: Elsie's Room
@@ -79,6 +100,7 @@ rooms:
     hue: 15
     active: true
     stat: "3 devices · 2 on"
+    primary_light: light.elsies_bedroom
 
 elements:
   - id: rooms_summary

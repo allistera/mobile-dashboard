@@ -955,6 +955,14 @@ body {
   position: relative;
 }
 
+/* the arm rotates around the dial centre to park the handle at the current
+   brightness position on the coloured arc */
+.dial .handle-arm {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  pointer-events: none;
+}
 .dial .handle {
   position: absolute;
   top: 6px;
