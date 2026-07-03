@@ -5,10 +5,9 @@ import Avatar from "../components/Avatar.jsx";
 
 /* `to` makes a row navigate; rows without it are inert (design placeholders). */
 const rows = [
-  { id: "home", icon: "home", label: "My Home" },
-  { id: "household", icon: "group", label: "Household & guests" },
   { id: "notifications", icon: "notifications", label: "Notifications" },
   { id: "hubs", icon: "hub", label: "Connected hubs", to: "/hubs" },
+  { id: "events", icon: "bolt", label: "Events", to: "/events" },
   { id: "automations", icon: "tune", label: "Automations" },
 ];
 

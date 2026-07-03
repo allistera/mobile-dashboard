@@ -55,6 +55,22 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
+/* Fetch the live event bus: every event type Home Assistant is currently
+   running, with its active listener count. GET /api/events →
+   [{ event: "state_changed", listener_count: 12 }, …]. */
+export async function fetchEvents() {
+  const config = getConfig();
+  if (!config) throw new Error("Home Assistant is not connected.");
+
+  const response = await fetch(`${config.url}/api/events`, {
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Home Assistant returned ${response.status} for events.`);
+  }
+  return response.json();
+}
+
 /* Fetch recent state changes for a set of entities.
    GET /api/history/period/<start>?filter_entity_id=a,b,c — returns one array
    of state points per entity. minimal_response trims points to
