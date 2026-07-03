@@ -55,18 +55,19 @@ export async function callService(domain, service, data) {
   return response.json();
 }
 
-/* Fetch the live event bus: every event type Home Assistant is currently
-   running, with its active listener count. GET /api/events →
-   [{ event: "state_changed", listener_count: 12 }, …]. */
-export async function fetchEvents() {
+/* Fetch the logbook: every individual event (state change, automation
+   trigger, …) Home Assistant recorded since `startIso`, oldest first.
+   GET /api/logbook/<start> → [{ when, name, message, entity_id, state,
+   domain, … }]. */
+export async function fetchLogbook(startIso) {
   const config = getConfig();
   if (!config) throw new Error("Home Assistant is not connected.");
 
-  const response = await fetch(`${config.url}/api/events`, {
+  const response = await fetch(`${config.url}/api/logbook/${startIso}`, {
     headers: { Authorization: `Bearer ${config.token}` },
   });
   if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for events.`);
+    throw new Error(`Home Assistant returned ${response.status} for the logbook.`);
   }
   return response.json();
 }

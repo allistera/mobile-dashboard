@@ -9,12 +9,12 @@ description: >-
 elements:
   - id: events_list
     label: Events subpage (Profile → Events → /events)
-    location: '"#screen-events" ".zones" .zone'
-    domain: events
-    entity: /api/events
+    location: '"#screen-events" ".evts" .evt'
+    domain: logbook
+    entity: /api/logbook
     value: derived
     derive: >-
-      GET /api/events — every event type Home Assistant is currently running, with its live listener count. Sorted busiest-first, polled every 5s. Wired in src/views/EventsView.jsx via fetchEvents in the HA service.
+      GET /api/logbook/<start> — every individual event Home Assistant logged in the last 6h (state changes, automation triggers, script runs), newest first, capped at 60, polled every 5s. Each row = HH:MM:SS time, domain icon (amber while the state is active), "Name → State", entity_id sub-line, grouped under Today/Yesterday day headers — mirroring the HA logbook panel. Wired in src/views/EventsView.jsx via fetchLogbook in the HA service.
 
   - id: user_presence
     label: Optional presence indicator for the profile user

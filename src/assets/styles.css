@@ -1520,6 +1520,78 @@ body {
   object-fit: contain;
 }
 
+/* Events subpage: logbook-style live activity feed */
+.evts {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 22px;
+  padding: 4px 16px 6px;
+  box-shadow: var(--shadow-soft);
+}
+.evt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.evt:last-child {
+  border-bottom: 0;
+}
+.evt .tm {
+  width: 54px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted2);
+  font-variant-numeric: tabular-nums;
+}
+.evt .ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.evt .ic.neutral {
+  background: var(--tile-neutral);
+  color: var(--muted);
+}
+.evt .ic.active {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.evt .ic .mi {
+  font-size: 18px;
+}
+.evt-body {
+  min-width: 0;
+}
+.evt-body .t {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-card);
+}
+.evt-body .t .arrow {
+  color: var(--muted3);
+  font-weight: 400;
+}
+.evt-body .s {
+  font-size: 11.5px;
+  color: var(--muted2);
+  margin-top: 2px;
+  word-break: break-all;
+}
+.evt-day {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-section);
+  margin: 10px 0 2px;
+}
+.evt-day:first-child {
+  margin-top: 8px;
+}
+
 .zones {
   background: var(--card);
   border: 1px solid var(--card-border);
