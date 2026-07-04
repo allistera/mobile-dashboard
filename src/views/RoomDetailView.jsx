@@ -230,8 +230,8 @@ export default defineComponent({
     return () => (
       <section id="screen-room">
         <div class="detail-scroll">
-          {/* hero */}
-          <div class="hero">
+          {/* hero — per-room scene from src/data/rooms.js */}
+          <div class="hero" style={room.value.hero}>
             <span class="tag">{room.value.name.toLowerCase()} — wide shot</span>
             <div class="scrim"></div>
             <div class="topctrls">
