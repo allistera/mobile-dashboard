@@ -1,7 +1,7 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { callService, fetchAllStates, wsCommands } from "../services/homeAssistant.js";
+import { callService, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
@@ -29,6 +29,7 @@ export default defineComponent({
 
     const automations = ref([]); // { id, name, on, lastTriggered } A→Z
     const categoryOf = ref({}); // entity_id → category name (from the registry)
+    let categoriesLoaded = false; // retried after every poll until it succeeds
     const error = ref("");
     const loaded = ref(false);
 
@@ -49,8 +50,9 @@ export default defineComponent({
           if (categoryId && names[categoryId]) map[entry.entity_id] = names[categoryId];
         }
         categoryOf.value = map;
+        categoriesLoaded = true;
       } catch {
-        // no registry access (older HA / blocked WS) — keep a single group
+        // no registry access (older HA / blocked WS) — retried next poll
       }
     };
 
@@ -60,8 +62,8 @@ export default defineComponent({
     onMounted(() => {
       const refresh = async () => {
         try {
-          const states = await fetchAllStates();
-          const list = states
+          const states = await fetchStatesMap();
+          const list = Object.values(states)
             .filter((state) => state.entity_id.startsWith("automation."))
             .map((state) => {
               const last = state.attributes?.last_triggered;
@@ -86,8 +88,14 @@ export default defineComponent({
           loaded.value = true;
         }
       };
-      refresh().then(() => loadCategories(automations.value.map((item) => item.id)));
-      const timer = setInterval(refresh, POLL_MS);
+      const tick = () =>
+        refresh().then(() => {
+          if (!categoriesLoaded && automations.value.length) {
+            loadCategories(automations.value.map((item) => item.id));
+          }
+        });
+      tick();
+      const timer = setInterval(tick, POLL_MS);
       onUnmounted(() => clearInterval(timer));
     });
 

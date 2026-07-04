@@ -1,6 +1,7 @@
 import { computed, defineComponent, onMounted, onUnmounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
+import { fetchStatesMap } from "../services/homeAssistant.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
 import { homeChips } from "../data/homeSpec.js";
@@ -52,14 +53,17 @@ export default defineComponent({
 
     // Pull the live home values from Home Assistant, then refresh them
     // periodically so the hero + running-now rows track real device state.
+    // One shared /api/states dump feeds every element; if it fails the
+    // actions fall back to their own per-entity fetches (and fail silently).
     onMounted(() => {
-      const refresh = () => {
-        store.fetchCurrentTemp();
-        store.fetchSetTemp();
-        store.fetchClimateStatus();
-        store.fetchMedia();
-        store.refreshTiles();
-        store.fetchSceneStates();
+      const refresh = async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        store.fetchCurrentTemp(map);
+        store.fetchSetTemp(map);
+        store.fetchClimateStatus(map);
+        store.fetchMedia(map);
+        store.refreshTiles(map);
+        store.fetchSceneStates(map);
       };
       refresh();
       const timer = setInterval(refresh, 30000);

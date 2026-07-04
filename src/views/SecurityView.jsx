@@ -1,6 +1,6 @@
 import { computed, defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
-import { fetchState, resolveImageUrl } from "../services/homeAssistant.js";
+import { fetchState, fetchStatesMap, resolveImageUrl } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
 import Icon from "../components/Icon.jsx";
 
@@ -31,17 +31,30 @@ export default defineComponent({
     const store = useDashboardStore();
 
     // Keep the armed hero + segmented control in sync with Alarmo, the zone
-    // cards in sync with their sensors, and the camera stills fresh.
+    // cards in sync with their sensors, and the camera stills fresh — all fed
+    // by one shared /api/states dump per poll. On a security screen a silent
+    // failure is dangerous, so the header tracks staleness explicitly.
+    const syncedAt = ref(null); // Date of the last successful refresh
+    const offline = ref(false);
     onMounted(() => {
-      const refresh = () => {
-        store.fetchAlarm();
-        store.refreshZones();
-        store.fetchCameras();
+      const refresh = async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        offline.value = !map;
+        if (map) syncedAt.value = new Date();
+        store.fetchAlarm(map);
+        store.refreshZones(map);
+        store.fetchCameras(map);
         store.fetchActivity();
       };
       refresh();
       const timer = setInterval(refresh, 30000);
       onUnmounted(() => clearInterval(timer));
+    });
+
+    const statusLine = computed(() => {
+      if (offline.value) return "offline — showing last known state";
+      if (!syncedAt.value) return "connecting…";
+      return `live · updated ${relativeTime(syncedAt.value)}`;
     });
 
     // Fullscreen live-feed viewer, opened from a wired camera tile's expand
@@ -65,7 +78,14 @@ export default defineComponent({
         // not connected / offline — keep showing the still
       }
     };
-    const closeViewer = () => (viewer.value = null);
+    // Clearing src before unmount makes the browser drop the MJPEG connection
+    // — removing the node alone can leave the multipart stream open.
+    const streamImg = ref(null);
+    const closeViewer = () => {
+      if (streamImg.value) streamImg.value.src = "";
+      viewer.value = null;
+    };
+    onUnmounted(closeViewer);
     useEscape(closeViewer);
 
     // Hero eyebrow follows the raw alarm state, not just the selected segment.
@@ -81,8 +101,11 @@ export default defineComponent({
         <div class="row-between" style="align-items:flex-start;padding-top:4px">
           <div>
             <div class="h1">Security</div>
-            <div class="subtle" style="margin-top:2px">
-              Tuesday · all systems online
+            <div
+              class="subtle"
+              style={`margin-top:2px${offline.value ? ";color:var(--warn-fg)" : ""}`}
+            >
+              {statusLine.value}
             </div>
           </div>
           <button type="button" class="iconbtn" aria-label="History">
@@ -231,10 +254,15 @@ export default defineComponent({
               </button>
             </div>
             <img
+              ref={streamImg}
               class="cv-feed"
               src={viewer.value.src}
               alt={`${viewer.value.name} live feed`}
               onClick={(event) => event.stopPropagation()}
+              onError={(event) => {
+                // stale still token / dropped stream — blank instead of a broken glyph
+                if (event.target.getAttribute("src")) event.target.removeAttribute("src");
+              }}
             />
           </div>
         )}

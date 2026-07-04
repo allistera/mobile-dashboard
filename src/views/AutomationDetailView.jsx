@@ -1,7 +1,7 @@
 import { defineComponent, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { fetchAllStates, fetchAutomationConfig } from "../services/homeAssistant.js";
+import { fetchAutomationConfig, fetchStatesMap } from "../services/homeAssistant.js";
 import { describeAutomation } from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
@@ -40,15 +40,14 @@ export default defineComponent({
     // config into readable sentences.
     onMounted(async () => {
       try {
-        const states = await fetchAllStates();
+        const states = await fetchStatesMap();
         const names = {};
-        for (const state of states) {
+        for (const state of Object.values(states)) {
           names[state.entity_id] = state.attributes?.friendly_name ?? state.entity_id;
         }
         const nameOf = (id) => (typeof id === "string" ? (names[id] ?? id) : String(id));
 
-        const target = `automation.${String(route.params.id)}`;
-        const me = states.find((state) => state.entity_id === target);
+        const me = states[`automation.${String(route.params.id)}`];
         if (!me) throw new Error("Automation not found.");
         name.value = me.attributes?.friendly_name ?? me.entity_id;
         const last = me.attributes?.last_triggered;

@@ -6,8 +6,21 @@ import {
   readValue,
   resolveImageUrl,
 } from "../services/homeAssistant.js";
+
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityCameras, securityZones } from "../data/securitySpec.js";
+
+/* Fetch actions accept an optional pre-fetched states map (fetchStatesMap):
+   with it, a screen's whole refresh costs one /api/states call instead of a
+   dozen per-entity GETs. Without it they fall back to fetchState. A map that
+   lacks the entity rejects, so callers' catch-and-keep behaviour is shared. */
+function stateOf(entityId, map) {
+  if (map) {
+    const state = map[entityId];
+    return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
+  }
+  return fetchState(entityId);
+}
 
 /* Live HA mapping for the climate hero's big number.
    Spec: home-assistant/home.yaml → climate_current_temp. */
@@ -61,6 +74,7 @@ const ZONE_OPEN_STATES = new Set(["on", "open", "unlocked"]);
    automatically), newest first, capped for the timeline. */
 const ACTIVITY_WINDOW_MS = 24 * 3600 * 1000;
 const ACTIVITY_LIMIT = 6;
+let activityBusy = false; // skip a poll if the previous history fetch is slow
 
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
    home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
@@ -70,10 +84,16 @@ const ACTIVITY_LIMIT = 6;
 const TILE_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 const tileEditedAt = {}; // tile id → timestamp of the last local edit
 
-// Per-chip timers for polling a running script until it finishes.
+// Per-chip timers for polling a running script until it finishes. The watch
+// generation invalidates in-flight checks when the user stops a script, so a
+// response that raced the stop can't re-light the chip or re-arm the timer.
 const scriptTimers = {};
-const SCRIPT_POLL_MS = 1000; // how often to re-check a running script
+const scriptWatchGen = {}; // chip id → generation of the active watcher
+const SCRIPT_POLL_MS = 1000; // fast checks while a script just started
 const SCRIPT_START_MS = 800; // grace before the first check (let HA flip to "on")
+const SCRIPT_FAST_WINDOW_MS = 60000; // after a minute, slow the checks down…
+const SCRIPT_SLOW_POLL_MS = 5000;
+const SCRIPT_WATCH_MAX_MS = 5 * 60000; // …and stop entirely for marathon scripts
 // Default selected chip = the first scene-type chip (script chips only light up
 // while running, so they can't be the default selection).
 const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
@@ -123,9 +143,9 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Pull the current temperature from Home Assistant and update the hero
        number. Stays on the existing value if HA is unreachable or unconfigured
        so the screen never shows a broken/empty reading. */
-    async fetchCurrentTemp() {
+    async fetchCurrentTemp(map) {
       try {
-        const state = await fetchState(CURRENT_TEMP_ENTITY);
+        const state = await stateOf(CURRENT_TEMP_ENTITY, map);
         const value = Number(readValue(state, CURRENT_TEMP_PATH));
         if (Number.isFinite(value)) {
           this.currentTemp = Math.round(value);
@@ -137,9 +157,9 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Pull the target temperature (and the helper's bounds/step) from Home
        Assistant. Skips overwriting setTemp for a moment after a local edit so a
        poll landing mid-write can't visibly revert the value the user just set. */
-    async fetchSetTemp() {
+    async fetchSetTemp(map) {
       try {
-        const state = await fetchState(SET_TEMP_ENTITY);
+        const state = await stateOf(SET_TEMP_ENTITY, map);
         const min = Number(state.attributes?.min);
         const max = Number(state.attributes?.max);
         const step = Number(state.attributes?.step);
@@ -177,9 +197,9 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Pull the climate hero status (the "HEATING" label + zone name) from HA.
        Prefers hvac_action; falls back to the hvac mode for thermostats (like
        this one) that don't report an action attribute. */
-    async fetchClimateStatus() {
+    async fetchClimateStatus(map) {
       try {
-        const state = await fetchState(CLIMATE_STATUS_ENTITY);
+        const state = await stateOf(CLIMATE_STATUS_ENTITY, map);
         const action = state.attributes?.hvac_action ?? state.state;
         if (action) this.climateAction = String(action);
         const area = readValue(state, "attributes.friendly_name");
@@ -191,9 +211,9 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Pull the "Running now" media row (title, source, play state) from HA.
        Guards the play state briefly after a tap so a poll can't flip the icon
        back while media_play_pause is still propagating. */
-    async fetchMedia() {
+    async fetchMedia(map) {
       try {
-        const state = await fetchState(MEDIA_ENTITY);
+        const state = await stateOf(MEDIA_ENTITY, map);
         const title = readValue(state, "attributes.media_title");
         const source = readValue(state, "attributes.friendly_name");
         if (title != null) this.mediaTitle = String(title);
@@ -206,20 +226,20 @@ export const useDashboardStore = defineStore("dashboard", {
       }
     },
     /* Refresh every wired quick-control tile from HA (called on mount + poll). */
-    refreshTiles() {
+    refreshTiles(map) {
       for (const tile of this.tiles) {
-        if (tile.entity) this.fetchTile(tile.id);
+        if (tile.entity) this.fetchTile(tile.id, map);
       }
     },
     /* Pull one tile's live state from HA. Light tiles read on/off + brightness
        (the fill bar shows the % while on; off shows the on/off toggle); switch
        tiles read on/off. Skips the update briefly after a local edit so a poll
        can't revert it mid-write. */
-    async fetchTile(id) {
+    async fetchTile(id, map) {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile || !tile.entity) return;
       try {
-        const state = await fetchState(tile.entity);
+        const state = await stateOf(tile.entity, map);
         if (Date.now() - (tileEditedAt[id] ?? 0) < TILE_GUARD_MS) return;
         tile.on = state.state === "on";
         if (tile.brightness) {
@@ -275,11 +295,14 @@ export const useDashboardStore = defineStore("dashboard", {
       const action = homeChips.find((chip) => chip.id === id) ?? {};
       if (action.domain === "script" && action.entity) {
         if (this.runningScenes[id]) {
-          // already running → stop it
+          // already running → stop it (bump the generation so an in-flight
+          // check that resolves after this can't re-light the chip)
           this.runningScenes[id] = false;
+          scriptWatchGen[id] = (scriptWatchGen[id] ?? 0) + 1;
           clearTimeout(scriptTimers[id]);
           callService("script", "turn_off", { entity_id: action.entity }).catch(() => {
             this.runningScenes[id] = true; // stop failed — it's still running
+            this.watchScript(id, action.entity); // resume watching for the real end
           });
           return;
         }
@@ -297,28 +320,43 @@ export const useDashboardStore = defineStore("dashboard", {
         });
       }
     },
-    /* Poll a script entity until it stops running, keeping its chip active. */
+    /* Poll a script entity until it stops running, keeping its chip active.
+       Checks are fast for the first minute, then ease off; a marathon script
+       stops being watched after a few minutes (the Home screen's 30s
+       fetchSceneStates poll keeps its chip truthful from there), so this
+       module-level loop can't hammer HA forever from other screens. */
     watchScript(id, entity) {
+      const gen = (scriptWatchGen[id] = (scriptWatchGen[id] ?? 0) + 1);
+      const startedAt = Date.now();
       clearTimeout(scriptTimers[id]);
       const check = async () => {
         try {
           const state = await fetchState(entity);
+          if (scriptWatchGen[id] !== gen) return; // superseded / stopped
           const running = state.state === "on";
           this.runningScenes[id] = running;
-          if (running) scriptTimers[id] = setTimeout(check, SCRIPT_POLL_MS);
+          if (!running) return;
+          const age = Date.now() - startedAt;
+          if (age > SCRIPT_WATCH_MAX_MS) return;
+          scriptTimers[id] = setTimeout(
+            check,
+            age > SCRIPT_FAST_WINDOW_MS ? SCRIPT_SLOW_POLL_MS : SCRIPT_POLL_MS,
+          );
         } catch {
-          this.runningScenes[id] = false; // can't reach HA — stop showing active
+          if (scriptWatchGen[id] === gen) {
+            this.runningScenes[id] = false; // can't reach HA — stop showing active
+          }
         }
       };
       scriptTimers[id] = setTimeout(check, SCRIPT_START_MS);
     },
     /* Refresh which script chips are currently running (catches scripts started
        elsewhere); scene chips have no running state. */
-    async fetchSceneStates() {
+    async fetchSceneStates(map) {
       for (const chip of homeChips) {
         if (chip.domain !== "script" || !chip.entity) continue;
         try {
-          const state = await fetchState(chip.entity);
+          const state = await stateOf(chip.entity, map);
           this.runningScenes[chip.id] = state.state === "on";
         } catch {
           // not connected / offline — keep current value
@@ -333,9 +371,9 @@ export const useDashboardStore = defineStore("dashboard", {
        attribute names the target mode, so the tapped segment stays active
        through the exit delay. Skips the update briefly after a tap so a poll
        can't revert an in-flight arm/disarm. */
-    async fetchAlarm() {
+    async fetchAlarm(map) {
       try {
-        const state = await fetchState(ALARM_ENTITY);
+        const state = await stateOf(ALARM_ENTITY, map);
         if (Date.now() - alarmEditedAt < ALARM_GUARD_MS) return;
         this.securityState = state.state;
         const mode =
@@ -360,6 +398,8 @@ export const useDashboardStore = defineStore("dashboard", {
       }
       const entities = [ALARM_ENTITY, ...Object.keys(zoneBySensor)];
       const startMs = Date.now() - ACTIVITY_WINDOW_MS;
+      if (activityBusy) return; // previous fetch still in flight — don't stack
+      activityBusy = true;
       try {
         const history = await fetchHistory(entities, new Date(startMs).toISOString());
         const items = [];
@@ -406,17 +446,19 @@ export const useDashboardStore = defineStore("dashboard", {
           .slice(0, ACTIVITY_LIMIT);
       } catch {
         // not connected / offline — keep current values
+      } finally {
+        activityBusy = false;
       }
     },
     /* Refresh every wired camera tile from HA (called on mount + poll). The
        LIVE badge tracks the camera state (streaming/recording) and the tile
        background uses the entity_picture still — its access token rotates, so
        re-resolving each poll also refreshes the thumbnail. */
-    async fetchCameras() {
+    async fetchCameras(map) {
       for (const camera of this.cameras) {
         if (!camera.entity) continue;
         try {
-          const state = await fetchState(camera.entity);
+          const state = await stateOf(camera.entity, map);
           camera.live = state.state === "streaming" || state.state === "recording";
           camera.img = resolveImageUrl(readValue(state, "attributes.entity_picture"));
         } catch {
@@ -425,9 +467,9 @@ export const useDashboardStore = defineStore("dashboard", {
       }
     },
     /* Refresh every zone card from HA (called on mount + poll). */
-    refreshZones() {
+    refreshZones(map) {
       for (const zone of this.zones) {
-        if (zone.sensors.length) this.fetchZone(zone.id);
+        if (zone.sensors.length) this.fetchZone(zone.id, map);
       }
     },
     /* Pull one zone's sensor state(s) from HA. A zone can watch several
@@ -437,10 +479,10 @@ export const useDashboardStore = defineStore("dashboard", {
        Sensors that are unreachable/unavailable/unknown are ignored; if none
        report a usable state the card keeps its last value rather than
        flashing a bogus "Open". */
-    async fetchZone(id) {
+    async fetchZone(id, map) {
       const zone = this.zones.find((z) => z.id === id);
       if (!zone || !zone.sensors.length) return;
-      const results = await Promise.allSettled(zone.sensors.map((sensor) => fetchState(sensor)));
+      const results = await Promise.allSettled(zone.sensors.map((sensor) => stateOf(sensor, map)));
       const states = results
         .filter((result) => result.status === "fulfilled")
         .map((result) => result.value.state)
@@ -478,9 +520,23 @@ export const useDashboardStore = defineStore("dashboard", {
       tileEditedAt[id] = Date.now();
       callService(tile.domain, tile.on ? "turn_on" : "turn_off", {
         entity_id: tile.entity,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
-      });
+      })
+        .then(() => {
+          // turning a brightness light on restores its previous level in HA —
+          // read it back right away so the fill bar doesn't sit at 0% until
+          // the guard window lets the next poll through
+          if (tile.on && tile.brightness) {
+            return fetchState(tile.entity).then((state) => {
+              const brightness = Number(state.attributes?.brightness);
+              if (state.state === "on" && Number.isFinite(brightness)) {
+                tile.pct = Math.round((brightness / 255) * 100);
+              }
+            });
+          }
+        })
+        .catch(() => {
+          // write failed (offline / rejected) — the next poll reconciles
+        });
     },
   },
 });

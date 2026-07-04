@@ -5,6 +5,7 @@
    state so views can show real device values instead of design placeholders. */
 
 const STORAGE_KEY = "homeAssistant";
+const FETCH_TIMEOUT_MS = 15000; // a hung tunnel must not pile up open requests
 
 /* Read the saved connection. Returns null when nothing is configured yet, so
    callers can fall back to their default/placeholder value silently. */
@@ -20,39 +21,67 @@ export function getConfig() {
   }
 }
 
-/* Fetch a single entity's state object from the REST API.
-   GET /api/states/<entity_id> → { state, attributes, last_changed, ... }. */
-export async function fetchState(entityId) {
+/* Authenticated fetch against the configured HA with a hard timeout, shared
+   by every API helper below. Resolves with the parsed JSON body. */
+async function haFetch(path, options = {}) {
   const config = getConfig();
   if (!config) throw new Error("Home Assistant is not connected.");
 
-  const response = await fetch(`${config.url}/api/states/${entityId}`, {
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for ${entityId}.`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${config.url}${path}`, {
+      ...options,
+      headers: { Authorization: `Bearer ${config.token}`, ...options.headers },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Home Assistant returned ${response.status} for ${path.split("?")[0]}.`);
+    }
+    return await response.json();
+  } catch (err) {
+    if (err?.name === "AbortError") throw new Error("Home Assistant request timed out.");
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
+}
+
+/* Fetch a single entity's state object from the REST API.
+   GET /api/states/<entity_id> → { state, attributes, last_changed, ... }. */
+export function fetchState(entityId) {
+  return haFetch(`/api/states/${entityId}`);
 }
 
 /* Call a Home Assistant service to change device state.
    POST /api/services/<domain>/<service> with a JSON body (entity_id + data). */
-export async function callService(domain, service, data) {
-  const config = getConfig();
-  if (!config) throw new Error("Home Assistant is not connected.");
-
-  const response = await fetch(`${config.url}/api/services/${domain}/${service}`, {
+export function callService(domain, service, data) {
+  return haFetch(`/api/services/${domain}/${service}`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.token}`,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for ${domain}.${service}.`);
-  }
-  return response.json();
+}
+
+/* One /api/states call shared by everything that polls in the same window.
+   Resolves to a map of entity_id → state object; concurrent callers share the
+   in-flight request and the result is reused for a few seconds, so the
+   screens' per-entity fan-outs collapse into a single dump per poll. */
+const STATES_CACHE_MS = 5000;
+let statesCache = null; // { at, promise }
+export function fetchStatesMap() {
+  const now = Date.now();
+  if (statesCache && now - statesCache.at < STATES_CACHE_MS) return statesCache.promise;
+  const promise = haFetch("/api/states").then((states) => {
+    const map = {};
+    for (const state of states) map[state.entity_id] = state;
+    return map;
+  });
+  statesCache = { at: now, promise };
+  promise.catch(() => {
+    if (statesCache?.promise === promise) statesCache = null; // don't cache failures
+  });
+  return promise;
 }
 
 /* Run a batch of WebSocket API commands over one short-lived connection and
@@ -61,20 +90,30 @@ export async function callService(domain, service, data) {
 export function wsCommands(commands) {
   const config = getConfig();
   if (!config) return Promise.reject(new Error("Home Assistant is not connected."));
+  if (!commands.length) return Promise.resolve([]);
 
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${config.url.replace(/^http/, "ws")}/api/websocket`);
     const results = Array.from({ length: commands.length });
     let pending = commands.length;
+    let settled = false;
     const timer = setTimeout(() => fail("Home Assistant WebSocket timed out."), 10000);
     function fail(message) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       ws.close();
       reject(new Error(message));
     }
     ws.onerror = () => fail("Could not reach the Home Assistant WebSocket.");
+    ws.onclose = () => fail("The Home Assistant WebSocket closed unexpectedly.");
     ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch {
+        return fail("Home Assistant sent an unreadable WebSocket message.");
+      }
       if (msg.type === "auth_required") {
         ws.send(JSON.stringify({ type: "auth", access_token: config.token }));
       } else if (msg.type === "auth_invalid") {
@@ -87,8 +126,10 @@ export function wsCommands(commands) {
         if (!msg.success) return fail(msg.error?.message ?? "WebSocket command failed.");
         results[msg.id - 1] = msg.result;
         pending -= 1;
-        if (pending === 0) {
+        if (pending === 0 && !settled) {
+          settled = true;
           clearTimeout(timer);
+          ws.onclose = null; // the deliberate close below isn't a failure
           ws.close();
           resolve(results);
         }
@@ -97,53 +138,19 @@ export function wsCommands(commands) {
   });
 }
 
-/* Fetch every entity state in one call. GET /api/states → [{ entity_id,
-   state, attributes, … }]. Callers filter to the domain they need (there is
-   no server-side domain filter on this endpoint). */
-export async function fetchAllStates() {
-  const config = getConfig();
-  if (!config) throw new Error("Home Assistant is not connected.");
-
-  const response = await fetch(`${config.url}/api/states`, {
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for states.`);
-  }
-  return response.json();
-}
-
 /* Fetch one automation's full config (triggers/conditions/actions) by its
    automation id (the state's attributes.id, not the entity_id). 404s for
    YAML-defined automations the config API can't see. */
-export async function fetchAutomationConfig(automationId) {
-  const config = getConfig();
-  if (!config) throw new Error("Home Assistant is not connected.");
-
-  const response = await fetch(`${config.url}/api/config/automation/config/${automationId}`, {
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for the automation config.`);
-  }
-  return response.json();
+export function fetchAutomationConfig(automationId) {
+  return haFetch(`/api/config/automation/config/${automationId}`);
 }
 
 /* Fetch the logbook: every individual event (state change, automation
    trigger, …) Home Assistant recorded since `startIso`, oldest first.
    GET /api/logbook/<start> → [{ when, name, message, entity_id, state,
    domain, … }]. */
-export async function fetchLogbook(startIso) {
-  const config = getConfig();
-  if (!config) throw new Error("Home Assistant is not connected.");
-
-  const response = await fetch(`${config.url}/api/logbook/${startIso}`, {
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for the logbook.`);
-  }
-  return response.json();
+export function fetchLogbook(startIso) {
+  return haFetch(`/api/logbook/${startIso}`);
 }
 
 /* Fetch recent state changes for a set of entities.
@@ -152,22 +159,13 @@ export async function fetchLogbook(startIso) {
    { state, last_changed } (only each array's first point carries entity_id),
    and the first point per entity is the state AT the window start, not a
    change within it — callers should filter on the timestamp. */
-export async function fetchHistory(entityIds, startIso) {
-  const config = getConfig();
-  if (!config) throw new Error("Home Assistant is not connected.");
-
+export function fetchHistory(entityIds, startIso) {
   const params = new URLSearchParams({
     filter_entity_id: entityIds.join(","),
     minimal_response: "",
     no_attributes: "",
   });
-  const response = await fetch(`${config.url}/api/history/period/${startIso}?${params}`, {
-    headers: { Authorization: `Bearer ${config.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Home Assistant returned ${response.status} for history.`);
-  }
-  return response.json();
+  return haFetch(`/api/history/period/${startIso}?${params}`);
 }
 
 /* Resolve an entity_picture / media image to an absolute URL the browser can

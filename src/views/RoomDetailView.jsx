@@ -3,7 +3,12 @@ import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom, rooms } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
-import { callService, fetchState, resolveImageUrl } from "../services/homeAssistant.js";
+import {
+  callService,
+  fetchState,
+  fetchStatesMap,
+  resolveImageUrl,
+} from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
@@ -38,6 +43,16 @@ const moods = [
     style: "background:linear-gradient(140deg,oklch(0.93 0.05 95),oklch(0.85 0.08 80))",
   },
 ];
+
+/* Read an entity from a pre-fetched states map, falling back to a live GET —
+   lets the whole screen refresh from one /api/states call. */
+function stateFrom(map, entityId) {
+  if (map) {
+    const state = map[entityId];
+    return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
+  }
+  return fetchState(entityId);
+}
 
 /* Icon per secondary light, guessed from its entity id. */
 function lightIcon(entityId) {
@@ -74,11 +89,11 @@ export default defineComponent({
 
     // Pull the primary light's brightness and the room temperature; the drag
     // guard keeps a poll from snapping the dial back mid-adjustment.
-    const refreshDial = async () => {
+    const refreshDial = async (map) => {
       const { primaryLight, tempSensor } = room.value;
       if (tempSensor) {
         try {
-          const state = await fetchState(tempSensor);
+          const state = await stateFrom(map, tempSensor);
           const value = Number(state.state);
           if (Number.isFinite(value)) roomTemp.value = value;
         } catch {
@@ -87,7 +102,7 @@ export default defineComponent({
       }
       if (primaryLight) {
         try {
-          const state = await fetchState(primaryLight);
+          const state = await stateFrom(map, primaryLight);
           if (dragging.value || Date.now() - dialEditedAt < DIAL_GUARD_MS) return;
           if (state.state === "on") {
             const brightness = Number(state.attributes?.brightness);
@@ -104,10 +119,11 @@ export default defineComponent({
     };
 
     onMounted(() => {
-      const refresh = () => {
-        refreshDial();
-        refreshSecondary();
-        refreshMedia();
+      const refresh = async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        refreshDial(map);
+        refreshSecondary(map);
+        refreshMedia(map);
       };
       refresh();
       const timer = setInterval(refresh, DIAL_POLL_MS);
@@ -171,9 +187,9 @@ export default defineComponent({
     );
     const lightEditedAt = {}; // entity → timestamp of the last local toggle
 
-    const refreshSecondary = () => {
+    const refreshSecondary = (map) => {
       for (const light of secLights.value) {
-        fetchState(light.entity)
+        stateFrom(map, light.entity)
           .then((state) => {
             light.name = state.attributes?.friendly_name ?? light.name;
             if (Date.now() - (lightEditedAt[light.entity] ?? 0) < DIAL_GUARD_MS) return;
@@ -195,10 +211,10 @@ export default defineComponent({
     const media = ref({ title: "Nothing playing", source: "", art: "", playing: false });
     let mediaEditedAt = 0;
 
-    const refreshMedia = async () => {
+    const refreshMedia = async (map) => {
       if (!room.value.mediaPlayer) return;
       try {
-        const state = await fetchState(room.value.mediaPlayer);
+        const state = await stateFrom(map, room.value.mediaPlayer);
         media.value.source = state.attributes?.friendly_name ?? room.value.mediaPlayer;
         media.value.title = state.attributes?.media_title ?? "Nothing playing";
         media.value.art = resolveImageUrl(state.attributes?.entity_picture);
