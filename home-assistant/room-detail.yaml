@@ -90,26 +90,19 @@ elements:
     value: attributes.hvac_action
 
   # --- media card -------------------------------------------------------
-  - id: room_media_title
-    label: Track title ("Golden Hour")
-    location: ".media-card .t"
+  - id: room_media_card
+    label: Media card (artwork + title + source + play/pause)
+    location: ".media-card"
     domain: media_player
-    entity: media_player.<area>
-    value: attributes.media_title
-
-  - id: room_media_source
-    label: Player/source label ("Sonos · Living Room")
-    location: ".media-card .s"
-    domain: media_player
-    entity: media_player.<area>
-    value: attributes.friendly_name
-
-  - id: room_media_play_state
-    label: Play/pause icon
-    location: ".media-card .playbtn"
-    domain: media_player
-    entity: media_player.<area>
-    value: state
+    entity: <room's media_player from rooms.yaml>
+    value: derived
+    derive: >-
+      Only rendered for rooms with a media_player property. Title =
+      attributes.media_title ("Nothing playing" when idle), source =
+      friendly_name, artwork = entity_picture (design gradient fallback),
+      play/pause icon = state, and the button calls
+      media_player.media_play_pause (optimistic, 6s poll guard). Wired in
+      RoomDetailView (refreshMedia / toggleRoomMedia).
 
 # Static / local design content — NOT Home Assistant state:
 not_state_backed:

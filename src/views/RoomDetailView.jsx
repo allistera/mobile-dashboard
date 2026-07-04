@@ -3,7 +3,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
-import { callService, fetchState } from "../services/homeAssistant.js";
+import { callService, fetchState, resolveImageUrl } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
@@ -102,6 +102,7 @@ export default defineComponent({
       const refresh = () => {
         refreshDial();
         refreshSecondary();
+        refreshMedia();
       };
       refresh();
       const timer = setInterval(refresh, DIAL_POLL_MS);
@@ -183,6 +184,35 @@ export default defineComponent({
             // not connected / offline — keep current values
           });
       }
+    };
+
+    /* --- media card: the room's media_player (only when defined) -------- */
+    const media = ref({ title: "Nothing playing", source: "", art: "", playing: false });
+    let mediaEditedAt = 0;
+
+    const refreshMedia = async () => {
+      if (!room.value.mediaPlayer) return;
+      try {
+        const state = await fetchState(room.value.mediaPlayer);
+        media.value.source = state.attributes?.friendly_name ?? room.value.mediaPlayer;
+        media.value.title = state.attributes?.media_title ?? "Nothing playing";
+        media.value.art = resolveImageUrl(state.attributes?.entity_picture);
+        if (Date.now() - mediaEditedAt < DIAL_GUARD_MS) return;
+        media.value.playing = state.state === "playing";
+      } catch {
+        // not connected / offline — keep current values
+      }
+    };
+
+    /* Play/pause the room's player, optimistically flipping the icon. */
+    const toggleRoomMedia = () => {
+      media.value.playing = !media.value.playing;
+      mediaEditedAt = Date.now();
+      callService("media_player", "media_play_pause", {
+        entity_id: room.value.mediaPlayer,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
     };
 
     /* Tap a light row to toggle it, optimistically. */
@@ -337,38 +367,52 @@ export default defineComponent({
               </div>
             </div>
 
-            {/* media */}
-            <div class="media-card">
-              <div
-                class="thumb"
-                style="width:50px;height:50px;border-radius:13px;display:grid;place-items:center;background:repeating-linear-gradient(45deg,oklch(0.78 0.04 320) 0 8px,oklch(0.72 0.06 318) 8px 16px)"
-              >
-                <span style="font-family:ui-monospace,monospace;font-size:8px;color:#fff;opacity:.85">
-                  art
-                </span>
-              </div>
-              <div class="meta" style="flex:1;min-width:0">
+            {/* media — only rooms with a media_player in rooms.yaml */}
+            {room.value.mediaPlayer && (
+              <div class="media-card">
                 <div
-                  class="t"
-                  style="font-size:14px;font-weight:600;color:var(--ink-card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+                  class="thumb"
+                  style={`width:50px;height:50px;border-radius:13px;display:grid;place-items:center;overflow:hidden;${
+                    media.value.art
+                      ? ""
+                      : "background:repeating-linear-gradient(45deg,oklch(0.78 0.04 320) 0 8px,oklch(0.72 0.06 318) 8px 16px)"
+                  }`}
                 >
-                  Golden Hour
+                  {media.value.art ? (
+                    <img
+                      src={media.value.art}
+                      alt=""
+                      style="width:100%;height:100%;object-fit:cover"
+                    />
+                  ) : (
+                    <span style="font-family:ui-monospace,monospace;font-size:8px;color:#fff;opacity:.85">
+                      art
+                    </span>
+                  )}
                 </div>
-                <div class="s" style="font-size:12px;color:var(--muted2);margin-top:1px">
-                  Sonos · Living Room
+                <div class="meta" style="flex:1;min-width:0">
+                  <div
+                    class="t"
+                    style="font-size:14px;font-weight:600;color:var(--ink-card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+                  >
+                    {media.value.title}
+                  </div>
+                  <div class="s" style="font-size:12px;color:var(--muted2);margin-top:1px">
+                    {media.value.source || room.value.name}
+                  </div>
+                </div>
+                <div class="media-ctrls">
+                  <button
+                    type="button"
+                    class="playbtn"
+                    aria-label="Play or pause"
+                    onClick={toggleRoomMedia}
+                  >
+                    <Icon name={media.value.playing ? "pause" : "play_arrow"} fill />
+                  </button>
                 </div>
               </div>
-              <div class="media-ctrls">
-                <button
-                  type="button"
-                  class="playbtn"
-                  aria-label="Play or pause"
-                  onClick={() => store.toggleMedia()}
-                >
-                  <Icon name={store.isPlaying ? "pause" : "play_arrow"} fill />
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
