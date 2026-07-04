@@ -57,41 +57,21 @@ elements:
       input_select (or template sensor) to drive the highlight.
 
   # --- lights group -----------------------------------------------------
-  - id: lights_group_count
-    label: Lights group subheading ("3 fixtures")
-    location: ".group .ghead .gc"
+  - id: room_lights_group
+    label: Lights group (one row per secondary light)
+    location: '".group" lights list'
     domain: light
-    entities:
-      - light.<area>_ceiling
-      - light.<area>_lamp
-      - light.<area>_accent
-    value: derived
-    derive: count of light entities in the room.
-
-  - id: light_ceiling
-    label: Ceiling light (on/off + "70%" + fill bar)
-    location: '".group" lights list · "Ceiling"'
-    domain: light
-    entity: light.<area>_ceiling
+    entity: <room's secondary_lights list from rooms.yaml>
     value: attributes.brightness
     unit: "%"
-    notes: state on/off drives the icon tint; brightness drives "70%" + bar width.
-
-  - id: light_floor_lamp
-    label: Floor lamp (on/off + "40%" + fill bar)
-    location: '".group" lights list · "Floor lamp"'
-    domain: light
-    entity: light.<area>_lamp
-    value: attributes.brightness
-    unit: "%"
-
-  - id: light_accent_strip
-    label: Accent strip (on/off + "Off" + empty bar)
-    location: '".group" lights list · "Accent strip"'
-    domain: light
-    entity: light.<area>_accent
-    value: state
-    notes: when off, the design shows "Off" and a dimmed/empty track.
+    notes: >-
+      Wired in RoomDetailView (refreshSecondary): one row per entity in the
+      room's secondary_lights — friendly_name from HA, state on/off drives the
+      icon tint + dimming, brightness drives the "N%" value and fill bar
+      ("Off" + empty track when off). Tapping the icon toggles the light
+      (light.turn_on/turn_off, optimistic with a 6s poll guard). The group
+      header counts the fixtures; rooms with no secondary_lights hide the
+      group entirely.
 
   # --- climate card -----------------------------------------------------
   - id: room_climate_target

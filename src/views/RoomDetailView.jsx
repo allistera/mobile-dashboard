@@ -39,36 +39,12 @@ const moods = [
   },
 ];
 
-const lights = [
-  {
-    id: "ceiling",
-    icon: "light",
-    fill: true,
-    on: true,
-    name: "Ceiling",
-    value: "70%",
-    width: "70%",
-  },
-  {
-    id: "lamp",
-    icon: "floor_lamp",
-    fill: true,
-    on: true,
-    name: "Floor lamp",
-    value: "40%",
-    width: "40%",
-  },
-  {
-    id: "accent",
-    icon: "lightbulb",
-    fill: false,
-    on: false,
-    name: "Accent strip",
-    value: "Off",
-    width: "0%",
-    dim: true,
-  },
-];
+/* Icon per secondary light, guessed from its entity id. */
+function lightIcon(entityId) {
+  if (/lamp/i.test(entityId)) return "floor_lamp";
+  if (/strip|backlight|gradient/i.test(entityId)) return "fluorescent";
+  return "lightbulb";
+}
 
 export default defineComponent({
   name: "RoomDetailView",
@@ -123,8 +99,12 @@ export default defineComponent({
     };
 
     onMounted(() => {
-      refreshDial();
-      const timer = setInterval(refreshDial, DIAL_POLL_MS);
+      const refresh = () => {
+        refreshDial();
+        refreshSecondary();
+      };
+      refresh();
+      const timer = setInterval(refresh, DIAL_POLL_MS);
       onUnmounted(() => clearInterval(timer));
     });
 
@@ -172,6 +152,50 @@ export default defineComponent({
     // dragging (live feedback) or when the room has no temperature sensor.
     const showTemp = computed(() => !dragging.value && roomTemp.value != null);
     const handleAngle = computed(() => DIAL_START_DEG + (dialPct.value / 100) * DIAL_SWEEP_DEG);
+
+    /* --- lights group: the room's secondary_lights ---------------------- */
+    const secLights = ref(
+      room.value.secondaryLights.map((entity) => ({
+        entity,
+        name: entity.split(".")[1].replaceAll("_", " "),
+        icon: lightIcon(entity),
+        on: false,
+        pct: 0,
+      })),
+    );
+    const lightEditedAt = {}; // entity → timestamp of the last local toggle
+
+    const refreshSecondary = () => {
+      for (const light of secLights.value) {
+        fetchState(light.entity)
+          .then((state) => {
+            light.name = state.attributes?.friendly_name ?? light.name;
+            if (Date.now() - (lightEditedAt[light.entity] ?? 0) < DIAL_GUARD_MS) return;
+            light.on = state.state === "on";
+            const brightness = Number(state.attributes?.brightness);
+            light.pct = light.on
+              ? Number.isFinite(brightness)
+                ? Math.max(1, Math.round((brightness / 255) * 100))
+                : 100
+              : 0;
+          })
+          .catch(() => {
+            // not connected / offline — keep current values
+          });
+      }
+    };
+
+    /* Tap a light row to toggle it, optimistically. */
+    const toggleSecondary = (light) => {
+      light.on = !light.on;
+      if (!light.on) light.pct = 0;
+      lightEditedAt[light.entity] = Date.now();
+      callService("light", light.on ? "turn_on" : "turn_off", {
+        entity_id: light.entity,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    };
 
     return () => (
       <section id="screen-room">
@@ -257,32 +281,44 @@ export default defineComponent({
               </div>
             </div>
 
-            {/* lights group */}
-            <div class="group">
-              <div class="ghead">
-                <span class="gt">Lights</span>
-                <span class="gc">3 fixtures</span>
-              </div>
-              {lights.map((light) => (
-                <div class="devrow" key={light.id}>
-                  <div class={["ic", light.on ? "on" : "off"]}>
-                    <Icon name={light.icon} fill={light.fill} />
-                  </div>
-                  <div class="body">
-                    <div class="line">
-                      <span class={["nm", { dim: light.dim }]}>{light.name}</span>
-                      <span class={["vl", { dim: light.dim }]}>{light.value}</span>
-                    </div>
-                    <div
-                      class="track"
-                      style={light.dim ? "background:oklch(0.92 0.012 80)" : undefined}
-                    >
-                      {!light.dim && <div class="fill" style={`width:${light.width}`}></div>}
-                    </div>
-                  </div>
+            {/* lights group — the room's secondary_lights from rooms.yaml */}
+            {secLights.value.length > 0 && (
+              <div class="group">
+                <div class="ghead">
+                  <span class="gt">Lights</span>
+                  <span class="gc">
+                    {secLights.value.length} fixture{secLights.value.length === 1 ? "" : "s"}
+                  </span>
                 </div>
-              ))}
-            </div>
+                {secLights.value.map((light) => (
+                  <div class="devrow" key={light.entity}>
+                    <button
+                      type="button"
+                      class={["ic", light.on ? "on" : "off"]}
+                      aria-label={`Toggle ${light.name}`}
+                      aria-pressed={light.on ? "true" : "false"}
+                      onClick={() => toggleSecondary(light)}
+                    >
+                      <Icon name={light.icon} fill={light.on} />
+                    </button>
+                    <div class="body">
+                      <div class="line">
+                        <span class={["nm", { dim: !light.on }]}>{light.name}</span>
+                        <span class={["vl", { dim: !light.on }]}>
+                          {light.on ? `${light.pct}%` : "Off"}
+                        </span>
+                      </div>
+                      <div
+                        class="track"
+                        style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
+                      >
+                        {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* climate */}
             <div class="climate-card">

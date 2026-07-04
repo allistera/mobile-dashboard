@@ -1141,6 +1141,12 @@ body {
   place-items: center;
   flex-shrink: 0;
 }
+/* light rows use a button for the icon so it can toggle the light */
+.devrow button.ic {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
 .devrow .ic.on {
   background: var(--accent-tint);
   color: var(--accent-deep);
