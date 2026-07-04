@@ -21,14 +21,14 @@ chips:
 
   - id: scene-home
     label: Cosey
-    icon: Scene
+    icon: chair
     domain: script
     entity: script.hue_cosey_livingroom
     value: action
 
   - id: scene-movie
     label: Movie Mode
-    icon: Movie
+    icon: movie
     domain: script
     entity: script.sync_box_light_sync_keeper
     value: action
@@ -38,9 +38,9 @@ elements:
   - id: climate_current_temp
     label: Current temperature (the big number)
     location: climate hero · ".temp"
-    domain: climate
-    entity: climate.wireless_temperature_sensor_x
-    value: current_temperature
+    domain: sensor
+    entity: sensor.average_temperature_helper
+    value: state
     unit: "°"
     notes: >-
       Averaging helper sensor — the temperature is the entity state (e.g. "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.

@@ -29,6 +29,12 @@ export function useDragScroll() {
 
   const endDrag = () => {
     dragging = false;
+    // The suppressing click fires synchronously after pointerup; if the drag
+    // ended off the row no click comes at all, so clear the flag on the next
+    // tick rather than leaving it armed to swallow the user's next real tap.
+    setTimeout(() => {
+      moved = false;
+    }, 0);
   };
 
   // Capture phase so we can cancel the click before it reaches a chip.

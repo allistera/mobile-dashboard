@@ -162,8 +162,10 @@ export const useDashboardStore = defineStore("dashboard", {
         this.setTempMax,
         Math.max(this.setTempMin, this.setTemp + direction * step),
       );
-      // snap to the step grid and trim float drift (e.g. 21 + 0.5 → "21.5")
-      this.setTemp = Number((Math.round(next / step) * step).toFixed(2));
+      // snap to the step grid and trim float drift (e.g. 21 + 0.5 → "21.5"),
+      // then re-clamp — a max that's off the step grid must win over the snap
+      const snapped = Number((Math.round(next / step) * step).toFixed(2));
+      this.setTemp = Math.min(this.setTempMax, Math.max(this.setTempMin, snapped));
       setTempEditedAt = Date.now();
       callService("input_number", "set_value", {
         entity_id: SET_TEMP_ENTITY,

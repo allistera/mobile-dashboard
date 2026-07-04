@@ -14,7 +14,7 @@ elements:
     entity: /api/logbook
     value: derived
     derive: >-
-      GET /api/logbook/<start> — every individual event Home Assistant logged in the last 6h (state changes, automation triggers, script runs), newest first, capped at 60, polled every 5s. Each row = HH:MM:SS time, domain icon (amber while the state is active), "Name → State", entity_id sub-line, grouped under Today/Yesterday day headers — mirroring the HA logbook panel. Wired in src/views/EventsView.jsx via fetchLogbook in the HA service.
+      GET /api/logbook/<start> — every individual event Home Assistant logged in the last 1h (state changes, automation triggers, script runs), newest first, capped at 60, polled every 30s. Each row = HH:MM:SS time, domain icon (amber while the state is active), "Name → State", entity_id sub-line, grouped under Today/Yesterday day headers — mirroring the HA logbook panel. Wired in src/views/EventsView.jsx via fetchLogbook in the HA service.
 
   - id: automations_list
     label: Automations subpage (Profile → Automations → /automations)

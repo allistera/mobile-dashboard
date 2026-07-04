@@ -5,7 +5,7 @@ import { fetchAllStates, fetchAutomationConfig } from "../services/homeAssistant
 import { describeAutomation } from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
-const NBSP = " "; // non-breaking space; reserves the eyebrow line height
+const NBSP = " "; // non-breaking space; reserves the eyebrow line height
 
 /* Render a list of { text, children? } items as nested steps. */
 function renderSteps(items, depth = 0) {

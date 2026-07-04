@@ -1,7 +1,7 @@
 import { defineComponent, ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
-import { findRoom } from "../data/rooms.js";
+import { findRoom, rooms } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import { callService, fetchState, resolveImageUrl } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
@@ -59,6 +59,11 @@ export default defineComponent({
 
     const close = () => router.push("/rooms");
     useEscape(close);
+
+    // A mistyped /rooms/:id would otherwise silently render the first room.
+    if (!rooms.some((entry) => entry.id === route.params.id)) {
+      router.replace("/rooms");
+    }
 
     /* --- dial: primary-light brightness + room temperature ------------- */
     const dialEl = ref(null);
@@ -211,6 +216,22 @@ export default defineComponent({
       callService("media_player", "media_play_pause", {
         entity_id: room.value.mediaPlayer,
       }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    };
+
+    /* "All off": turn off the primary + every secondary light in one call. */
+    const allOff = () => {
+      const targets = [room.value.primaryLight, ...room.value.secondaryLights].filter(Boolean);
+      if (!targets.length) return;
+      dialPct.value = 0;
+      dialEditedAt = Date.now();
+      for (const light of secLights.value) {
+        light.on = false;
+        light.pct = 0;
+        lightEditedAt[light.entity] = Date.now();
+      }
+      callService("light", "turn_off", { entity_id: targets }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     };
@@ -417,7 +438,7 @@ export default defineComponent({
 
         {/* bottom action bar */}
         <div class="actionbar">
-          <button type="button" class="act ghost" onClick={close}>
+          <button type="button" class="act ghost" onClick={allOff}>
             <Icon name="power_settings_new" />
             All off
           </button>

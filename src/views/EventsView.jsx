@@ -5,7 +5,7 @@ import { fetchLogbook } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
-const POLL_MS = 10000; // refresh cadence for the live feed
+const POLL_MS = 30000; // refresh cadence (the full-house logbook is a big payload)
 const WINDOW_MS = 3600 * 1000; // how far back the feed reaches (a busy hour is ~400 events)
 const MAX_ROWS = 60;
 
@@ -75,12 +75,13 @@ export default defineComponent({
           const entries = await fetchLogbook(start);
           events.value = entries
             .filter((entry) => entry.name && (entry.state != null || entry.message))
-            .map((entry) => {
+            .map((entry, index) => {
               const when = new Date(entry.when);
               const domain = entry.domain ?? entry.entity_id?.split(".")[0] ?? "";
               const state = entry.state != null ? String(entry.state) : "";
               return {
-                id: `${entry.entity_id ?? entry.name}-${entry.when}`,
+                // index keeps keys unique when one entity logs twice in a second
+                id: `${entry.entity_id ?? entry.name}-${entry.when}-${index}`,
                 when,
                 name: entry.name,
                 // state changes read "→ On"; automation/script entries carry a
