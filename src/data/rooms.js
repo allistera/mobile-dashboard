@@ -5,18 +5,10 @@
    carry the meaningful bits (label, floor, icon, hue, …). */
 import roomsSpec from "../../home-assistant/rooms.yaml";
 
-/* Build the full CSS `background:` declaration for a room's swatch from its hue
-   (matches the original design's diagonal two-tone gradient). */
-function gradient(hue) {
-  return (
-    `background:repeating-linear-gradient(45deg,` +
-    `oklch(0.85 0.027 ${hue}) 0 12px,oklch(0.81 0.032 ${hue + 3}) 12px 24px)`
-  );
-}
-
-/* Hand-crafted hero backgrounds for the room detail screen — one abstract CSS
-   scene per room, layered gradients in the room's own hue so they sit inside
-   the app's warm pastel palette (deep enough for the white hero text). */
+/* Hand-crafted backgrounds — one abstract CSS scene per room, layered
+   gradients in the room's own hue so they sit inside the app's warm pastel
+   palette (deep enough for the white hero text). Used full-bleed on the room
+   detail hero AND as the preview swatch on the Rooms grid cards. */
 const heroScenes = {
   // golden-hour glow drifting through the living room window
   "living-room":
@@ -85,10 +77,9 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     on, // status dot until wired to live HA area state
     gridStat: stat,
     detailSub: room.detailStat ?? stat,
-    photo: gradient(room.hue ?? 0),
+    // the grid card swatch shows the same scene the detail hero uses
+    photo: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
     hero: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
-    tagColor: `oklch(0.45 0.03 ${room.hue ?? 0})`,
-    tagText: (room.label ?? room.id).toLowerCase(),
     // HA wiring (all optional): the detail dial drives primaryLight and shows
     // tempSensor in its centre; the rest are declared for future wiring.
     primaryLight: room.primary_light ?? null,

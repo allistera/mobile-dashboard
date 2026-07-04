@@ -106,7 +106,7 @@ elements:
 
 # Static / local design content — NOT Home Assistant state:
 not_state_backed:
-  - Room name + hero image tag — from src/data/rooms.js.
+  - Room name + per-room hero background scene — from src/data/rooms.js.
   - Mood tile colors/gradients and labels — static design.
   - Warmth swatch styling — static; only the active selection is state-driven.
   - '"All off" / "Scenes" action bar — actions, no state.'

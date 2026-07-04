@@ -52,9 +52,6 @@ export default defineComponent({
               onClick={() => router.push(`/rooms/${room.id}`)}
             >
               <div class="photo" style={room.photo}>
-                <span class="tag" style={`color:${room.tagColor}`}>
-                  {room.tagText}
-                </span>
                 <div class="badge-ic" style={`color:${room.iconColor}`}>
                   <Icon name={room.icon} fill />
                 </div>
