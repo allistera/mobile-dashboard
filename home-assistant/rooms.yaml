@@ -50,6 +50,11 @@ rooms:
     hue: 45
     stat: "6 devices · Off"
     primary_light: light.kitchen_lights
+    secondary_lights:
+      - light.kitchen
+      - light.kitchen_lamp
+      - light.kitchen_light
+      - light.kitchen_light_2
     temp_sensor: sensor.kitchen_valve_local_temperature
 
   - id: hallway
