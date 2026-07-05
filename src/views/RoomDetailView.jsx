@@ -363,7 +363,11 @@ export default defineComponent({
               <div class="face">
                 <Icon name={showTemp.value ? "device_thermostat" : "wb_incandescent"} fill />
                 <span class="val">
-                  {showTemp.value ? `${Math.round(roomTemp.value)}°` : `${dialPct.value}%`}
+                  {showTemp.value
+                    ? `${Math.round(roomTemp.value)}°`
+                    : dialPct.value === 0 && !dragging.value
+                      ? "Off"
+                      : `${dialPct.value}%`}
                 </span>
                 <span class="cap">{showTemp.value ? "Temperature" : "Brightness"}</span>
               </div>
