@@ -40,24 +40,20 @@ export default defineComponent({
     const summary = ref("");
     const summaryBusy = ref(false);
     const summaryError = ref(false);
-    let lastConfig = null;
 
     // One LLM call per automation, ever — the reply is cached in localStorage
     // keyed by a hash of the config, so it only regenerates when the
     // automation actually changes (or via the refresh button).
-    const describeWithAi = async (config, force = false) => {
+    const describeWithAi = async (config) => {
       if (!aiSummaryAgent || !config) return;
-      lastConfig = config;
       const body = JSON.stringify(config);
       let hash = 5381;
       for (let i = 0; i < body.length; i += 1) hash = ((hash * 33) ^ body.charCodeAt(i)) >>> 0;
       const cacheKey = `aiSummary:${String(route.params.id)}:${hash}`;
-      if (!force) {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          summary.value = cached;
-          return;
-        }
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        summary.value = cached;
+        return;
       }
       summaryBusy.value = true;
       summaryError.value = false;
@@ -159,23 +155,23 @@ export default defineComponent({
               <span class="gt">
                 <Icon name="auto_awesome" fill /> Summary
               </span>
-              <button
-                type="button"
-                class="ai-redo"
-                aria-label="Regenerate summary"
-                disabled={summaryBusy.value}
-                onClick={() => describeWithAi(lastConfig, true)}
-              >
-                <Icon name="refresh" class={{ spin: summaryBusy.value }} />
-              </button>
             </div>
-            <p class="ai-text">
-              {summaryBusy.value
-                ? "Asking the AI…"
-                : summaryError.value
-                  ? "The AI summary isn't available right now."
-                  : summary.value}
-            </p>
+            {summaryBusy.value || summaryError.value ? (
+              <p class="ai-text">
+                {summaryBusy.value ? "Asking the AI…" : "The AI summary isn't available right now."}
+              </p>
+            ) : (
+              <div class="ai-lines">
+                {summary.value
+                  .split(/(?<=[.!?])\s+/)
+                  .filter(Boolean)
+                  .map((sentence, index) => (
+                    <p class="ai-text" key={index}>
+                      {sentence}
+                    </p>
+                  ))}
+              </div>
+            )}
           </div>
         )}
 

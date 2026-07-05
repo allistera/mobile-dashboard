@@ -1549,23 +1549,10 @@ body {
   line-height: 1.55;
   color: var(--text);
 }
-.ai-redo {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--tile-neutral);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.ai-redo:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.ai-redo .mi {
-  font-size: 16px;
+.ai-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .ghead .gt .mi {
   font-size: 15px;
