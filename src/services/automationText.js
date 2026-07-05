@@ -281,12 +281,18 @@ export function describeAction(a, nameOf) {
   return { text: truncate(JSON.stringify(a), 100) };
 }
 
-/* The three sections of the readable view, from a raw automation config. */
+/* The three sections of the readable view, from a raw automation config.
+   A trigger watching several entities is fanned out to one bullet per
+   device, so "Hallway A, Hallway B becomes On" reads as two points. */
 export function describeAutomation(config, nameOf) {
   return {
-    triggers: asArray(config.triggers ?? config.trigger).map((t) =>
-      toItem(describeTrigger(t, nameOf)),
-    ),
+    triggers: asArray(config.triggers ?? config.trigger).flatMap((t) => {
+      const ids = asArray(t.entity_id);
+      if (ids.length > 1) {
+        return ids.map((id) => toItem(describeTrigger({ ...t, entity_id: id }, nameOf)));
+      }
+      return [toItem(describeTrigger(t, nameOf))];
+    }),
     conditions: asArray(config.conditions ?? config.condition).map((c) =>
       toItem(describeCondition(c, nameOf)),
     ),
