@@ -274,9 +274,6 @@ export default defineComponent({
               <button type="button" class="glassbtn" aria-label="Back" onClick={close}>
                 <Icon name="arrow_back" />
               </button>
-              <button type="button" class="glassbtn" aria-label="More">
-                <Icon name="more_horiz" />
-              </button>
             </div>
             <div class="title">
               <div class="name">{room.value.name}</div>
