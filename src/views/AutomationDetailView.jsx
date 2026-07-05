@@ -8,13 +8,14 @@ import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
 
-/* Render a list of { text, children? } items as nested steps. */
+/* Render a list of { text, children? } items as nested bullet points,
+   capitalised so each reads as its own sentence. */
 function renderSteps(items, depth = 0) {
   return items.map((item, index) => (
     <div key={`${depth}-${index}`}>
       <div class="step" style={depth ? `padding-left:${depth * 18}px` : undefined}>
         <span class="sd"></span>
-        <span class="st">{item.text}</span>
+        <span class="st">{item.text.charAt(0).toUpperCase() + item.text.slice(1)}</span>
       </div>
       {item.children?.length ? renderSteps(item.children, depth + 1) : null}
     </div>
@@ -30,8 +31,7 @@ export default defineComponent({
     useEscape(close);
 
     const name = ref("Automation");
-    const meta = ref(""); // "Enabled · single mode · last run 2 hr ago"
-    const description = ref("");
+    const meta = ref(""); // "Last run 04/07/2026, 16:25"
     const sections = ref(null); // { triggers, conditions, actions }
     const error = ref("");
     const note = ref("");
@@ -98,17 +98,12 @@ export default defineComponent({
         if (!me) throw new Error("Automation not found.");
         name.value = me.attributes?.friendly_name ?? me.entity_id;
         const last = me.attributes?.last_triggered;
-        meta.value = [
-          me.state === "on" ? "Enabled" : "Disabled",
-          me.attributes?.mode ? `${me.attributes.mode} mode` : "",
-          last ? `last run ${new Date(last).toLocaleString("en-GB")}` : "never triggered",
-        ]
-          .filter(Boolean)
-          .join(" · ");
+        meta.value = last
+          ? `Last run ${new Date(last).toLocaleString("en-GB")}`
+          : "Never triggered";
 
         try {
           const config = await fetchAutomationConfig(me.attributes?.id);
-          description.value = config.description ?? "";
           sections.value = describeAutomation(config, nameOf);
           describeWithAi(config);
         } catch {
@@ -149,7 +144,6 @@ export default defineComponent({
         </div>
 
         <p class="subtle">{meta.value}</p>
-        {description.value && <p class="subtle">{description.value}</p>}
 
         {error.value && (
           <div class="form-error" role="alert">
@@ -189,7 +183,6 @@ export default defineComponent({
           <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px">
             {section("When", "any of these happen", sections.value.triggers)}
             {section("But only if", "all of these hold", sections.value.conditions)}
-            {section("Then", "run these steps in order", sections.value.actions)}
           </div>
         )}
       </section>

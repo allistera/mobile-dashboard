@@ -32,7 +32,7 @@ elements:
     entity: /api/config/automation/config/<attributes.id>
     value: derived
     derive: >-
-      Human-readable view of one automation: When / But only if / Then sections translated from the config's triggers, conditions, and actions (src/services/automationText.js — entity ids swapped for friendly names, nested choose/if/repeat steps indented, unknown shapes fall back to compact JSON). Header meta = enabled state · mode · last run. YAML-defined automations that 404 on the config API show status only.
+      Human-readable view of one automation: the AI summary card, then When / But only if bullet lists translated from the config's triggers and conditions (src/services/automationText.js — entity ids swapped for friendly names; the Then/actions section is covered by the AI summary and not rendered). Header meta = last run only. YAML-defined automations that 404 on the config API show status only.
 
   - id: automation_ai_summary
     label: AI summary card on the automation detail subpage
