@@ -145,8 +145,6 @@ export default defineComponent({
           </button>
         </div>
 
-        <p class="subtle">Every automation in Home Assistant — flip one to enable or disable it.</p>
-
         {error.value && (
           <div class="form-error" role="alert">
             <Icon name="error" fill />
