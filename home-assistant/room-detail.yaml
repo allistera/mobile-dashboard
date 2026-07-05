@@ -68,10 +68,11 @@ elements:
       Wired in RoomDetailView (refreshSecondary): one row per entity in the
       room's secondary_lights — friendly_name from HA, state on/off drives the
       icon tint + dimming, brightness drives the "N%" value and fill bar
-      ("Off" + empty track when off). Tapping the icon toggles the light
-      (light.turn_on/turn_off, optimistic with a 6s poll guard). The group
-      header counts the fixtures; rooms with no secondary_lights hide the
-      group entirely.
+      ("Off" + empty track when off). Tapping the icon toggles the light, and
+      dragging the bar (or arrow keys on it) sets its brightness — preview
+      while dragging, light.turn_on brightness_pct on release (0 → turn_off),
+      optimistic with a 6s poll guard. The group header counts the fixtures;
+      rooms with no secondary_lights hide the group entirely.
 
   # --- climate card -----------------------------------------------------
   - id: room_climate_target

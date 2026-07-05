@@ -1147,6 +1147,14 @@ body {
   padding: 0;
   cursor: pointer;
 }
+/* draggable brightness bar: padding grows the touch target without moving
+   the visual track; touch-action so a drag adjusts instead of scrolling */
+.devrow .trackhit {
+  padding: 8px 0;
+  margin: -8px 0;
+  cursor: pointer;
+  touch-action: none;
+}
 .devrow .ic.on {
   background: var(--accent-tint);
   color: var(--accent-deep);

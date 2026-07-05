@@ -252,6 +252,59 @@ export default defineComponent({
       });
     };
 
+    /* Drag (or arrow-key) a light row's bar to set its brightness. The bar
+       previews locally while dragging; HA is written on release, same as the
+       Home quick-control tiles. */
+    const previewSecondary = (light, pct) => {
+      light.pct = Math.min(100, Math.max(0, Math.round(pct)));
+      light.on = light.pct > 0;
+      lightEditedAt[light.entity] = Date.now();
+    };
+    const commitSecondary = (light) => {
+      lightEditedAt[light.entity] = Date.now();
+      callService(
+        "light",
+        light.pct > 0 ? "turn_on" : "turn_off",
+        light.pct > 0
+          ? { entity_id: light.entity, brightness_pct: light.pct }
+          : { entity_id: light.entity },
+      ).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    };
+    const onLightBar = (light) => (event) => {
+      const el = event.currentTarget;
+      const apply = (clientX) => {
+        const rect = el.getBoundingClientRect();
+        const ratio = rect.width ? (clientX - rect.left) / rect.width : 0;
+        previewSecondary(light, ratio * 100);
+      };
+      el.setPointerCapture?.(event.pointerId);
+      apply(event.clientX);
+      const move = (e) => apply(e.clientX);
+      const end = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", end);
+        el.removeEventListener("pointercancel", end);
+        commitSecondary(light);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    };
+    const onLightKey = (light) => (event) => {
+      const delta =
+        event.key === "ArrowRight" || event.key === "ArrowUp"
+          ? 5
+          : event.key === "ArrowLeft" || event.key === "ArrowDown"
+            ? -5
+            : 0;
+      if (!delta) return;
+      event.preventDefault();
+      previewSecondary(light, light.pct + delta);
+      commitSecondary(light);
+    };
+
     /* Tap a light row to toggle it, optimistically. */
     const toggleSecondary = (light) => {
       light.on = !light.on;
@@ -372,10 +425,22 @@ export default defineComponent({
                         </span>
                       </div>
                       <div
-                        class="track"
-                        style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
+                        class="trackhit"
+                        role="slider"
+                        tabindex={0}
+                        aria-label={`${light.name} brightness`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={light.pct}
+                        onPointerdown={onLightBar(light)}
+                        onKeydown={onLightKey(light)}
                       >
-                        {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
+                        <div
+                          class="track"
+                          style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
+                        >
+                          {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
+                        </div>
                       </div>
                     </div>
                   </div>
