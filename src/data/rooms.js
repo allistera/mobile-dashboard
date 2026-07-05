@@ -83,7 +83,7 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     // HA wiring (all optional): the detail dial drives primaryLight and shows
     // tempSensor in its centre; the rest are declared for future wiring.
     primaryLight: room.primary_light ?? null,
-    secondaryLights: room.secondary_lights ?? [],
+    secondaryLights: [...new Set(room.secondary_lights ?? [])], // dedupe — repeats would collide as row keys
     tempSensor: room.temp_sensor ?? null,
     mediaPlayer: room.media_player ?? null,
     climate: room.climate ?? null,

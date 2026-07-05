@@ -2,9 +2,7 @@ page: Rooms
 route: /rooms
 component: src/views/RoomsView.jsx
 description: >-
-  Grid of room cards. Each card's status dot and device summary are aggregates
-  over the entities assigned to that HA area. The room catalogue itself is
-  defined below (rooms:) and read via src/data/rooms.js.
+  Grid of room cards. Each card's status dot and device summary are aggregates over the entities assigned to that HA area. The room catalogue itself is defined below (rooms:) and read via src/data/rooms.js.
 
 # --- room catalogue ---------------------------------------------------
 # The Rooms grid (and the per-room detail screen) are built from this list, in
@@ -37,6 +35,10 @@ rooms:
     secondary_lights:
       - light.livingroom_floor_lamps
       - light.hue_play_gradient_lightstrip_1
+      - light.living_room_left_floor_lamp
+      - light.hue_play_1_4 # Far Right Floor Lamp
+      - light.living_room_livingroom_light
+      - light.living_room_right_livingroom_lamp
     temp_sensor: sensor.wireless_temperature_sensor_x_temperature
     media_player: media_player.apple_tv
     climate: climate.wireless_temperature_sensor_x
@@ -109,8 +111,7 @@ elements:
     domain: mixed
     value: derived
     derive: >-
-      total = number of rooms shown; active = number of rooms with at least one
-      controllable entity (light/switch/media_player/...) currently on.
+      total = number of rooms shown; active = number of rooms with at least one controllable entity (light/switch/media_player/...) currently on.
 
   - id: room_status_dot
     label: Per-room on/off status dot
@@ -122,9 +123,7 @@ elements:
       - media_player.<area>*
     value: derived
     derive: >-
-      "on" if any controllable entity in the area's group is on, else "off".
-      Repeats for every room (living-room, kitchen, hallway, toilet, bathroom,
-      bedroom, jaicobs-room, elsies-room).
+      "on" if any controllable entity in the area's group is on, else "off". Repeats for every room (living-room, kitchen, hallway, toilet, bathroom, bedroom, jaicobs-room, elsies-room).
 
   - id: room_device_summary
     label: Per-room device count ("5 devices · 3 on")
@@ -134,12 +133,9 @@ elements:
       - <all entities assigned to the area>
     value: derived
     derive: >-
-      total = count of devices/entities in the area; on = how many are currently
-      on. When none are on, the design shows "N devices · Off".
+      total = count of devices/entities in the area; on = how many are currently on. When none are on, the design shows "N devices · Off".
 
 # Static design content — NOT Home Assistant state:
 not_state_backed:
-  - Room catalogue (labels, floors, icons, gradient hues) — the `rooms:` list
-    above. Gradients/tag/icon colours are derived from each room's `hue`.
-  - Filter chips (All / Upstairs / Downstairs) — local UI filter over each
-    room's `floor`.
+  - Room catalogue (labels, floors, icons, gradient hues) — the `rooms:` list above. Gradients/tag/icon colours are derived from each room's `hue`.
+  - Filter chips (All / Upstairs / Downstairs) — local UI filter over each room's `floor`.

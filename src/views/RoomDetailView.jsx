@@ -54,6 +54,17 @@ function stateFrom(map, entityId) {
   return fetchState(entityId);
 }
 
+/* "livingroom  floor lamps" → "Livingroom Floor Lamps" — light names come
+   from HA friendly names, which are inconsistently cased and spaced. */
+function titleCase(text) {
+  return String(text)
+    .replaceAll(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 /* Icon per secondary light, guessed from its entity id. */
 function lightIcon(entityId) {
   if (/lamp/i.test(entityId)) return "floor_lamp";
@@ -179,7 +190,7 @@ export default defineComponent({
     const secLights = ref(
       room.value.secondaryLights.map((entity) => ({
         entity,
-        name: entity.split(".")[1].replaceAll("_", " "),
+        name: titleCase(entity.split(".")[1].replaceAll("_", " ")),
         icon: lightIcon(entity),
         on: false,
         pct: 0,
@@ -191,7 +202,7 @@ export default defineComponent({
       for (const light of secLights.value) {
         stateFrom(map, light.entity)
           .then((state) => {
-            light.name = state.attributes?.friendly_name ?? light.name;
+            light.name = titleCase(state.attributes?.friendly_name ?? light.name);
             if (Date.now() - (lightEditedAt[light.entity] ?? 0) < DIAL_GUARD_MS) return;
             light.on = state.state === "on";
             const brightness = Number(state.attributes?.brightness);
