@@ -156,10 +156,13 @@ export default defineComponent({
                 <Icon name="auto_awesome" fill /> Summary
               </span>
             </div>
-            {summaryBusy.value || summaryError.value ? (
-              <p class="ai-text">
-                {summaryBusy.value ? "Asking the AI…" : "The AI summary isn't available right now."}
-              </p>
+            {summaryBusy.value ? (
+              <div class="ai-busy">
+                <Icon name="progress_activity" />
+                <span>Inspecting</span>
+              </div>
+            ) : summaryError.value ? (
+              <p class="ai-text">The AI summary isn't available right now.</p>
             ) : (
               <div class="ai-lines">
                 {summary.value

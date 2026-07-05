@@ -1554,6 +1554,27 @@ body {
   flex-direction: column;
   gap: 8px;
 }
+/* centred spinner while the agent reads the automation */
+.ai-busy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ai-busy .mi {
+  font-size: 28px;
+  color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-busy .mi {
+    animation: none;
+  }
+}
 .ghead .gt .mi {
   font-size: 15px;
   color: var(--accent);
