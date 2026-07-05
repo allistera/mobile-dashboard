@@ -98,7 +98,7 @@ elements:
     statOff: Clear
 
   - id: zones_livingroom_motion
-    label: Living Room Motion
+    label: Living Room Presence
     icon: chair
     entities:
       - binary_sensor.presence_sensor_occupancy
