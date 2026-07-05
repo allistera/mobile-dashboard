@@ -341,7 +341,6 @@ export default defineComponent({
             </div>
             <div class="title">
               <div class="name">{room.value.name}</div>
-              <div class="sub">{room.value.detailSub}</div>
             </div>
           </div>
 

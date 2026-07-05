@@ -2,7 +2,7 @@ page: Rooms
 route: /rooms
 component: src/views/RoomsView.jsx
 description: >-
-  Grid of room cards. Each card's status dot and device summary are aggregates over the entities assigned to that HA area. The room catalogue itself is defined below (rooms:) and read via src/data/rooms.js.
+  Grid of room cards. Each card shows its scene, name, and status dot. The room catalogue itself is defined below (rooms:) and read via src/data/rooms.js.
 
 # --- room catalogue ---------------------------------------------------
 # The Rooms grid (and the per-room detail screen) are built from this list, in
@@ -14,8 +14,6 @@ description: >-
 #   icon   – Material Symbol shown on the card swatch
 #   hue    – 0-360 base hue for the card's gradient/tag colour
 #   active – optional; seeds the status dot until wired to live HA area state
-#   stat   – optional device summary line ("5 devices · 3 on")
-#   detailStat – optional override for the summary on the detail screen
 #   primary_light    – optional; the light the room-detail dial controls
 #   secondary_lights – optional list; the room's other lights
 #   temp_sensor      – optional; shown in the dial centre (falls back to the
@@ -29,8 +27,6 @@ rooms:
     icon: weekend
     hue: 60
     active: true
-    stat: "5 devices · 3 on"
-    detailStat: "5 devices · 3 on · 23°"
     primary_light: light.living_room
     secondary_lights:
       - light.livingroom_floor_lamps
@@ -48,7 +44,6 @@ rooms:
     floor: downstairs
     icon: countertops
     hue: 45
-    stat: "6 devices · Off"
     primary_light: light.kitchen_lights
     secondary_lights:
       - light.kitchen
@@ -63,7 +58,6 @@ rooms:
     icon: door_front
     hue: 150
     active: true
-    stat: "3 devices · 1 on"
     primary_light: light.hallway_lights
     temp_sensor: sensor.hallway_thermometer_temperature
 
@@ -72,7 +66,6 @@ rooms:
     floor: downstairs
     icon: wc
     hue: 190
-    stat: "1 device · Off"
     primary_light: light.toilet
 
   - id: bathroom
@@ -80,7 +73,6 @@ rooms:
     floor: upstairs
     icon: bathtub
     hue: 215
-    stat: "3 devices · Off"
 
   - id: bedroom
     label: Bedroom
@@ -88,7 +80,6 @@ rooms:
     icon: bed
     hue: 330
     active: true
-    stat: "4 devices · 1 on"
     primary_light: light.bedroom_light
     temp_sensor: sensor.bedroom_thermometer_temperature
 
@@ -97,7 +88,6 @@ rooms:
     floor: upstairs
     icon: child_care
     hue: 265
-    stat: "3 devices · Off"
     primary_light: light.jaicobs_bedroom
 
   - id: elsies-room
@@ -106,7 +96,6 @@ rooms:
     icon: toys
     hue: 15
     active: true
-    stat: "3 devices · 2 on"
     primary_light: light.elsies_bedroom
 
 elements:
@@ -129,16 +118,6 @@ elements:
     value: derived
     derive: >-
       "on" if any controllable entity in the area's group is on, else "off". Repeats for every room (living-room, kitchen, hallway, toilet, bathroom, bedroom, jaicobs-room, elsies-room).
-
-  - id: room_device_summary
-    label: Per-room device count ("5 devices · 3 on")
-    location: room card · ".stat"
-    domain: mixed
-    entities:
-      - <all entities assigned to the area>
-    value: derived
-    derive: >-
-      total = count of devices/entities in the area; on = how many are currently on. When none are on, the design shows "N devices · Off".
 
 # Static design content — NOT Home Assistant state:
 not_state_backed:

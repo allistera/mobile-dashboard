@@ -61,7 +61,6 @@ export default defineComponent({
                   <div class="name">{room.name}</div>
                   <span class={["statusdot", room.on ? "on" : "off"]}></span>
                 </div>
-                <div class="stat">{room.gridStat}</div>
               </div>
             </button>
           ))}
