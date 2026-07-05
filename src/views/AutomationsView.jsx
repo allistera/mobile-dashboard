@@ -140,9 +140,19 @@ export default defineComponent({
               Automations
             </div>
           </div>
-          <button type="button" class="iconbtn" aria-label="Back" onClick={close}>
-            <Icon name="arrow_back" />
-          </button>
+          <div style="display:flex;gap:9px">
+            <button type="button" class="iconbtn" aria-label="Back" onClick={close}>
+              <Icon name="arrow_back" />
+            </button>
+            <button
+              type="button"
+              class="iconbtn accent"
+              aria-label="Create automation"
+              onClick={() => router.push("/automations/new")}
+            >
+              <Icon name="add" />
+            </button>
+          </div>
         </div>
 
         {error.value && (

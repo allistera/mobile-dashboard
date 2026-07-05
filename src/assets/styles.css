@@ -1557,6 +1557,24 @@ body {
   line-height: 1.55;
   color: var(--text);
 }
+/* multi-line variant of .input (Create Automation request box) */
+textarea.input {
+  resize: none;
+  line-height: 1.5;
+  min-height: 108px;
+}
+/* low-emphasis text button (e.g. "Start over") */
+.btn-quiet {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px;
+  cursor: pointer;
+}
+
 .ai-lines {
   display: flex;
   flex-direction: column;

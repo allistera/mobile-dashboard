@@ -50,6 +50,22 @@ elements:
       conversation.auto_router); remove it to hide the card. Wired in
       src/views/AutomationDetailView.jsx via converse in the HA service.
 
+  - id: automation_create
+    label: Create Automation subpage (Automations header + → /automations/new)
+    location: '"#screen-automation-create"'
+    domain: conversation + automation
+    entity: /api/conversation/process + /api/config/automation/config/<new id>
+    value: derived
+    derive: >-
+      Describe the desired automation in plain English; the conversation agent
+      (same entity as automation_ai_summary) replies with a strict-JSON
+      automation config, constrained to a prompt-embedded index of real entity
+      ids (actionable domains + climate-ish sensors, capped at 250). The
+      proposal renders as the When / But only if / Then breakdown for review,
+      then Create POSTs it to the automation config API with a timestamp id —
+      HA validates, saves, and reloads. Wired in
+      src/views/AutomationCreateView.jsx.
+
   - id: user_presence
     label: Optional presence indicator for the profile user
     location: '".profile-head" (not currently shown in the UI)'

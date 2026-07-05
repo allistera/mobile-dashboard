@@ -161,6 +161,17 @@ export function fetchAutomationConfig(automationId) {
   return haFetch(`/api/config/automation/config/${automationId}`);
 }
 
+/* Create (or overwrite) an automation. POST /api/config/automation/config/<id>
+   with the config JSON — HA validates the shape, stores it in
+   automations.yaml, and reloads automations automatically. */
+export function saveAutomationConfig(automationId, config) {
+  return haFetch(`/api/config/automation/config/${automationId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+}
+
 /* Fetch the logbook: every individual event (state change, automation
    trigger, …) Home Assistant recorded since `startIso`, oldest first.
    GET /api/logbook/<start> → [{ when, name, message, entity_id, state,
