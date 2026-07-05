@@ -27,12 +27,13 @@ async function haFetch(path, options = {}) {
   const config = getConfig();
   if (!config) throw new Error("Home Assistant is not connected.");
 
+  const { timeoutMs = FETCH_TIMEOUT_MS, ...fetchOptions } = options;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${config.url}${path}`, {
-      ...options,
-      headers: { Authorization: `Bearer ${config.token}`, ...options.headers },
+      ...fetchOptions,
+      headers: { Authorization: `Bearer ${config.token}`, ...fetchOptions.headers },
       signal: controller.signal,
     });
     if (!response.ok) {
@@ -136,6 +137,21 @@ export function wsCommands(commands) {
       }
     };
   });
+}
+
+/* Ask a Home Assistant conversation agent (e.g. the Claude integration) a
+   one-shot question. POST /api/conversation/process → the agent's plain-text
+   reply. LLM agents can take a while, so this call gets a longer timeout. */
+export async function converse(text, agentId) {
+  const result = await haFetch("/api/conversation/process", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, agent_id: agentId, language: "en" }),
+    timeoutMs: 30000,
+  });
+  const speech = result?.response?.speech?.plain?.speech;
+  if (!speech) throw new Error("The agent returned no answer.");
+  return speech;
 }
 
 /* Fetch one automation's full config (triggers/conditions/actions) by its

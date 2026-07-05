@@ -1543,6 +1543,37 @@ body {
   margin-top: 2px;
 }
 
+/* Automation detail: AI summary card */
+.ai-text {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.ai-redo {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tile-neutral);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ai-redo:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ai-redo .mi {
+  font-size: 16px;
+}
+.ghead .gt .mi {
+  font-size: 15px;
+  color: var(--accent);
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+
 /* Automation detail: nested human-readable steps */
 .steps {
   display: flex;

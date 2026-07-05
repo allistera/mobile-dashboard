@@ -1,7 +1,8 @@
 import { defineComponent, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { fetchAutomationConfig, fetchStatesMap } from "../services/homeAssistant.js";
+import { converse, fetchAutomationConfig, fetchStatesMap } from "../services/homeAssistant.js";
+import { aiSummaryAgent } from "../data/profileSpec.js";
 import { describeAutomation } from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
@@ -35,6 +36,52 @@ export default defineComponent({
     const error = ref("");
     const note = ref("");
 
+    /* --- AI summary: the config described by an HA conversation agent ---- */
+    const summary = ref("");
+    const summaryBusy = ref(false);
+    const summaryError = ref(false);
+    let lastConfig = null;
+
+    // One LLM call per automation, ever — the reply is cached in localStorage
+    // keyed by a hash of the config, so it only regenerates when the
+    // automation actually changes (or via the refresh button).
+    const describeWithAi = async (config, force = false) => {
+      if (!aiSummaryAgent || !config) return;
+      lastConfig = config;
+      const body = JSON.stringify(config);
+      let hash = 5381;
+      for (let i = 0; i < body.length; i += 1) hash = ((hash * 33) ^ body.charCodeAt(i)) >>> 0;
+      const cacheKey = `aiSummary:${String(route.params.id)}:${hash}`;
+      if (!force) {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          summary.value = cached;
+          return;
+        }
+      }
+      summaryBusy.value = true;
+      summaryError.value = false;
+      try {
+        const text = await converse(
+          "Describe this Home Assistant automation for a homeowner. Reply with ONLY 2-3 plain " +
+            "sentences — when it runs, any conditions it checks, and what it does. " +
+            "No preamble, no markdown.\n\n" +
+            body,
+          aiSummaryAgent,
+        );
+        summary.value = text.trim();
+        try {
+          localStorage.setItem(cacheKey, summary.value);
+        } catch {
+          // storage full — fine, it just regenerates next visit
+        }
+      } catch {
+        summaryError.value = true;
+      } finally {
+        summaryBusy.value = false;
+      }
+    };
+
     // Resolve the automation's state (for its name + numeric id), build the
     // friendly-name map for every entity it references, then translate its
     // config into readable sentences.
@@ -63,6 +110,7 @@ export default defineComponent({
           const config = await fetchAutomationConfig(me.attributes?.id);
           description.value = config.description ?? "";
           sections.value = describeAutomation(config, nameOf);
+          describeWithAi(config);
         } catch {
           note.value =
             "This automation's full config isn't readable over the API (it is likely YAML-defined), so only its status is shown.";
@@ -110,6 +158,32 @@ export default defineComponent({
           </div>
         )}
         {note.value && <p class="subtle">{note.value}</p>}
+
+        {aiSummaryAgent && sections.value && (
+          <div class="group" style="margin-bottom:12px">
+            <div class="ghead">
+              <span class="gt">
+                <Icon name="auto_awesome" fill /> Summary
+              </span>
+              <button
+                type="button"
+                class="ai-redo"
+                aria-label="Regenerate summary"
+                disabled={summaryBusy.value}
+                onClick={() => describeWithAi(lastConfig, true)}
+              >
+                <Icon name="refresh" class={{ spin: summaryBusy.value }} />
+              </button>
+            </div>
+            <p class="ai-text">
+              {summaryBusy.value
+                ? "Asking the AI…"
+                : summaryError.value
+                  ? "The AI summary isn't available right now."
+                  : summary.value}
+            </p>
+          </div>
+        )}
 
         {sections.value && (
           <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px">
