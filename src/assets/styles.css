@@ -164,6 +164,7 @@ body {
   gap: 14px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 14px;
   overflow: hidden auto;
+  scrollbar-width: none;
 }
 .screen::-webkit-scrollbar {
   width: 0;
@@ -317,6 +318,7 @@ body {
   cursor: grab;
   user-select: none;
   overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 .chiprow:active {
   cursor: grabbing;
@@ -788,6 +790,7 @@ body {
   gap: 14px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 14px;
   overflow: hidden auto;
+  scrollbar-width: none;
   z-index: 15;
 }
 .subpage::-webkit-scrollbar {
@@ -797,6 +800,7 @@ body {
 .detail-scroll {
   flex: 1;
   overflow: hidden auto;
+  scrollbar-width: none;
   position: relative;
 }
 .detail-scroll::-webkit-scrollbar {
@@ -1048,6 +1052,7 @@ body {
   display: flex;
   gap: 10px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .moods::-webkit-scrollbar {
   height: 0;
