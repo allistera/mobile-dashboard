@@ -1716,6 +1716,15 @@ textarea.input {
   background: var(--warn-bg);
   color: var(--warn-fg);
 }
+/* neutral tone — states that are neither healthy nor alarming (disabled,
+   not loaded) on the integrations list */
+.pill-status.idle {
+  background: var(--tile-neutral);
+  color: var(--muted);
+}
+.pill-status.idle .pd {
+  background: var(--muted3);
+}
 .pill-status.warn .pd {
   background: var(--warn);
 }

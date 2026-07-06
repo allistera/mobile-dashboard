@@ -7,6 +7,7 @@ import Avatar from "../components/Avatar.jsx";
 const rows = [
   { id: "notifications", icon: "notifications", label: "Notifications" },
   { id: "hubs", icon: "hub", label: "Connected hubs", to: "/hubs" },
+  { id: "integrations", icon: "extension", label: "Integrations", to: "/integrations" },
   { id: "events", icon: "bolt", label: "Events", to: "/events" },
   { id: "automations", icon: "tune", label: "Automations", to: "/automations" },
 ];
