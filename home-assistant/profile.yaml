@@ -82,6 +82,21 @@ elements:
       (REST doesn't expose them), refreshed every 60s. Wired in
       src/views/IntegrationsView.jsx via wsCommands in the HA service.
 
+  - id: notification_prefs
+    label: Notifications subpage (Profile → Notifications → /notifications)
+    location: '"#screen-notifications"'
+    domain: local
+    value: derived
+    derive: >-
+      User-defined alert criteria for the live-push security alerts, stored in
+      localStorage key `notificationPrefs` (not HA state): a master enable
+      switch (also requests the browser notification permission), an "Alarm
+      triggered" toggle, and a per-zone mode — Off / Armed (only while the
+      system is armed) / Always. The zone rows derive from security.yaml's
+      zones_* elements, so new zones appear automatically. Consulted by
+      applyStateChange in src/stores/dashboard.js via
+      src/services/notificationPrefs.js before firing securityAlert.
+
   - id: user_presence
     label: Optional presence indicator for the profile user
     location: '".profile-head" (not currently shown in the UI)'
@@ -97,5 +112,5 @@ elements:
 not_state_backed:
   - User name ("Alex Lane") and email ("alex@home.io") — account profile, not HA.
   - Avatar initials ("AL") — derived from the name.
-  - Menu rows (Notifications, Connected hubs, Integrations, Events,
-    Automations) — navigation, no state.
+  - Menu rows (Connected hubs, Integrations, Energy, Events, Automations,
+    Notifications) — navigation, no state.

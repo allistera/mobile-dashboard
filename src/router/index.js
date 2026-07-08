@@ -13,6 +13,7 @@ import AutomationDetailView from "../views/AutomationDetailView.jsx";
 import AutomationCreateView from "../views/AutomationCreateView.jsx";
 import IntegrationsView from "../views/IntegrationsView.jsx";
 import EnergyView from "../views/EnergyView.jsx";
+import NotificationsView from "../views/NotificationsView.jsx";
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
    lit and the hubs subpage keeps "Profile" lit). `depth` drives the slide
@@ -43,6 +44,12 @@ const routes = [
     path: "/integrations",
     name: "integrations",
     component: IntegrationsView,
+    meta: { section: "profile", depth: 1 },
+  },
+  {
+    path: "/notifications",
+    name: "notifications",
+    component: NotificationsView,
     meta: { section: "profile", depth: 1 },
   },
   {

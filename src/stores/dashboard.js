@@ -10,6 +10,7 @@ import {
 } from "../services/homeAssistant.js";
 import { onLiveConnect, onStateChange } from "../services/haLive.js";
 import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
+import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notificationPrefs.js";
 
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityCameras, securityZones } from "../data/securitySpec.js";
@@ -539,7 +540,11 @@ export const useDashboardStore = defineStore("dashboard", {
         case MEDIA_ENTITY:
           return this.fetchMedia(mini);
         case ALARM_ENTITY:
-          if (state.state === "triggered" && this.securityState !== "triggered") {
+          if (
+            state.state === "triggered" &&
+            this.securityState !== "triggered" &&
+            shouldNotifyAlarm(getPrefs())
+          ) {
             securityAlert("Alarm triggered", "The security system has been triggered.");
           }
           this.fetchAlarm(mini);
@@ -555,16 +560,21 @@ export const useDashboardStore = defineStore("dashboard", {
       }
       const zone = this.zones.find((z) => z.sensors.includes(entityId));
       if (zone) {
-        // a zone opening while the system is armed (or during the entry
-        // delay) is worth an immediate heads-up on this device
+        // a zone opening is worth an immediate heads-up when the user's
+        // criteria say so (per-zone: off / only while armed / always —
+        // set on the Notifications settings screen)
         const armed =
           this.securityState.startsWith("armed") ||
           this.securityState === "pending" ||
           this.securityState === "triggered";
-        if (armed && !zone.open && ACTIVE_STATES.has(state.state)) {
+        if (
+          !zone.open &&
+          ACTIVE_STATES.has(state.state) &&
+          shouldNotifyZone(getPrefs(), zone.id, armed)
+        ) {
           securityAlert(
             `${zone.name} ${zone.statOn.toLowerCase()}`,
-            "The security system is armed.",
+            armed ? "The security system is armed." : "Zone activity.",
           );
         }
         this.fetchZone(zone.id);

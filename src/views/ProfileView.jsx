@@ -10,7 +10,7 @@ const sections = [
     label: "General",
     rows: [
       { id: "dark_mode", icon: "dark_mode", label: "Dark mode" },
-      { id: "notifications", icon: "notifications", label: "Notifications" },
+      { id: "notifications", icon: "notifications", label: "Notifications", to: "/notifications" },
     ],
   },
   {

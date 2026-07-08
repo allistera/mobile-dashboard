@@ -1374,6 +1374,47 @@ body {
   gap: 12px;
 }
 
+/* notifications settings page */
+.notif-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.notif-head {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-section);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+  padding: 0 6px;
+}
+.notif-modes {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  background: var(--tile-mute);
+  border-radius: 11px;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.notif-modes .opt {
+  border: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted2);
+  cursor: pointer;
+}
+.notif-modes .opt.active {
+  background: var(--card);
+  color: var(--ink-card);
+  box-shadow: var(--shadow-soft);
+}
+
 /* energy page */
 .energy-hero {
   border-radius: 22px;
