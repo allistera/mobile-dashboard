@@ -2,6 +2,7 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 import yaml from "@modyfi/vite-plugin-yaml";
+import { VitePWA } from "vite-plugin-pwa";
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -36,7 +37,44 @@ export default defineConfig({
     ],
   },
   // Import the home-assistant/*.yaml specs (outside src) as JS objects.
-  plugins: lazyPlugins(() => [vue(), vueJsx(), yaml()]),
+  plugins: lazyPlugins(() => [
+    vue(),
+    vueJsx(),
+    yaml(),
+    VitePWA({
+      registerType: "autoUpdate",
+      injectRegister: "inline",
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,png,svg,ico}"],
+      },
+      manifest: {
+        name: "Smart Home Dashboard",
+        short_name: "Home",
+        description: "Sleek mobile-first smart-home control panel.",
+        theme_color: "#fffdfa",
+        background_color: "#fffdfa",
+        display: "standalone",
+        orientation: "portrait",
+        icons: [
+          {
+            src: "favicon.png",
+            sizes: "192x192",
+            type: "image/png",
+          },
+          {
+            src: "apple-touch-icon.png",
+            sizes: "180x180",
+            type: "image/png",
+          },
+          {
+            src: "favicon.png",
+            sizes: "512x512",
+            type: "image/png",
+          },
+        ],
+      },
+    }),
+  ]),
   server: {
     port: 5173,
   },

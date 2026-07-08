@@ -3,6 +3,10 @@ import { createPinia } from "pinia";
 import router from "./router/index.js";
 import App from "./App.jsx";
 import "./assets/styles.css";
+import { registerSW } from "virtual:pwa-register";
+
+// Register Service Worker for PWA
+registerSW({ immediate: true });
 
 // iOS Safari ignores `user-scalable=no`, so block its pinch-zoom gesture
 // directly. `touch-action: manipulation` (CSS) covers double-tap zoom.
