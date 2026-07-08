@@ -1,8 +1,19 @@
 import { defineConfig, lazyPlugins } from "vite-plus";
 import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
-import yaml from "@modyfi/vite-plugin-yaml";
+import { parse } from "yaml";
 import { VitePWA } from "vite-plugin-pwa";
+
+/* Import *.yaml files as JS objects. Replaces @modyfi/vite-plugin-yaml,
+   which pins a js-yaml release with open security advisories — the `yaml`
+   package has none and this is all the plugin did for us. */
+const yamlImport = () => ({
+  name: "yaml-import",
+  transform(src, id) {
+    if (!/\.ya?ml$/.test(id.split("?")[0])) return null;
+    return { code: `export default ${JSON.stringify(parse(src))};`, map: null };
+  },
+});
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -40,7 +51,7 @@ export default defineConfig({
   plugins: lazyPlugins(() => [
     vue(),
     vueJsx(),
-    yaml(),
+    yamlImport(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "inline",
