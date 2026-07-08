@@ -194,6 +194,20 @@ export const useDashboardStore = defineStore("dashboard", {
         // write failed (offline / rejected) — the next poll reconciles
       });
     },
+    /* Set the target temperature directly (from the radial dial drag) and sync to HA. */
+    setClimateTemp(targetValue) {
+      const step = this.setTempStep || 0.5;
+      const next = Math.min(this.setTempMax, Math.max(this.setTempMin, targetValue));
+      const snapped = Number((Math.round(next / step) * step).toFixed(2));
+      this.setTemp = Math.min(this.setTempMax, Math.max(this.setTempMin, snapped));
+      setTempEditedAt = Date.now();
+      callService("input_number", "set_value", {
+        entity_id: SET_TEMP_ENTITY,
+        value: this.setTemp,
+      }).catch(() => {
+        // write failed (offline / rejected) — the next poll reconciles
+      });
+    },
     /* Pull the climate hero status (the "HEATING" label + zone name) from HA.
        Prefers hvac_action; falls back to the hvac mode for thermostats (like
        this one) that don't report an action attribute. */

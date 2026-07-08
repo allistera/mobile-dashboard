@@ -1943,3 +1943,453 @@ textarea.input {
   font-size: 18px;
   flex-shrink: 0;
 }
+
+/* Swatch particle animation */
+.swatch-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.swatch-particle {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  filter: blur(1.5px);
+  animation: float-particle linear infinite;
+  opacity: 0;
+}
+
+@keyframes float-particle {
+  0% {
+    transform: translateY(110px) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-20px) translateX(var(--drift-x, 15px)) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* Thermostat Radial Dial */
+.thermo-dial-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.thermo-dial {
+  position: relative;
+  width: 106px;
+  height: 106px;
+  user-select: none;
+  touch-action: none;
+}
+
+.thermo-dial.large {
+  width: 146px;
+  height: 146px;
+  margin: 10px auto;
+}
+
+.thermo-dial svg {
+  width: 100%;
+  height: 100%;
+}
+
+.thermo-dial .dial-track-bg {
+  stroke: oklch(0.92 0.012 80);
+}
+
+.thermo-dial .dial-track-active {
+  stroke: url(#thermostat-gradient);
+  stroke-dasharray: 188.5 251.3;
+}
+
+.thermo-dial .dial-handle {
+  fill: #fff;
+  stroke: var(--heat);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+  cursor: grab;
+}
+
+.thermo-dial .dial-handle:active {
+  cursor: grabbing;
+}
+
+.thermo-dial .dial-face {
+  position: absolute;
+  inset: 16px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px oklch(0.93 0.012 80),
+    var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.thermo-dial.large .dial-face {
+  inset: 22px;
+}
+
+.thermo-dial .dial-face .target-val {
+  font-family: "Bricolage Grotesque", serif;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.thermo-dial.large .dial-face .target-val {
+  font-size: 28px;
+}
+
+.thermo-dial .dial-face .status-lbl {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--heat);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.thermo-dial.large .dial-face .status-lbl {
+  font-size: 10px;
+}
+
+/* RGB Color Picker Drawer */
+.color-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #fff;
+  transition: transform 0.15s ease;
+}
+.color-badge:active {
+  transform: scale(0.9);
+}
+.color-badge .mi {
+  font-size: 11px;
+}
+
+.color-picker-drawer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 14px 14px 44px;
+  background: var(--accent-tint2);
+  border-radius: 16px;
+  margin-top: 2px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--accent-tint);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.color-wheel {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  touch-action: none;
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+  cursor: crosshair;
+}
+
+.color-wheel-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.color-wheel-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.color-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+
+.color-preset {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease;
+}
+.color-preset:active {
+  transform: scale(0.85);
+}
+
+/* ---- Native Dark Mode & Midnight theme ----------------------------- */
+
+/* Shared variables definition for dark mode */
+:root.dark-mode,
+body.dark-mode {
+  /* surfaces - sleek deep space tones */
+  --bg-page: oklch(0.12 0.015 240); /* very deep midnight blue-gray */
+  --bg-phone: oklch(0.15 0.018 240); /* slightly lighter midnight for the mockup body */
+  --card: oklch(0.2 0.02 245 / 0.7); /* glassmorphic card: translucent oklch */
+  --card-border: oklch(0.28 0.025 245 / 0.4);
+  --hairline: oklch(0.28 0.02 245 / 0.6);
+
+  /* brand - glowing neon colors */
+  --accent: oklch(0.68 0.18 320); /* glowing bright purple/violet */
+  --accent-deep: oklch(0.62 0.18 320); /* glowing deeper purple */
+  --accent-tint: oklch(0.26 0.08 320 / 0.4);
+  --accent-tint2: oklch(0.28 0.08 320 / 0.65);
+
+  /* status colours - neon overrides */
+  --heat: oklch(0.7 0.18 40); /* glowing hot orange-red */
+  --ok: oklch(0.72 0.15 150); /* glowing bright green */
+  --ok-bg: oklch(0.25 0.07 150 / 0.3);
+  --ok-fg: oklch(0.72 0.15 150);
+  --warn: oklch(0.74 0.16 55); /* glowing bright gold/warn */
+  --warn-bg: oklch(0.27 0.07 55 / 0.3);
+  --warn-fg: oklch(0.74 0.16 55);
+
+  /* ink + text - high contrast and soft glow readability */
+  --ink: oklch(0.96 0.01 240); /* clear glowing white */
+  --ink-card: oklch(0.94 0.01 240);
+  --ink-section: oklch(0.92 0.015 240);
+  --text: oklch(0.82 0.015 240);
+  --muted: oklch(0.65 0.015 240);
+  --muted2: oklch(0.63 0.015 240);
+  --muted3: oklch(0.58 0.015 240);
+
+  /* neutrals */
+  --tile-neutral: oklch(0.26 0.02 245 / 0.6);
+  --tile-mute: oklch(0.28 0.02 245 / 0.45);
+  --track: oklch(0.28 0.02 245 / 0.7);
+  --track2: oklch(0.3 0.02 245 / 0.75);
+  --track-off: oklch(0.22 0.015 245 / 0.8);
+
+  /* shape shadow modifications for dark mode (favouring glowing shadows) */
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 1px oklch(0.4 0.05 245 / 0.25);
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-accent: 0 4px 14px oklch(0.68 0.18 320 / 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light-mode) {
+    /* Apply dark mode variables dynamically if system preference is dark and light mode is not forced */
+    --bg-page: oklch(0.12 0.015 240);
+    --bg-phone: oklch(0.15 0.018 240);
+    --card: oklch(0.2 0.02 245 / 0.7);
+    --card-border: oklch(0.28 0.025 245 / 0.4);
+    --hairline: oklch(0.28 0.02 245 / 0.6);
+    --accent: oklch(0.68 0.18 320);
+    --accent-deep: oklch(0.62 0.18 320);
+    --accent-tint: oklch(0.26 0.08 320 / 0.4);
+    --accent-tint2: oklch(0.28 0.08 320 / 0.65);
+    --heat: oklch(0.7 0.18 40);
+    --ok: oklch(0.72 0.15 150);
+    --ok-bg: oklch(0.25 0.07 150 / 0.3);
+    --ok-fg: oklch(0.72 0.15 150);
+    --warn: oklch(0.74 0.16 55);
+    --warn-bg: oklch(0.27 0.07 55 / 0.3);
+    --warn-fg: oklch(0.74 0.16 55);
+    --ink: oklch(0.96 0.01 240);
+    --ink-card: oklch(0.94 0.01 240);
+    --ink-section: oklch(0.92 0.015 240);
+    --text: oklch(0.82 0.015 240);
+    --muted: oklch(0.65 0.015 240);
+    --muted2: oklch(0.63 0.015 240);
+    --muted3: oklch(0.58 0.015 240);
+    --tile-neutral: oklch(0.26 0.02 245 / 0.6);
+    --tile-mute: oklch(0.28 0.02 245 / 0.45);
+    --track: oklch(0.28 0.02 245 / 0.7);
+    --track2: oklch(0.3 0.02 245 / 0.75);
+    --track-off: oklch(0.22 0.015 245 / 0.8);
+    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 1px oklch(0.4 0.05 245 / 0.25);
+    --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --shadow-accent: 0 4px 14px oklch(0.68 0.18 320 / 0.25);
+  }
+}
+
+/* Structural changes applied when body has .dark-mode */
+body.dark-mode {
+  background: var(--bg-page);
+  color: var(--text);
+}
+body.dark-mode .phone {
+  border-color: oklch(0.25 0.02 245) !important;
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 2px oklch(0.32 0.02 245) !important;
+}
+body.dark-mode .card,
+body.dark-mode .prow,
+body.dark-mode .devrow,
+body.dark-mode .listrow,
+body.dark-mode .roomcard,
+body.dark-mode .climate-card,
+body.dark-mode .bottomnav,
+body.dark-mode .subpage {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: var(--card) !important;
+  border-color: var(--card-border) !important;
+}
+body.dark-mode .bottomnav {
+  background: oklch(0.18 0.015 240 / 0.8) !important;
+}
+body.dark-mode .switch.on {
+  box-shadow: 0 0 10px var(--accent-deep);
+}
+body.dark-mode .statusdot.on {
+  box-shadow: 0 0 8px var(--accent);
+}
+body.dark-mode .chip.active {
+  box-shadow: 0 0 12px var(--accent-deep);
+}
+body.dark-mode .tile {
+  background: var(--card) !important;
+  border: 1px solid var(--card-border) !important;
+}
+body.dark-mode .ic.on {
+  background: var(--accent-tint2) !important;
+  color: var(--accent) !important;
+  box-shadow: 0 0 10px var(--accent-deep);
+}
+body.dark-mode .brightness-slider .fill,
+body.dark-mode .trackhit .fill {
+  background: linear-gradient(90deg, var(--accent), oklch(0.78 0.13 325)) !important;
+  box-shadow: 0 0 8px var(--accent);
+}
+body.dark-mode .color-picker-drawer {
+  background: oklch(0.24 0.06 320 / 0.25) !important;
+  border-color: oklch(0.26 0.06 320 / 0.4) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+body.dark-mode .dial .face,
+body.dark-mode .thermo-dial .dial-face {
+  background: oklch(0.16 0.015 240) !important;
+  box-shadow:
+    inset 0 0 0 1px oklch(0.24 0.02 245),
+    0 4px 10px rgba(0, 0, 0, 0.4) !important;
+}
+body.dark-mode .dial .face .mi {
+  color: var(--accent) !important;
+}
+body.dark-mode .thermo-dial .dial-handle {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 4px var(--accent-deep));
+}
+body.dark-mode .tl-rail .line {
+  background: oklch(0.24 0.02 245) !important;
+}
+
+/* System preference matches dark and user has not forced light mode */
+@media (prefers-color-scheme: dark) {
+  body:not(.light-mode) {
+    background: var(--bg-page);
+    color: var(--text);
+  }
+  body:not(.light-mode) .phone {
+    border-color: oklch(0.25 0.02 245) !important;
+    box-shadow:
+      0 30px 70px rgba(0, 0, 0, 0.6),
+      inset 0 0 0 2px oklch(0.32 0.02 245) !important;
+  }
+  body:not(.light-mode) .card,
+  body:not(.light-mode) .prow,
+  body:not(.light-mode) .devrow,
+  body:not(.light-mode) .listrow,
+  body:not(.light-mode) .roomcard,
+  body:not(.light-mode) .climate-card,
+  body:not(.light-mode) .bottomnav,
+  body:not(.light-mode) .subpage {
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    background: var(--card) !important;
+    border-color: var(--card-border) !important;
+  }
+  body:not(.light-mode) .bottomnav {
+    background: oklch(0.18 0.015 240 / 0.8) !important;
+  }
+  body:not(.light-mode) .switch.on {
+    box-shadow: 0 0 10px var(--accent-deep);
+  }
+  body:not(.light-mode) .statusdot.on {
+    box-shadow: 0 0 8px var(--accent);
+  }
+  body:not(.light-mode) .chip.active {
+    box-shadow: 0 0 12px var(--accent-deep);
+  }
+  body:not(.light-mode) .tile {
+    background: var(--card) !important;
+    border: 1px solid var(--card-border) !important;
+  }
+  body:not(.light-mode) .ic.on {
+    background: var(--accent-tint2) !important;
+    color: var(--accent) !important;
+    box-shadow: 0 0 10px var(--accent-deep);
+  }
+  body:not(.light-mode) .brightness-slider .fill,
+  body:not(.light-mode) .trackhit .fill {
+    background: linear-gradient(90deg, var(--accent), oklch(0.78 0.13 325)) !important;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  body:not(.light-mode) .color-picker-drawer {
+    background: oklch(0.24 0.06 320 / 0.25) !important;
+    border-color: oklch(0.26 0.06 320 / 0.4) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  body:not(.light-mode) .dial .face,
+  body:not(.light-mode) .thermo-dial .dial-face {
+    background: oklch(0.16 0.015 240) !important;
+    box-shadow:
+      inset 0 0 0 1px oklch(0.24 0.02 245),
+      0 4px 10px rgba(0, 0, 0, 0.4) !important;
+  }
+  body:not(.light-mode) .dial .face .mi {
+    color: var(--accent) !important;
+  }
+  body:not(.light-mode) .thermo-dial .dial-handle {
+    stroke: var(--accent);
+    filter: drop-shadow(0 0 4px var(--accent-deep));
+  }
+  body:not(.light-mode) .tl-rail .line {
+    background: oklch(0.24 0.02 245) !important;
+  }
+}

@@ -129,6 +129,60 @@ export default defineComponent({
       }
     };
 
+    // Thermostat dial calculations
+    const thermostatDialPct = computed(() => {
+      const min = store.setTempMin || 15;
+      const max = store.setTempMax || 25;
+      return Math.min(1, Math.max(0, (store.setTemp - min) / (max - min)));
+    });
+
+    const thermostatDialHandleCoords = computed(() => {
+      const angleRad = (225 + thermostatDialPct.value * 270) * (Math.PI / 180);
+      const cx = 50 + 40 * Math.cos(angleRad);
+      const cy = 50 + 40 * Math.sin(angleRad);
+      return { cx, cy };
+    });
+
+    const onThermostatPointer = (event) => {
+      const el = event.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const min = store.setTempMin || 15;
+      const max = store.setTempMax || 25;
+
+      const apply = (clientX, clientY) => {
+        const x = clientX - (rect.left + rect.width / 2);
+        const y = clientY - (rect.top + rect.height / 2);
+
+        let angle = Math.atan2(y, x) * (180 / Math.PI);
+        angle = (angle + 90 + 360) % 360;
+
+        let angleFromStart = (angle - 225 + 360) % 360;
+        let percentage = 0;
+        if (angleFromStart <= 270) {
+          percentage = angleFromStart / 270;
+        } else {
+          percentage = angleFromStart < 315 ? 1 : 0;
+        }
+
+        const temp = min + percentage * (max - min);
+        store.setClimateTemp(temp);
+      };
+
+      el.setPointerCapture?.(event.pointerId);
+      apply(event.clientX, event.clientY);
+
+      const move = (e) => apply(e.clientX, e.clientY);
+      const end = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", end);
+        el.removeEventListener("pointercancel", end);
+      };
+
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    };
+
     onMounted(() => {
       const refresh = async () => {
         const map = await fetchStatesMap().catch(() => null);
@@ -194,9 +248,94 @@ export default defineComponent({
         icon: lightIcon(entity),
         on: false,
         pct: 0,
+        supportsColor: false,
+        hsColor: null,
       })),
     );
     const lightEditedAt = {}; // entity → timestamp of the last local toggle
+
+    const activeColorPicker = ref(null);
+    const toggleColorPicker = (entityId) => {
+      activeColorPicker.value = activeColorPicker.value === entityId ? null : entityId;
+    };
+
+    const colorPresets = [
+      { name: "Red", hs: [0, 100] },
+      { name: "Orange", hs: [30, 100] },
+      { name: "Yellow", hs: [60, 100] },
+      { name: "Green", hs: [120, 100] },
+      { name: "Cyan", hs: [180, 100] },
+      { name: "Blue", hs: [240, 100] },
+      { name: "Purple", hs: [280, 100] },
+      { name: "Warm White", hs: [30, 20] },
+    ];
+
+    const getColorWheelHandleStyle = (light) => {
+      if (!light.hsColor) return { left: "50%", top: "50%" };
+      const [h, s] = light.hsColor;
+      const angle = h - 90;
+      const angleRad = angle * (Math.PI / 180);
+      const radius = 55; // 110px diameter, 55px radius
+      const distance = (s / 100) * radius;
+      const x = 55 + distance * Math.cos(angleRad);
+      const y = 55 + distance * Math.sin(angleRad);
+      return { left: `${x}px`, top: `${y}px` };
+    };
+
+    const onColorWheelPointer = (light, event) => {
+      const el = event.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const radius = rect.width / 2;
+
+      const apply = (clientX, clientY) => {
+        const x = clientX - (rect.left + radius);
+        const y = clientY - (rect.top + radius);
+
+        const distance = Math.sqrt(x * x + y * y);
+        const s = Math.min(1, distance / radius) * 100;
+
+        let angle = Math.atan2(y, x) * (180 / Math.PI);
+        let h = (angle + 90 + 360) % 360;
+
+        const hRounded = Math.round(h);
+        const sRounded = Math.round(s);
+
+        light.hsColor = [hRounded, sRounded];
+        lightEditedAt[light.entity] = Date.now();
+
+        callService("light", "turn_on", {
+          entity_id: light.entity,
+          hs_color: [hRounded, sRounded],
+        }).catch(() => {
+          // ignore
+        });
+      };
+
+      el.setPointerCapture?.(event.pointerId);
+      apply(event.clientX, event.clientY);
+
+      const move = (e) => apply(e.clientX, e.clientY);
+      const end = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", end);
+        el.removeEventListener("pointercancel", end);
+      };
+
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    };
+
+    const setPresetColor = (light, hs) => {
+      light.hsColor = hs;
+      lightEditedAt[light.entity] = Date.now();
+      callService("light", "turn_on", {
+        entity_id: light.entity,
+        hs_color: hs,
+      }).catch(() => {
+        // ignore
+      });
+    };
 
     const refreshSecondary = (map) => {
       for (const light of secLights.value) {
@@ -211,6 +350,14 @@ export default defineComponent({
                 ? Math.max(1, Math.round((brightness / 255) * 100))
                 : 100
               : 0;
+
+            const modes = state.attributes?.supported_color_modes ?? [];
+            light.supportsColor = modes.some((m) =>
+              ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(m),
+            );
+            if (light.supportsColor) {
+              light.hsColor = state.attributes?.hs_color ?? null;
+            }
           })
           .catch(() => {
             // not connected / offline — keep current values
@@ -421,61 +568,155 @@ export default defineComponent({
                   </span>
                 </div>
                 {secLights.value.map((light) => (
-                  <div class="devrow" key={light.entity}>
-                    <button
-                      type="button"
-                      class={["ic", light.on ? "on" : "off"]}
-                      aria-label={`Toggle ${light.name}`}
-                      aria-pressed={light.on ? "true" : "false"}
-                      onClick={() => toggleSecondary(light)}
-                    >
-                      <Icon name={light.icon} fill={light.on} />
-                    </button>
-                    <div class="body">
-                      <div class="line">
-                        <span class={["nm", { dim: !light.on }]}>{light.name}</span>
-                        <span class={["vl", { dim: !light.on }]}>
-                          {light.on ? `${light.pct}%` : "Off"}
-                        </span>
-                      </div>
-                      <div
-                        class="trackhit"
-                        role="slider"
-                        tabindex={0}
-                        aria-label={`${light.name} brightness`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={light.pct}
-                        onPointerdown={onLightBar(light)}
-                        onKeydown={onLightKey(light)}
+                  <div key={light.entity}>
+                    <div class="devrow">
+                      <button
+                        type="button"
+                        class={["ic", light.on ? "on" : "off"]}
+                        aria-label={`Toggle ${light.name}`}
+                        aria-pressed={light.on ? "true" : "false"}
+                        onClick={() => toggleSecondary(light)}
                       >
+                        <Icon name={light.icon} fill={light.on} />
+                      </button>
+                      <div class="body">
+                        <div class="line">
+                          <span class={["nm", { dim: !light.on }]}>{light.name}</span>
+                          <div style="display: flex; align-items: center; gap: 8px;">
+                            {light.supportsColor && light.on && (
+                              <button
+                                type="button"
+                                class="color-badge"
+                                style={{
+                                  background: light.hsColor
+                                    ? `hsl(${light.hsColor[0]}, ${light.hsColor[1]}%, 60%)`
+                                    : "var(--accent)",
+                                }}
+                                onClick={() => toggleColorPicker(light.entity)}
+                              >
+                                <Icon name="palette" />
+                              </button>
+                            )}
+                            <span class={["vl", { dim: !light.on }]}>
+                              {light.on ? `${light.pct}%` : "Off"}
+                            </span>
+                          </div>
+                        </div>
                         <div
-                          class="track"
-                          style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
+                          class="trackhit"
+                          role="slider"
+                          tabindex={0}
+                          aria-label={`${light.name} brightness`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={light.pct}
+                          onPointerdown={onLightBar(light)}
+                          onKeydown={onLightKey(light)}
                         >
-                          {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
+                          <div
+                            class="track"
+                            style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
+                          >
+                            {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
+                          </div>
                         </div>
                       </div>
                     </div>
+
+                    {/* Color picker drawer */}
+                    {activeColorPicker.value === light.entity && light.on && (
+                      <div class="color-picker-drawer">
+                        <div
+                          class="color-wheel"
+                          onPointerdown={(e) => onColorWheelPointer(light, e)}
+                        >
+                          <div class="color-wheel-overlay"></div>
+                          <div
+                            class="color-wheel-handle"
+                            style={getColorWheelHandleStyle(light)}
+                          ></div>
+                        </div>
+                        <div class="color-presets">
+                          {colorPresets.map((preset) => (
+                            <button
+                              key={preset.name}
+                              type="button"
+                              class="color-preset"
+                              style={{
+                                background: `hsl(${preset.hs[0]}, ${preset.hs[1]}%, 60%)`,
+                              }}
+                              onClick={() => setPresetColor(light, preset.hs)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
 
             {/* climate */}
-            <div class="climate-card">
-              <div class="top">
-                <div>
-                  <div class="label">
-                    <Icon name="mode_heat" fill />
-                    HEATING
-                  </div>
-                  <div class="target">Target {store.setTemp}°</div>
-                </div>
-                <div class="big">{store.setTemp}°</div>
+            <div
+              class="climate-card"
+              style="align-items: center; justify-content: center; gap: 8px; padding: 20px;"
+            >
+              <div class="label" style="align-self: flex-start;">
+                <Icon name="mode_heat" fill />
+                HEATING · {room.value.name}
               </div>
-              <div class="tempbar">
-                <div class="knob"></div>
+
+              <div class="thermo-dial large" onPointerdown={onThermostatPointer}>
+                <svg viewBox="0 0 100 100">
+                  <defs>
+                    <linearGradient
+                      id="thermostat-gradient-large"
+                      x1="0%"
+                      y1="100%"
+                      x2="100%"
+                      y2="0%"
+                    >
+                      <stop offset="0%" stop-color="oklch(0.7 0.09 230)" />
+                      <stop offset="60%" stop-color="oklch(0.82 0.1 90)" />
+                      <stop offset="100%" stop-color="oklch(0.65 0.15 40)" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    class="dial-track-bg"
+                    d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
+                    fill="none"
+                    stroke-width="5.5"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    class="dial-track-active"
+                    d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
+                    fill="none"
+                    stroke-width="5.5"
+                    stroke-linecap="round"
+                    style={{
+                      strokeDashoffset: 188.5 * (1 - thermostatDialPct.value),
+                      stroke: "url(#thermostat-gradient-large)",
+                    }}
+                  />
+                  <circle
+                    class="dial-handle"
+                    cx={thermostatDialHandleCoords.value.cx}
+                    cy={thermostatDialHandleCoords.value.cy}
+                    r="4.5"
+                  />
+                </svg>
+                <div class="dial-face">
+                  <span class="target-val">{store.setTemp}°</span>
+                  <span class="status-lbl">Heating</span>
+                </div>
+              </div>
+
+              <div class="subtle" style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;">
+                Indoor temperature is{" "}
+                {roomTemp.value != null
+                  ? `${Math.round(roomTemp.value)}°`
+                  : `${store.currentTemp}°`}
               </div>
             </div>
 

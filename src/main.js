@@ -10,4 +10,14 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
 }
 
+// Apply persisted theme preference before mounting
+const theme = localStorage.getItem("theme");
+if (theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+  document.body.classList.add("dark-mode");
+  document.body.classList.remove("light-mode");
+} else {
+  document.body.classList.remove("dark-mode");
+  document.body.classList.add("light-mode");
+}
+
 createApp(App).use(createPinia()).use(router).mount("#app");
