@@ -38,6 +38,7 @@ rooms:
     temp_sensor: sensor.wireless_temperature_sensor_x_temperature
     media_player: media_player.apple_tv
     climate: climate.wireless_temperature_sensor_x
+    presence_sensor: binary_sensor.presence_sensor_occupancy
 
   - id: kitchen
     label: Kitchen
@@ -51,6 +52,7 @@ rooms:
       - light.kitchen_light
       - light.kitchen_light_2
     temp_sensor: sensor.kitchen_valve_local_temperature
+    presence_sensor: binary_sensor.kitchen_motion_sensor_occupancy
 
   - id: hallway
     label: Hallway
@@ -60,6 +62,7 @@ rooms:
     active: true
     primary_light: light.hallway_lights
     temp_sensor: sensor.hallway_thermometer_temperature
+    presence_sensor: binary_sensor.hallway_sensor_occupancy
 
   - id: toilet
     label: Toilet
@@ -67,6 +70,7 @@ rooms:
     icon: wc
     hue: 190
     primary_light: light.toilet
+    presence_sensor: binary_sensor.toilet_sensor_occupancy
 
   - id: bathroom
     label: Bathroom
