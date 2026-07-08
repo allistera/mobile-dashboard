@@ -46,6 +46,9 @@ export default defineConfig({
       injectRegister: "inline",
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico}"],
+        // hls.js is lazy-loaded only when a camera stream opens, and streams
+        // need the network anyway — don't make every install pre-download it
+        globIgnores: ["**/hls*.js"],
       },
       manifest: {
         name: "Smart Home Dashboard",
