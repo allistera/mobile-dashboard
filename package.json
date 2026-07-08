@@ -8,6 +8,7 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
+    "test": "vp test run",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "format": "vp fmt src",
