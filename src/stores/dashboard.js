@@ -9,6 +9,7 @@ import {
   resolveImageUrl,
 } from "../services/homeAssistant.js";
 import { onLiveConnect, onStateChange } from "../services/haLive.js";
+import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
 
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityCameras, securityZones } from "../data/securitySpec.js";
@@ -454,6 +455,9 @@ export const useDashboardStore = defineStore("dashboard", {
       const service = ALARM_MODE_TO_SERVICE[mode];
       this.securityMode = mode;
       if (!service) return;
+      // arming is a user gesture — the moment browsers allow asking for the
+      // notification permission that security alerts need
+      if (mode !== "Off") ensureNotifyPermission();
       this.securityState = mode === "Off" ? "disarmed" : "arming";
       alarmEditedAt = Date.now();
       callService("alarm_control_panel", service, { entity_id: ALARM_ENTITY }).catch(() => {
@@ -535,6 +539,9 @@ export const useDashboardStore = defineStore("dashboard", {
         case MEDIA_ENTITY:
           return this.fetchMedia(mini);
         case ALARM_ENTITY:
+          if (state.state === "triggered" && this.securityState !== "triggered") {
+            securityAlert("Alarm triggered", "The security system has been triggered.");
+          }
           this.fetchAlarm(mini);
           this.fetchActivity(); // arm/disarm/trigger shows up in the timeline
           return;
@@ -548,6 +555,18 @@ export const useDashboardStore = defineStore("dashboard", {
       }
       const zone = this.zones.find((z) => z.sensors.includes(entityId));
       if (zone) {
+        // a zone opening while the system is armed (or during the entry
+        // delay) is worth an immediate heads-up on this device
+        const armed =
+          this.securityState.startsWith("armed") ||
+          this.securityState === "pending" ||
+          this.securityState === "triggered";
+        if (armed && !zone.open && ACTIVE_STATES.has(state.state)) {
+          securityAlert(
+            `${zone.name} ${zone.statOn.toLowerCase()}`,
+            "The security system is armed.",
+          );
+        }
         this.fetchZone(zone.id);
         this.fetchActivity(); // opened/closed shows up in the timeline
         return;
