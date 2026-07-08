@@ -11,6 +11,8 @@ import {
   resolveImageUrl,
 } from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
+import PresenceBanner from "../components/PresenceBanner.jsx";
+import RoomMediaCard from "../components/RoomMediaCard.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
 
@@ -512,43 +514,10 @@ export default defineComponent({
           <div class="sheet">
             {/* presence detection info bar */}
             {room.value.presenceSensor && (
-              <div
-                class="presence-banner"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  padding: "12px 16px",
-                  borderRadius: "16px",
-                  background: presenceDetected.value
-                    ? "oklch(0.25 0.07 150 / 0.15)"
-                    : "var(--accent-tint2)",
-                  border: `1px solid ${
-                    presenceDetected.value ? "oklch(0.72 0.15 150 / 0.3)" : "var(--card-border)"
-                  }`,
-                  boxShadow: presenceDetected.value
-                    ? "0 0 10px oklch(0.72 0.15 150 / 0.1)"
-                    : "var(--shadow-soft)",
-                  marginTop: "-4px",
-                  marginBottom: "12px",
-                }}
-              >
-                <div
-                  style={{
-                    width: "8px",
-                    height: "8px",
-                    borderRadius: "50%",
-                    background: presenceDetected.value ? "oklch(0.72 0.15 150)" : "var(--muted3)",
-                    boxShadow: presenceDetected.value ? "0 0 6px oklch(0.72 0.15 150)" : "none",
-                  }}
-                />
-                <span style="font-size: 13.5px; font-weight: 600; color: var(--ink-card);">
-                  {presenceDetected.value ? "Presence detected" : "No presence detected"}
-                </span>
-                <span style="margin-left: auto; font-size: 11.5px; color: var(--muted2);">
-                  {presenceSensorName.value}
-                </span>
-              </div>
+              <PresenceBanner
+                detected={presenceDetected.value}
+                sensorName={presenceSensorName.value}
+              />
             )}
 
             {/* dial — drag around the ring to set the primary light */}
@@ -618,49 +587,13 @@ export default defineComponent({
 
             {/* media — only rooms with a media_player in rooms.yaml */}
             {room.value.mediaPlayer && (
-              <div class="media-card" style="margin-bottom: 12px;">
-                <div
-                  class="thumb"
-                  style={`width:50px;height:50px;border-radius:13px;display:grid;place-items:center;overflow:hidden;${
-                    media.value.art
-                      ? ""
-                      : "background:repeating-linear-gradient(45deg,oklch(0.78 0.04 320) 0 8px,oklch(0.72 0.06 318) 8px 16px)"
-                  }`}
-                >
-                  {media.value.art ? (
-                    <img
-                      src={media.value.art}
-                      alt=""
-                      style="width:100%;height:100%;object-fit:cover"
-                    />
-                  ) : (
-                    <span style="font-family:ui-monospace,monospace;font-size:8px;color:#fff;opacity:.85">
-                      art
-                    </span>
-                  )}
-                </div>
-                <div class="meta" style="flex:1;min-width:0">
-                  <div
-                    class="t"
-                    style="font-size:14px;font-weight:600;color:var(--ink-card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
-                  >
-                    {media.value.title}
-                  </div>
-                  <div class="s" style="font-size:12px;color:var(--muted2);margin-top:1px">
-                    {media.value.source || room.value.name}
-                  </div>
-                </div>
-                <div class="media-ctrls">
-                  <button
-                    type="button"
-                    class="playbtn"
-                    aria-label="Play or pause"
-                    onClick={toggleRoomMedia}
-                  >
-                    <Icon name={media.value.playing ? "pause" : "play_arrow"} fill />
-                  </button>
-                </div>
-              </div>
+              <RoomMediaCard
+                title={media.value.title}
+                source={media.value.source || room.value.name}
+                art={media.value.art}
+                playing={media.value.playing}
+                onToggle={toggleRoomMedia}
+              />
             )}
 
             {/* lights group — the room's secondary_lights from rooms.yaml */}
