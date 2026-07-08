@@ -10,6 +10,7 @@ import {
   fetchStatesMap,
   resolveImageUrl,
 } from "../services/homeAssistant.js";
+import { onStateChange } from "../services/haLive.js";
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
 import RoomMediaCard from "../components/RoomMediaCard.jsx";
@@ -196,7 +197,19 @@ export default defineComponent({
       };
       refresh();
       const timer = setInterval(refresh, DIAL_POLL_MS);
-      onUnmounted(() => clearInterval(timer));
+      // live push: feed each event through the same refreshers as a
+      // single-entity map — entities the map lacks just keep their values
+      const unsubscribe = onStateChange((entityId, state) => {
+        const mini = { [entityId]: state };
+        refreshDial(mini);
+        refreshSecondary(mini);
+        refreshMedia(mini);
+        refreshPresence(mini);
+      });
+      onUnmounted(() => {
+        clearInterval(timer);
+        unsubscribe();
+      });
     });
 
     /* Convert a pointer position to a % along the dial's coloured arc. */

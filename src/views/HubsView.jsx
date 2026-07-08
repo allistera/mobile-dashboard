@@ -1,6 +1,7 @@
 import { defineComponent, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
+import { restartLive } from "../services/haLive.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = "\u00A0"; // non-breaking space; reserves the eyebrow line height
@@ -67,6 +68,7 @@ export default defineComponent({
         // verified — safe to persist
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ url: base, token: key }));
         saved.value = true;
+        restartLive(); // reconnect the live push with the new URL/token
       } catch (err) {
         // A failed fetch (bad URL, host down, CORS, mixed content) rejects as
         // a TypeError with no useful status, so give an actionable message.

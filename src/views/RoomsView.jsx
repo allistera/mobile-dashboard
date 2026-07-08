@@ -3,6 +3,7 @@ import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { rooms } from "../data/rooms.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
+import { onStateChange } from "../services/haLive.js";
 import Icon from "../components/Icon.jsx";
 
 const filters = [
@@ -33,7 +34,14 @@ export default defineComponent({
       };
       refresh();
       const timer = setInterval(refresh, 30000);
-      onUnmounted(() => clearInterval(timer));
+      // live push keeps the grid's status dots current between polls
+      const unsubscribe = onStateChange((entityId, state) => {
+        haStates.value[entityId] = state;
+      });
+      onUnmounted(() => {
+        clearInterval(timer);
+        unsubscribe();
+      });
     });
 
     const isRoomActive = (roomObj) => {

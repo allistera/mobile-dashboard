@@ -4,9 +4,11 @@ import {
   callService,
   fetchHistory,
   fetchState,
+  fetchStatesMap,
   readValue,
   resolveImageUrl,
 } from "../services/homeAssistant.js";
+import { onLiveConnect, onStateChange } from "../services/haLive.js";
 
 import { homeDisplay, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityCameras, securityZones } from "../data/securitySpec.js";
@@ -85,19 +87,11 @@ let activityBusy = false; // skip a poll if the previous history fetch is slow
 const TILE_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 const tileEditedAt = {}; // tile id → timestamp of the last local edit
 
-// Per-chip timers for polling a running script until it finishes. The watch
-// generation invalidates in-flight checks when the user stops a script, so a
-// response that raced the stop can't re-light the chip or re-arm the timer.
-const scriptTimers = {};
-const scriptWatchGen = {}; // chip id → generation of the active watcher
-const SCRIPT_POLL_MS = 1000; // fast checks while a script just started
-const SCRIPT_START_MS = 800; // grace before the first check (let HA flip to "on")
-const SCRIPT_FAST_WINDOW_MS = 60000; // after a minute, slow the checks down…
-const SCRIPT_SLOW_POLL_MS = 5000;
-const SCRIPT_WATCH_MAX_MS = 5 * 60000; // …and stop entirely for marathon scripts
 // Default selected chip = the first scene-type chip (script chips only light up
 // while running, so they can't be the default selection).
 const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
+
+let liveWired = false; // connectLive() runs once per app load
 
 /* Central interactive state for the dashboard. Static layout/content lives in
    the views and src/data; anything the user can toggle or step lives here so
@@ -288,31 +282,21 @@ export const useDashboardStore = defineStore("dashboard", {
       });
     },
     /* Tap a scene chip. A `scene` chip runs scene.turn_on and becomes the
-       selected (highlighted) scene; a `script` chip runs script.turn_on and
-       stays highlighted while the script is running (watchScript clears it when
-       the script entity returns to "off"). Tapping a script chip that's already
-       running stops it (script.turn_off) instead of starting another run. With
-       no entity configured it just selects locally (design fallback). */
+       selected (highlighted) scene; a `script` chip toggles: run it, or stop
+       it if it's already running. The chip stays highlighted while the script
+       runs — the live push (or the Home screen's 30s poll as fallback) clears
+       it when the script entity returns to "off". With no entity configured
+       it just selects locally (design fallback). */
     activateScene(id) {
       const action = homeChips.find((chip) => chip.id === id) ?? {};
       if (action.domain === "script" && action.entity) {
-        if (this.runningScenes[id]) {
-          // already running → stop it (bump the generation so an in-flight
-          // check that resolves after this can't re-light the chip)
-          this.runningScenes[id] = false;
-          scriptWatchGen[id] = (scriptWatchGen[id] ?? 0) + 1;
-          clearTimeout(scriptTimers[id]);
-          callService("script", "turn_off", { entity_id: action.entity }).catch(() => {
-            this.runningScenes[id] = true; // stop failed — it's still running
-            this.watchScript(id, action.entity); // resume watching for the real end
-          });
-          return;
-        }
-        this.runningScenes[id] = true; // optimistic until the poll confirms
-        callService("script", "turn_on", { entity_id: action.entity }).catch(() => {
-          this.runningScenes[id] = false;
+        const wasRunning = Boolean(this.runningScenes[id]);
+        this.runningScenes[id] = !wasRunning; // optimistic until HA confirms
+        callService("script", wasRunning ? "turn_off" : "turn_on", {
+          entity_id: action.entity,
+        }).catch(() => {
+          this.runningScenes[id] = wasRunning; // write failed — put it back
         });
-        this.watchScript(id, action.entity);
         return;
       }
       this.scene = id; // scene chip (or unconfigured) → selected highlight
@@ -321,36 +305,6 @@ export const useDashboardStore = defineStore("dashboard", {
           // write failed (offline / rejected) — selection highlight still holds
         });
       }
-    },
-    /* Poll a script entity until it stops running, keeping its chip active.
-       Checks are fast for the first minute, then ease off; a marathon script
-       stops being watched after a few minutes (the Home screen's 30s
-       fetchSceneStates poll keeps its chip truthful from there), so this
-       module-level loop can't hammer HA forever from other screens. */
-    watchScript(id, entity) {
-      const gen = (scriptWatchGen[id] = (scriptWatchGen[id] ?? 0) + 1);
-      const startedAt = Date.now();
-      clearTimeout(scriptTimers[id]);
-      const check = async () => {
-        try {
-          const state = await fetchState(entity);
-          if (scriptWatchGen[id] !== gen) return; // superseded / stopped
-          const running = state.state === "on";
-          this.runningScenes[id] = running;
-          if (!running) return;
-          const age = Date.now() - startedAt;
-          if (age > SCRIPT_WATCH_MAX_MS) return;
-          scriptTimers[id] = setTimeout(
-            check,
-            age > SCRIPT_FAST_WINDOW_MS ? SCRIPT_SLOW_POLL_MS : SCRIPT_POLL_MS,
-          );
-        } catch {
-          if (scriptWatchGen[id] === gen) {
-            this.runningScenes[id] = false; // can't reach HA — stop showing active
-          }
-        }
-      };
-      scriptTimers[id] = setTimeout(check, SCRIPT_START_MS);
     },
     /* Refresh which script chips are currently running (catches scripts started
        elsewhere); scene chips have no running state. */
@@ -539,6 +493,68 @@ export const useDashboardStore = defineStore("dashboard", {
         .catch(() => {
           // write failed (offline / rejected) — the next poll reconciles
         });
+    },
+    /* Start the live push connection (App.jsx calls this once on mount).
+       Pushed state_changed events land in the same fetch actions the polls
+       use; each (re)connect does a full refresh to catch changes that
+       happened while the socket was down. The views' 30s polls stay as the
+       initial load + offline fallback. */
+    connectLive() {
+      if (liveWired) return;
+      liveWired = true;
+      onStateChange((entityId, state) => this.applyStateChange(entityId, state));
+      onLiveConnect(async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        if (!map) return;
+        this.fetchCurrentTemp(map);
+        this.fetchSetTemp(map);
+        this.fetchClimateStatus(map);
+        this.fetchMedia(map);
+        this.refreshTiles(map);
+        this.fetchSceneStates(map);
+        this.fetchAlarm(map);
+        this.refreshZones(map);
+        this.fetchCameras(map);
+        this.fetchActivity();
+      });
+    },
+    /* Route one pushed state change to whatever it feeds. A single-entity map
+       reuses the fetch actions unchanged — entities the action also reads but
+       that aren't in the map just keep their current values (stateOf rejects,
+       the action catches). Zones re-read over REST instead: a zone can watch
+       several sensors and needs all of them to decide open/closed. */
+    applyStateChange(entityId, state) {
+      const mini = { [entityId]: state };
+      switch (entityId) {
+        case CURRENT_TEMP_ENTITY:
+          return this.fetchCurrentTemp(mini);
+        case SET_TEMP_ENTITY:
+          return this.fetchSetTemp(mini);
+        case CLIMATE_STATUS_ENTITY:
+          return this.fetchClimateStatus(mini);
+        case MEDIA_ENTITY:
+          return this.fetchMedia(mini);
+        case ALARM_ENTITY:
+          this.fetchAlarm(mini);
+          this.fetchActivity(); // arm/disarm/trigger shows up in the timeline
+          return;
+      }
+      const tile = this.tiles.find((t) => t.entity === entityId);
+      if (tile) return this.fetchTile(tile.id, mini);
+      const chip = homeChips.find((c) => c.domain === "script" && c.entity === entityId);
+      if (chip) {
+        this.runningScenes[chip.id] = state.state === "on";
+        return;
+      }
+      const zone = this.zones.find((z) => z.sensors.includes(entityId));
+      if (zone) {
+        this.fetchZone(zone.id);
+        this.fetchActivity(); // opened/closed shows up in the timeline
+        return;
+      }
+      if (this.cameras.some((camera) => camera.entity === entityId)) {
+        this.fetchCameras(mini);
+      }
     },
   },
 });
