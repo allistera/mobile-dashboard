@@ -1,7 +1,8 @@
-import { defineComponent, ref } from "vue";
+import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
+import { fetchStatesMap } from "../services/homeAssistant.js";
 
 const sections = [
   {
@@ -42,6 +43,22 @@ export default defineComponent({
         localStorage.setItem("theme", "light");
       }
     };
+
+    const isHubConnected = ref(null);
+    const checkConnection = async () => {
+      try {
+        await fetchStatesMap();
+        isHubConnected.value = true;
+      } catch {
+        isHubConnected.value = false;
+      }
+    };
+
+    onMounted(() => {
+      checkConnection();
+      const timer = setInterval(checkConnection, 10000);
+      onUnmounted(() => clearInterval(timer));
+    });
 
     const renderRow = (row) => {
       if (row.id === "dark_mode") {
@@ -100,6 +117,20 @@ export default defineComponent({
             <Icon name={row.icon} fill />
           </div>
           <div class="lbl">{row.label}</div>
+          {row.id === "hubs" && isHubConnected.value !== null && (
+            <div
+              style={{
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                background: isHubConnected.value ? "oklch(0.72 0.15 150)" : "oklch(0.65 0.15 40)",
+                boxShadow: isHubConnected.value
+                  ? "0 0 6px oklch(0.72 0.15 150)"
+                  : "0 0 6px oklch(0.65 0.15 40)",
+                marginRight: "4px",
+              }}
+            ></div>
+          )}
           <div class="chev">
             <Icon name="chevron_right" />
           </div>
