@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import {
+  ACTIVE_STATES,
   callService,
   fetchHistory,
   fetchState,
@@ -66,8 +67,8 @@ const ALARM_MODE_TO_SERVICE = {
 
 /* Zone cards are data-driven from the `zones:` list in security.yaml (see
    securityZones / src/data/securitySpec.js). A zone whose sensor reports an
-   "open" state gets the alert icon + warn pill; anything else reads as secure. */
-const ZONE_OPEN_STATES = new Set(["on", "open", "unlocked"]);
+   active state (ACTIVE_STATES) gets the alert icon + warn pill; anything else
+   reads as secure. */
 
 /* Recent-activity timeline: state changes over the last day for the alarm
    panel + every zone sensor (derived from the YAML, so new zones show up
@@ -174,27 +175,14 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep the current value
       }
     },
-    /* Step the target temperature by one helper-step in `direction` (+1/-1),
-       optimistically, then push it to HA. Bounds + step come from the helper. */
+    /* Step the target temperature by one helper-step in `direction` (+1/-1). */
     nudgeTemp(direction) {
-      const step = this.setTempStep || 1;
-      const next = Math.min(
-        this.setTempMax,
-        Math.max(this.setTempMin, this.setTemp + direction * step),
-      );
-      // snap to the step grid and trim float drift (e.g. 21 + 0.5 → "21.5"),
-      // then re-clamp — a max that's off the step grid must win over the snap
-      const snapped = Number((Math.round(next / step) * step).toFixed(2));
-      this.setTemp = Math.min(this.setTempMax, Math.max(this.setTempMin, snapped));
-      setTempEditedAt = Date.now();
-      callService("input_number", "set_value", {
-        entity_id: SET_TEMP_ENTITY,
-        value: this.setTemp,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
-      });
+      this.setClimateTemp(this.setTemp + direction * (this.setTempStep || 0.5));
     },
-    /* Set the target temperature directly (from the radial dial drag) and sync to HA. */
+    /* Set the target temperature (from the stepper or the radial dial drag),
+       optimistically, then push it to HA. Bounds + step come from the helper:
+       snap to the step grid and trim float drift (e.g. 21 + 0.5 → "21.5"),
+       then re-clamp — a max that's off the step grid must win over the snap. */
     setClimateTemp(targetValue) {
       const step = this.setTempStep || 0.5;
       const next = Math.min(this.setTempMax, Math.max(this.setTempMin, targetValue));
@@ -445,7 +433,7 @@ export const useDashboardStore = defineStore("dashboard", {
               key = "alarm";
             } else {
               const zone = zoneBySensor[entityId];
-              const open = ZONE_OPEN_STATES.has(state);
+              const open = ACTIVE_STATES.has(state);
               title = `${zone.name} ${(open ? zone.statOn : zone.statOff).toLowerCase()}`;
               warn = open;
               key = zone.id;
@@ -502,7 +490,7 @@ export const useDashboardStore = defineStore("dashboard", {
         .map((result) => result.value.state)
         .filter((state) => state !== "unavailable" && state !== "unknown");
       if (!states.length) return; // offline / all unavailable — keep current values
-      zone.open = states.some((state) => ZONE_OPEN_STATES.has(state));
+      zone.open = states.some((state) => ACTIVE_STATES.has(state));
       zone.status = zone.open ? zone.statOn : zone.statOff;
     },
     /* Tap a segment: optimistically select it, then arm/disarm Alarmo through

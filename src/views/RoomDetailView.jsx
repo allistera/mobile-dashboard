@@ -4,6 +4,7 @@ import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom, rooms } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import {
+  ACTIVE_STATES,
   callService,
   fetchState,
   fetchStatesMap,
@@ -403,9 +404,7 @@ export default defineComponent({
       if (!room.value.presenceSensor) return;
       try {
         const state = await stateFrom(map, room.value.presenceSensor);
-        presenceDetected.value = ["on", "open", "detected", "home", "occupied"].includes(
-          state.state,
-        );
+        presenceDetected.value = ACTIVE_STATES.has(state.state);
         presenceSensorName.value = state.attributes?.friendly_name ?? "Presence Detection";
       } catch {
         // not connected / offline

@@ -207,6 +207,12 @@ export function resolveImageUrl(path) {
   return `${config.url}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
+/* Binary-ish sensor states that read as "active": a security zone counts as
+   open/insecure, a presence sensor as occupied. One shared set so the two
+   notions can't drift apart (door/window/lock sensors only ever report the
+   first three; presence/occupancy sensors the rest). */
+export const ACTIVE_STATES = new Set(["on", "open", "unlocked", "detected", "home", "occupied"]);
+
 /* Resolve a home.yaml `value:` path against a fetched state object:
    "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */
 export function readValue(stateObj, path = "state") {
