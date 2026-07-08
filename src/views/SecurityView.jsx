@@ -1,10 +1,11 @@
-import { computed, defineComponent, onMounted, onUnmounted, ref } from "vue";
+import { computed, defineComponent, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
 import {
   callService,
   fetchState,
   fetchStatesMap,
   resolveImageUrl,
+  wsCommands,
 } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
 import Icon from "../components/Icon.jsx";
@@ -105,10 +106,75 @@ export default defineComponent({
     });
 
     // Fullscreen live-feed viewer, opened from a wired camera tile's expand
-    // icon. The MJPEG stream URL (/api/camera_proxy_stream) needs a fresh
-    // access token, so fetch the camera's state at open time; until it
-    // arrives (or if HA is unreachable) show the tile's last still instead.
-    const viewer = ref(null); // { name, src } | null
+    // icon. Preferred feed is proper HLS video (camera/stream over the WS
+    // API), played natively on Safari/iOS or through hls.js elsewhere. When
+    // the camera has no stream source (or HA can't start one) it falls back
+    // to the MJPEG proxy, whose URL needs a fresh access token from the
+    // camera's state; until either arrives show the tile's last still.
+    const viewer = ref(null); // { name, src, video } | null
+    const videoEl = ref(null);
+    let hlsPlayer = null; // hls.js instance (non-Safari), torn down on close
+
+    const stopHls = () => {
+      if (hlsPlayer) {
+        hlsPlayer.destroy();
+        hlsPlayer = null;
+      }
+      if (videoEl.value) videoEl.value.removeAttribute("src");
+    };
+
+    /* Point the <video> at an HLS playlist: natively where supported (iOS /
+       macOS Safari), otherwise through hls.js (lazy-loaded — it only ships
+       to browsers that open a stream). Fatal playback errors drop the viewer
+       back to the MJPEG path. */
+    const playHls = async (cam, url) => {
+      await nextTick(); // let the <video> mount
+      const video = videoEl.value;
+      if (!video || viewer.value?.name !== cam.name) return;
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+        video.play().catch(() => {
+          // autoplay refused — the user can tap the native controls
+        });
+        return;
+      }
+      const { default: Hls } = await import("hls.js");
+      if (!Hls.isSupported() || viewer.value?.name !== cam.name) {
+        openMjpeg(cam);
+        return;
+      }
+      hlsPlayer = new Hls();
+      hlsPlayer.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          stopHls();
+          openMjpeg(cam);
+        }
+      });
+      hlsPlayer.loadSource(url);
+      hlsPlayer.attachMedia(video);
+      video.play().catch(() => {
+        // autoplay refused — the user can tap the native controls
+      });
+    };
+
+    /* MJPEG fallback: swap the still for the multipart proxy stream. */
+    const openMjpeg = async (cam) => {
+      if (viewer.value?.name !== cam.name) return;
+      viewer.value = { name: cam.name, src: cam.img, video: false };
+      try {
+        const state = await fetchState(cam.entity);
+        const token = state.attributes?.access_token;
+        if (token && viewer.value?.name === cam.name && !viewer.value.video) {
+          viewer.value = {
+            name: cam.name,
+            src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${token}`),
+            video: false,
+          };
+        }
+      } catch {
+        // not connected / offline — keep showing the still
+      }
+    };
     const activeActions = ref([]);
     const actionStates = ref({});
     let actionsTimer = null;
@@ -144,19 +210,18 @@ export default defineComponent({
       if (actionsTimer) clearInterval(actionsTimer);
       actionsTimer = setInterval(loadActionStates, 4000);
 
-      viewer.value = { name: cam.name, src: cam.img };
+      viewer.value = { name: cam.name, src: cam.img, video: false };
       try {
-        const state = await fetchState(cam.entity);
-        const token = state.attributes?.access_token;
-        if (token && viewer.value?.name === cam.name) {
-          viewer.value = {
-            name: cam.name,
-            src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${token}`),
-          };
+        const [stream] = await wsCommands([{ type: "camera/stream", entity_id: cam.entity }]);
+        if (stream?.url && viewer.value?.name === cam.name) {
+          viewer.value = { name: cam.name, src: cam.img, video: true };
+          playHls(cam, resolveImageUrl(stream.url));
+          return;
         }
       } catch {
-        // not connected / offline — keep showing the still
+        // no stream source / WS unreachable — fall through to MJPEG
       }
+      openMjpeg(cam);
     };
 
     const toggleAction = (action) => {
@@ -185,6 +250,7 @@ export default defineComponent({
     const streamImg = ref(null);
     const closeViewer = () => {
       if (streamImg.value) streamImg.value.src = "";
+      stopHls();
       viewer.value = null;
       activeActions.value = [];
       if (actionsTimer) {
@@ -360,17 +426,30 @@ export default defineComponent({
                 <Icon name="close" />
               </button>
             </div>
-            <img
-              ref={streamImg}
-              class="cv-feed"
-              src={viewer.value.src}
-              alt={`${viewer.value.name} live feed`}
-              onClick={(event) => event.stopPropagation()}
-              onError={(event) => {
-                // stale still token / dropped stream — blank instead of a broken glyph
-                if (event.target.getAttribute("src")) event.target.removeAttribute("src");
-              }}
-            />
+            {viewer.value.video ? (
+              <video
+                ref={videoEl}
+                class="cv-feed"
+                autoplay
+                muted
+                playsinline
+                controls={false}
+                poster={viewer.value.src || undefined}
+                onClick={(event) => event.stopPropagation()}
+              />
+            ) : (
+              <img
+                ref={streamImg}
+                class="cv-feed"
+                src={viewer.value.src}
+                alt={`${viewer.value.name} live feed`}
+                onClick={(event) => event.stopPropagation()}
+                onError={(event) => {
+                  // stale still token / dropped stream — blank instead of a broken glyph
+                  if (event.target.getAttribute("src")) event.target.removeAttribute("src");
+                }}
+              />
+            )}
 
             {/* Direct action overlays */}
             {activeActions.value.length > 0 && (
