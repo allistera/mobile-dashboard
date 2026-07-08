@@ -19,6 +19,7 @@ const sections = [
     rows: [
       { id: "hubs", icon: "hub", label: "Connected hubs", to: "/hubs" },
       { id: "integrations", icon: "extension", label: "Integrations", to: "/integrations" },
+      { id: "energy", icon: "electric_meter", label: "Energy", to: "/energy" },
       { id: "events", icon: "bolt", label: "Events", to: "/events" },
       { id: "automations", icon: "tune", label: "Automations", to: "/automations" },
     ],

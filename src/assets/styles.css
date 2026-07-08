@@ -1374,6 +1374,71 @@ body {
   gap: 12px;
 }
 
+/* energy page */
+.energy-hero {
+  border-radius: 22px;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-soft);
+  margin-bottom: 14px;
+}
+.energy-hero .big {
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--ink-card);
+}
+.energy-hero .cap {
+  font-size: 12.5px;
+  color: var(--muted2);
+  margin-top: 2px;
+}
+.energy-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.energy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-soft);
+}
+.energy-row .ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--tile-mute);
+  color: var(--accent-deep);
+  flex-shrink: 0;
+}
+.energy-row .nm {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-card);
+  flex: 1;
+  min-width: 0;
+}
+.energy-row .vals {
+  text-align: right;
+}
+.energy-row .vals .w {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-card);
+}
+.energy-row .vals .kwh {
+  font-size: 11.5px;
+  color: var(--muted2);
+  margin-top: 1px;
+}
+
 /* bottom action bar */
 .actionbar {
   padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px));

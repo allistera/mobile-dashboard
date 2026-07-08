@@ -1,0 +1,33 @@
+page: Energy
+route: /energy
+component: src/views/EnergyView.jsx
+description: >-
+  Live power draw and today's consumption for every monitored device — all data-driven from the energy_* elements below.
+
+elements:
+  # Every `energy_*` element becomes a device row, in file order
+  # (src/data/energySpec.js) — add a monitored plug here and the app picks it
+  # up, no code changes. Per device: label (row title), icon (Material Symbol
+  # name), power (the W sensor — live draw, summed into the hero total) and
+  # optional energy (a total-increasing kWh sensor; "today" is derived from
+  # its history since midnight).
+  - id: energy_fan
+    label: Fan
+    icon: mode_fan
+    power: sensor.fan_power
+    energy: sensor.fan_energy
+
+  - id: energy_smart_plug
+    label: Smart Plug
+    icon: outlet
+    power: sensor.smart_plug_power
+    energy: sensor.smart_plug_energy
+
+  - id: energy_network
+    label: Network (UDM SE)
+    icon: router
+    power: sensor.udm_se_colliery_lane_81_100_211_55_power
+
+# Local / static design content — NOT Home Assistant state:
+not_state_backed:
+  - Hero caption ("right now · N devices") — derived from the element count.
