@@ -1,6 +1,11 @@
 import { computed, defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
-import { fetchState, fetchStatesMap, resolveImageUrl } from "../services/homeAssistant.js";
+import {
+  callService,
+  fetchState,
+  fetchStatesMap,
+  resolveImageUrl,
+} from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
 import Icon from "../components/Icon.jsx";
 
@@ -25,6 +30,48 @@ function relativeTime(when) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
+// Camera specific direct actions mapping
+const CAMERA_ACTIONS = {
+  cameras_front_door: [
+    {
+      entity: "lock.front_door",
+      name: "Front Door",
+      icon: "lock",
+      domain: "lock",
+    },
+    {
+      entity: "light.hallway_lights",
+      name: "Porch Light",
+      icon: "lightbulb",
+      domain: "light",
+    },
+  ],
+  cameras_front_road: [
+    {
+      entity: "lock.front_door",
+      name: "Front Door",
+      icon: "lock",
+      domain: "lock",
+    },
+  ],
+  cameras_front_garden: [
+    {
+      entity: "light.hallway_lights",
+      name: "Driveway Light",
+      icon: "lightbulb",
+      domain: "light",
+    },
+  ],
+  cameras_back_garden: [
+    {
+      entity: "light.living_room",
+      name: "Garden Light",
+      icon: "lightbulb",
+      domain: "light",
+    },
+  ],
+};
+
 export default defineComponent({
   name: "SecurityView",
   setup() {
@@ -33,9 +80,9 @@ export default defineComponent({
     // Keep the armed hero + segmented control in sync with Alarmo, the zone
     // cards in sync with their sensors, and the camera stills fresh — all fed
     // by one shared /api/states dump per poll. On a security screen a silent
-    // failure is dangerous, so the header tracks staleness explicitly.
-    const syncedAt = ref(null); // Date of the last successful refresh
+    // background refresh runs every 30s.
     const offline = ref(false);
+    const syncedAt = ref(null);
     onMounted(() => {
       const refresh = async () => {
         const map = await fetchStatesMap().catch(() => null);
@@ -62,8 +109,41 @@ export default defineComponent({
     // access token, so fetch the camera's state at open time; until it
     // arrives (or if HA is unreachable) show the tile's last still instead.
     const viewer = ref(null); // { name, src } | null
+    const activeActions = ref([]);
+    const actionStates = ref({});
+    let actionsTimer = null;
+
+    const loadActionStates = async () => {
+      if (!activeActions.value.length) return;
+      const promises = activeActions.value.map(async (action) => {
+        try {
+          const state = await fetchState(action.entity);
+          actionStates.value[action.entity] = {
+            state: state.state,
+            name: state.attributes?.friendly_name ?? action.name,
+          };
+        } catch {
+          // offline fallback
+          if (actionStates.value[action.entity] === undefined) {
+            actionStates.value[action.entity] = {
+              state: action.domain === "lock" ? "locked" : "off",
+              name: action.name,
+            };
+          }
+        }
+      });
+      await Promise.all(promises);
+    };
+
     const openCamera = async (cam) => {
       if (!cam.entity) return; // placeholder tile — no feed to open
+      activeActions.value = CAMERA_ACTIONS[cam.id] || [];
+      actionStates.value = {};
+
+      loadActionStates();
+      if (actionsTimer) clearInterval(actionsTimer);
+      actionsTimer = setInterval(loadActionStates, 4000);
+
       viewer.value = { name: cam.name, src: cam.img };
       try {
         const state = await fetchState(cam.entity);
@@ -78,12 +158,39 @@ export default defineComponent({
         // not connected / offline — keep showing the still
       }
     };
+
+    const toggleAction = (action) => {
+      const current = actionStates.value[action.entity];
+      if (!current) return;
+
+      if (action.domain === "lock") {
+        const nextState = current.state === "locked" ? "unlocked" : "locked";
+        current.state = nextState;
+        callService("lock", nextState === "locked" ? "lock" : "unlock", {
+          entity_id: action.entity,
+        }).catch(() => {});
+      } else if (action.domain === "light") {
+        const nextState = current.state === "on" ? "off" : "on";
+        current.state = nextState;
+        callService("light", nextState === "on" ? "turn_on" : "turn_off", {
+          entity_id: action.entity,
+        }).catch(() => {});
+      }
+
+      setTimeout(loadActionStates, 1000);
+    };
+
     // Clearing src before unmount makes the browser drop the MJPEG connection
     // — removing the node alone can leave the multipart stream open.
     const streamImg = ref(null);
     const closeViewer = () => {
       if (streamImg.value) streamImg.value.src = "";
       viewer.value = null;
+      activeActions.value = [];
+      if (actionsTimer) {
+        clearInterval(actionsTimer);
+        actionsTimer = null;
+      }
     };
     onUnmounted(closeViewer);
     useEscape(closeViewer);
@@ -264,6 +371,47 @@ export default defineComponent({
                 if (event.target.getAttribute("src")) event.target.removeAttribute("src");
               }}
             />
+
+            {/* Direct action overlays */}
+            {activeActions.value.length > 0 && (
+              <div class="cv-actions" onClick={(event) => event.stopPropagation()}>
+                {activeActions.value.map((action) => {
+                  const stateObj = actionStates.value[action.entity];
+                  const isLoading = !stateObj;
+                  const isLocked = stateObj && stateObj.state === "locked";
+                  const isOn = stateObj && stateObj.state === "on";
+
+                  let label = action.name;
+                  let iconName = action.icon;
+                  let btnClass = "";
+
+                  if (action.domain === "lock") {
+                    label = isLoading ? "Loading..." : isLocked ? "Locked" : "Unlocked";
+                    iconName = isLocked ? "lock" : "lock_open";
+                    btnClass = isLocked ? "active-lock" : "";
+                  } else if (action.domain === "light") {
+                    label = isLoading ? "Loading..." : isOn ? "On" : "Off";
+                    iconName = isOn ? "lightbulb" : "lightbulb_outline";
+                    btnClass = isOn ? "active-light" : "";
+                  }
+
+                  return (
+                    <button
+                      key={action.entity}
+                      type="button"
+                      class={["cv-action-btn", btnClass]}
+                      disabled={isLoading}
+                      onClick={() => toggleAction(action)}
+                    >
+                      <Icon name={iconName} fill={isLocked || isOn} />
+                      <span>
+                        {action.name}: {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </section>
