@@ -54,9 +54,14 @@ export default defineComponent({
         if (roomObj.mediaPlayer && haStates.value[roomObj.mediaPlayer]?.state === "playing") {
           return true;
         }
-        // 4. Check climate HVAC action
-        if (roomObj.climate && haStates.value[roomObj.climate]?.state === "heat") {
-          return true;
+        // 4. Check climate HVAC action — hvac_action reports what the unit is
+        // doing right now; the entity state is just the set mode (a thermostat
+        // left in "heat" mode all winter isn't "active" while idle).
+        if (roomObj.climate) {
+          const hvacAction = haStates.value[roomObj.climate]?.attributes?.hvac_action;
+          if (hvacAction === "heating" || hvacAction === "cooling" || hvacAction === "drying") {
+            return true;
+          }
         }
         return false;
       }

@@ -110,7 +110,7 @@ export const useDashboardStore = defineStore("dashboard", {
     setTempStep: 0.5,
     scene: DEFAULT_SCENE, // selected scene chip id (scene-type chips)
     runningScenes: {}, // chip id → true while its script runs (script chips only)
-    roomFilter: "all", // all | active | favorites
+    roomFilter: "all", // all | upstairs | downstairs (floor filter on the Rooms grid)
     securityMode: "Away", // Off | Home | Away | Night (mirrors alarm_control_panel.alarmo)
     securityState: "armed_away", // raw alarm state (disarmed|armed_*|arming|pending|triggered)
     // climate hero status (climate.wireless_temperature_sensor_x)

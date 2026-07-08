@@ -73,7 +73,7 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     name: room.label ?? room.id,
     floor: room.floor ?? null,
     icon: room.icon ?? "home_rooms",
-    on, // status dot until wired to live HA area state
+    on, // design-fallback seed; RoomsView derives the live value from HA states
     // the grid card swatch shows the same scene the detail hero uses
     photo: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
     hero: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
