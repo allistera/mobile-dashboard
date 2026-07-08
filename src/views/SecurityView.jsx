@@ -130,7 +130,7 @@ export default defineComponent({
     const playHls = async (cam, url) => {
       await nextTick(); // let the <video> mount
       const video = videoEl.value;
-      if (!video || viewer.value?.name !== cam.name) return;
+      if (!video || viewer.value?.id !== cam.id) return;
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = url;
         video.play().catch(() => {
@@ -139,7 +139,7 @@ export default defineComponent({
         return;
       }
       const { default: Hls } = await import("hls.js");
-      if (!Hls.isSupported() || viewer.value?.name !== cam.name) {
+      if (!Hls.isSupported() || viewer.value?.id !== cam.id) {
         openMjpeg(cam);
         return;
       }
@@ -159,13 +159,14 @@ export default defineComponent({
 
     /* MJPEG fallback: swap the still for the multipart proxy stream. */
     const openMjpeg = async (cam) => {
-      if (viewer.value?.name !== cam.name) return;
-      viewer.value = { name: cam.name, src: cam.img, video: false };
+      if (viewer.value?.id !== cam.id) return;
+      viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
       try {
         const state = await fetchState(cam.entity);
         const token = state.attributes?.access_token;
-        if (token && viewer.value?.name === cam.name && !viewer.value.video) {
+        if (token && viewer.value?.id === cam.id && !viewer.value.video) {
           viewer.value = {
+            id: cam.id,
             name: cam.name,
             src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${token}`),
             video: false,
@@ -203,6 +204,9 @@ export default defineComponent({
 
     const openCamera = async (cam) => {
       if (!cam.entity) return; // placeholder tile — no feed to open
+      // switching cameras (swipe) — drop the previous feed first
+      stopHls();
+      if (streamImg.value) streamImg.value.src = "";
       activeActions.value = CAMERA_ACTIONS[cam.id] || [];
       actionStates.value = {};
 
@@ -210,11 +214,11 @@ export default defineComponent({
       if (actionsTimer) clearInterval(actionsTimer);
       actionsTimer = setInterval(loadActionStates, 4000);
 
-      viewer.value = { name: cam.name, src: cam.img, video: false };
+      viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
       try {
         const [stream] = await wsCommands([{ type: "camera/stream", entity_id: cam.entity }]);
-        if (stream?.url && viewer.value?.name === cam.name) {
-          viewer.value = { name: cam.name, src: cam.img, video: true };
+        if (stream?.url && viewer.value?.id === cam.id) {
+          viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: true };
           playHls(cam, resolveImageUrl(stream.url));
           return;
         }
@@ -223,6 +227,52 @@ export default defineComponent({
       }
       openMjpeg(cam);
     };
+
+    /* --- swipe between cameras in the fullscreen viewer ----------------- */
+    const wiredCameras = computed(() => store.cameras.filter((cam) => cam.entity));
+
+    /* Open the wired camera `direction` (+1/-1) away from the current one,
+       wrapping at the ends. */
+    const stepCamera = (direction) => {
+      const cams = wiredCameras.value;
+      if (!viewer.value || cams.length < 2) return;
+      const index = cams.findIndex((cam) => cam.id === viewer.value.id);
+      openCamera(cams[(index + direction + cams.length) % cams.length]);
+    };
+
+    // A horizontal drag over the viewer switches camera; anything shorter is
+    // a tap. The click that follows a swipe must not close the viewer, so
+    // note when the last swipe happened and let the backdrop ignore it.
+    let swipeFrom = null; // pointerdown position, null while not tracking
+    let swipedAt = 0;
+    const SWIPE_MIN_PX = 60;
+    const onViewerPointerDown = (event) => {
+      swipeFrom = { x: event.clientX, y: event.clientY };
+    };
+    const onViewerPointerUp = (event) => {
+      if (!swipeFrom) return;
+      const dx = event.clientX - swipeFrom.x;
+      const dy = event.clientY - swipeFrom.y;
+      swipeFrom = null;
+      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      swipedAt = Date.now();
+      stepCamera(dx < 0 ? 1 : -1); // swipe left → next camera
+    };
+    const onBackdropClick = () => {
+      if (Date.now() - swipedAt < 400) return; // that "click" was a swipe
+      closeViewer();
+    };
+
+    // arrow keys mirror the swipe on desktop
+    const onViewerKey = (event) => {
+      if (!viewer.value) return;
+      if (event.key === "ArrowRight") stepCamera(1);
+      if (event.key === "ArrowLeft") stepCamera(-1);
+    };
+    onMounted(() => {
+      window.addEventListener("keydown", onViewerKey);
+      onUnmounted(() => window.removeEventListener("keydown", onViewerKey));
+    });
 
     const toggleAction = (action) => {
       const current = actionStates.value[action.entity];
@@ -412,9 +462,16 @@ export default defineComponent({
           </div>
         </div>
 
-        {/* fullscreen live-feed viewer (tap backdrop, ✕, or Esc to close) */}
+        {/* fullscreen live-feed viewer (tap backdrop, ✕, or Esc to close;
+            swipe / arrow keys step through the wired cameras) */}
         {viewer.value && (
-          <div class="camviewer" onClick={closeViewer}>
+          <div
+            class="camviewer"
+            onClick={onBackdropClick}
+            onPointerdown={onViewerPointerDown}
+            onPointerup={onViewerPointerUp}
+            onPointercancel={() => (swipeFrom = null)}
+          >
             <div class="cv-head">
               <div>
                 <div class="cv-title">{viewer.value.name}</div>
@@ -443,12 +500,28 @@ export default defineComponent({
                 class="cv-feed"
                 src={viewer.value.src}
                 alt={`${viewer.value.name} live feed`}
+                draggable={false}
                 onClick={(event) => event.stopPropagation()}
                 onError={(event) => {
                   // stale still token / dropped stream — blank instead of a broken glyph
                   if (event.target.getAttribute("src")) event.target.removeAttribute("src");
                 }}
               />
+            )}
+
+            {/* camera position dots — tap one to jump straight to it */}
+            {wiredCameras.value.length > 1 && (
+              <div class="cv-dots" onClick={(event) => event.stopPropagation()}>
+                {wiredCameras.value.map((cam) => (
+                  <button
+                    key={cam.id}
+                    type="button"
+                    class={["cv-dot", { active: cam.id === viewer.value.id }]}
+                    aria-label={`View ${cam.name}`}
+                    onClick={() => cam.id !== viewer.value.id && openCamera(cam)}
+                  />
+                ))}
+              </div>
             )}
 
             {/* Direct action overlays */}

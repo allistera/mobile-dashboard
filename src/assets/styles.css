@@ -1658,6 +1658,29 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  /* horizontal drags are camera swipes — keep them out of the browser's hands */
+  touch-action: pan-y;
+}
+.camviewer .cv-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.camviewer .cv-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: oklch(0.97 0.005 80 / 0.35);
+  cursor: pointer;
+}
+.camviewer .cv-dot.active {
+  background: oklch(0.97 0.005 80);
 }
 .camviewer .cv-head {
   position: absolute;
