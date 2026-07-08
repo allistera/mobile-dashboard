@@ -8,6 +8,7 @@ import {
   wsCommands,
 } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
+import { stepIndex, swipeDirection } from "../services/gestures.js";
 import Icon from "../components/Icon.jsx";
 
 const modes = ["Off", "Home", "Away", "Night"];
@@ -237,7 +238,7 @@ export default defineComponent({
       const cams = wiredCameras.value;
       if (!viewer.value || cams.length < 2) return;
       const index = cams.findIndex((cam) => cam.id === viewer.value.id);
-      openCamera(cams[(index + direction + cams.length) % cams.length]);
+      openCamera(cams[stepIndex(index, direction, cams.length)]);
     };
 
     // A horizontal drag over the viewer switches camera; anything shorter is
@@ -245,18 +246,16 @@ export default defineComponent({
     // note when the last swipe happened and let the backdrop ignore it.
     let swipeFrom = null; // pointerdown position, null while not tracking
     let swipedAt = 0;
-    const SWIPE_MIN_PX = 60;
     const onViewerPointerDown = (event) => {
       swipeFrom = { x: event.clientX, y: event.clientY };
     };
     const onViewerPointerUp = (event) => {
       if (!swipeFrom) return;
-      const dx = event.clientX - swipeFrom.x;
-      const dy = event.clientY - swipeFrom.y;
+      const direction = swipeDirection(event.clientX - swipeFrom.x, event.clientY - swipeFrom.y);
       swipeFrom = null;
-      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (!direction) return;
       swipedAt = Date.now();
-      stepCamera(dx < 0 ? 1 : -1); // swipe left → next camera
+      stepCamera(direction); // swipe left → next camera
     };
     const onBackdropClick = () => {
       if (Date.now() - swipedAt < 400) return; // that "click" was a swipe
