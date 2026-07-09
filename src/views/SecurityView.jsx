@@ -382,7 +382,6 @@ export default defineComponent({
                 }
               >
                 <div class="scrim"></div>
-                <span class="feedtag">{cam.tag}</span>
                 {/* wired cameras earn the badge by streaming/recording;
                     placeholder tiles keep it as part of the design */}
                 {(cam.live || !cam.entity) && (

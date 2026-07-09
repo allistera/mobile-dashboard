@@ -1621,16 +1621,6 @@ body {
   );
 }
 
-.cam .feedtag {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-family: ui-monospace, monospace;
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.4);
-}
-
 .cam .live {
   position: absolute;
   top: 9px;

@@ -21,7 +21,6 @@ export const securityCameras = (securitySpec.elements ?? [])
     return {
       id: element.id,
       name: element.label ?? element.id,
-      tag: element.tag ?? (element.label ?? element.id).toLowerCase(),
       entity: element.entity ?? null,
       bg:
         `background:repeating-linear-gradient(45deg,` +

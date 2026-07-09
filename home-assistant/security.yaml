@@ -35,8 +35,8 @@ elements:
   # --- cameras ----------------------------------------------------------
   # Every `cameras_*` element becomes a tile in the camera grid, in file order
   # (src/data/securitySpec.js). Per camera: label (tile title), entity (the HA
-  # camera — omit for a design placeholder); optional tag (corner chip, default
-  # lowercase label) and hue (0-360, placeholder gradient colour). Wired tiles
+  # camera — omit for a design placeholder); optional hue (0-360, placeholder
+  # gradient colour). Wired tiles
   # show the camera's entity_picture still (refreshed each poll) and the LIVE
   # badge while the camera is streaming/recording.
   - id: cameras_front_road
