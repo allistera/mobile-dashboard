@@ -1,0 +1,12 @@
+{
+  "edge_count": 35,
+  "edge_file": "edges.jsonl",
+  "edge_types": ["depends_on", "implements", "mentions", "promotes", "sourced_by", "verifies"],
+  "indexes": ["indexes/by-kind.json", "indexes/by-path.json", "indexes/by-relation.json"],
+  "node_count": 30,
+  "node_file": "nodes.jsonl",
+  "node_kinds": ["decision", "note", "script", "term", "trace", "verification"],
+  "schema": "fable-harness-graph-v3",
+  "source_manifest": "../manifest.json",
+  "version": 1
+}

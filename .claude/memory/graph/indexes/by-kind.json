@@ -1,0 +1,34 @@
+{
+  "decision": ["decision:0548d67ba1700f2eaa11", "decision:f42bcd86a6b2d0719386"],
+  "note": ["1232e50a6c1e519c", "6056e2283bbf8de4"],
+  "script": [
+    "script:118474b94bcbb3f57730",
+    "script:25627765875374114da1",
+    "script:7bbbf4bc7783e17f60c7",
+    "script:8734418de31ad5a54055",
+    "script:f4f75d05ee5cc61f644f"
+  ],
+  "term": [
+    "term:area",
+    "term:category",
+    "term:claude",
+    "term:cluster",
+    "term:content",
+    "term:decisions",
+    "term:fable",
+    "term:fable-harness",
+    "term:fable-harness-install",
+    "term:harness",
+    "term:install",
+    "term:installer",
+    "term:map",
+    "term:memory",
+    "term:moc",
+    "term:skill",
+    "term:superpowers",
+    "term:tooling",
+    "term:topic"
+  ],
+  "trace": ["e08686b01ed6bdef"],
+  "verification": ["verification:cc6b27c0e91511071b20"]
+}

@@ -1,0 +1,9 @@
+{
+  ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md": "e08686b01ed6bdef",
+  ".claude/memory/": "script:25627765875374114da1",
+  ".claude/notes/_moc/decisions.md": "1232e50a6c1e519c",
+  ".claude/notes/decisions/tooling/fable-harness-install.md": "6056e2283bbf8de4",
+  ".claude/skills/fable-harness": "script:8734418de31ad5a54055",
+  ".claude/skills/fable-harness/scripts/install_fable_harness.py": "script:f4f75d05ee5cc61f644f",
+  "src/fable_harness/installer.py": "script:118474b94bcbb3f57730"
+}

@@ -1,0 +1,30 @@
+{"id": "1232e50a6c1e519c", "kind": "note", "path": ".claude/notes/_moc/decisions.md", "summary": "Map of content for this note cluster. - [Install Fable Harness](../decisions/tooling/fable-harness-install.md)", "text_hash": "9cf5b7cefd5976342d76843f655a35fe2c4404bb183108267ef2d531c78dbb18", "title": "Decisions MOC"}
+{"atomic": "true", "id": "6056e2283bbf8de4", "kind": "note", "links": ["../../_moc/decisions.md"], "memory_schema": "atomic-v1", "moc": "../../_moc/decisions.md", "path": ".claude/notes/decisions/tooling/fable-harness-install.md", "properties": ["category=decisions", "area=tooling", "topic=fable-harness-install", "scope=decisions/tooling/fable-harness-install"], "summary": "", "tags": ["category/decisions", "area/tooling", "topic/fable-harness-install"], "text_hash": "1730ba6f8b2171d76dab4f310647769338892916c8b1bac558c221d711465d25", "thesis": "Install Fable Harness", "title": "Install Fable Harness", "validation": ["atomic", "thesis-title", "connects", "unique", "metadata"]}
+{"id": "decision:0548d67ba1700f2eaa11", "kind": "decision", "source": ".claude/notes/decisions/tooling/fable-harness-install.md", "summary": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "title": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run th"}
+{"id": "decision:f42bcd86a6b2d0719386", "kind": "decision", "source": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md", "summary": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "title": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run th"}
+{"id": "e08686b01ed6bdef", "kind": "trace", "path": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md", "summary": "Install the Fable Harness skill (github.com/aao-sh/fable-harness) and set up this workspace with the project-local harness on the Claude surface. - One coherent task or task block: install and verify the Fable Harness in mobile-dashboard - Not mixed with: any dashboard feature work - Primary pattern: classify-and-act - Supporting patterns: none - Routing confidence: high - Routing reason: single-domain installation t", "text_hash": "eecef508f5ef526fef71cd423ab365dc0649b2f84e3a18dd82ba8dee6115cbe3", "title": "Install Fable Harness"}
+{"id": "script:118474b94bcbb3f57730", "kind": "script", "path": "src/fable_harness/installer.py", "title": "installer.py"}
+{"id": "script:25627765875374114da1", "kind": "script", "path": ".claude/memory/", "title": "memory"}
+{"id": "script:7bbbf4bc7783e17f60c7", "kind": "script", "path": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md", "title": "2026-07-09-105356-install-fable-harness.md"}
+{"id": "script:8734418de31ad5a54055", "kind": "script", "path": ".claude/skills/fable-harness", "title": "fable-harness"}
+{"id": "script:f4f75d05ee5cc61f644f", "kind": "script", "path": ".claude/skills/fable-harness/scripts/install_fable_harness.py", "title": "install_fable_harness.py"}
+{"id": "term:area", "kind": "term", "title": "area"}
+{"id": "term:category", "kind": "term", "title": "category"}
+{"id": "term:claude", "kind": "term", "title": "claude"}
+{"id": "term:cluster", "kind": "term", "title": "cluster"}
+{"id": "term:content", "kind": "term", "title": "content"}
+{"id": "term:decisions", "kind": "term", "title": "decisions"}
+{"id": "term:fable", "kind": "term", "title": "fable"}
+{"id": "term:fable-harness", "kind": "term", "title": "fable-harness"}
+{"id": "term:fable-harness-install", "kind": "term", "title": "fable-harness-install"}
+{"id": "term:harness", "kind": "term", "title": "harness"}
+{"id": "term:install", "kind": "term", "title": "install"}
+{"id": "term:installer", "kind": "term", "title": "installer"}
+{"id": "term:map", "kind": "term", "title": "map"}
+{"id": "term:memory", "kind": "term", "title": "memory"}
+{"id": "term:moc", "kind": "term", "title": "moc"}
+{"id": "term:skill", "kind": "term", "title": "skill"}
+{"id": "term:superpowers", "kind": "term", "title": "superpowers"}
+{"id": "term:tooling", "kind": "term", "title": "tooling"}
+{"id": "term:topic", "kind": "term", "title": "topic"}
+{"id": "verification:cc6b27c0e91511071b20", "kind": "verification", "source": ".claude/notes/decisions/tooling/fable-harness-install.md", "summary": "- `release-notice.py check` exit 0; `rebuild-memory.py` ran clean; `new-trace.py` created this trace; `check-closure.py` passed.", "title": "- `release-notice.py check` exit 0; `rebuild-memory.py` ran clean; `new-trace.py` created this trace; `check-closure.py`"}
