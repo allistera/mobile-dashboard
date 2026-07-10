@@ -2,29 +2,22 @@ import { defineComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
 import { converse, fetchStatesMap, saveAutomationConfig } from "../services/homeAssistant.js";
-import { aiSummaryAgent } from "../data/profileSpec.js";
-import { describeAutomation } from "../services/automationText.js";
+import { aiSummaryAgent, automationPolicy } from "../data/profileSpec.js";
+import {
+  automationSectionList,
+  describeAutomation,
+  renderAutomationSteps,
+  validateAutomationConfig,
+} from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
 
 /* Domains worth offering the agent as building blocks (sensors are limited
    to the climate-ish ones — the full sensor list would drown the prompt). */
-const PROMPT_DOMAINS = new Set([
-  "light",
-  "switch",
-  "scene",
-  "script",
-  "media_player",
-  "climate",
-  "cover",
-  "lock",
-  "alarm_control_panel",
-  "binary_sensor",
-  "person",
-  "fan",
-  "vacuum",
-]);
+const PROMPT_DOMAINS = new Set(
+  automationPolicy.allowedDomains.filter((domain) => domain !== "sensor"),
+);
 
 /* "entity_id — friendly name" lines the agent may use, capped for sanity. */
 function entityIndex(map) {
@@ -39,21 +32,7 @@ function entityIndex(map) {
       lines.push(`${state.entity_id} — ${state.attributes?.friendly_name ?? ""}`);
     }
   }
-  return lines.slice(0, 250).join("\n");
-}
-
-/* Render { text, children? } items as nested bullet points (same shape as
-   the automation detail page). */
-function renderSteps(items, depth = 0) {
-  return items.map((item, index) => (
-    <div key={`${depth}-${index}`}>
-      <div class="step" style={depth ? `padding-left:${depth * 18}px` : undefined}>
-        <span class="sd"></span>
-        <span class="st">{item.text.charAt(0).toUpperCase() + item.text.slice(1)}</span>
-      </div>
-      {item.children?.length ? renderSteps(item.children, depth + 1) : null}
-    </div>
-  ));
+  return lines.slice(0, automationPolicy.maxEntities).join("\n");
 }
 
 export default defineComponent({
@@ -68,6 +47,7 @@ export default defineComponent({
     const error = ref("");
     const config = ref(null); // the agent's proposed automation config
     const sections = ref(null); // its When / Only if / Then breakdown
+    const warnings = ref([]);
 
     // Ask the conversation agent to design the automation as strict JSON,
     // constrained to real entity ids from the live states dump.
@@ -96,8 +76,10 @@ export default defineComponent({
         const proposed = JSON.parse(reply.slice(start, end + 1));
         delete proposed.id; // the save path assigns the id
         proposed.mode ??= "single";
-        config.value = proposed;
-        sections.value = describeAutomation(proposed, nameOf);
+        const validated = validateAutomationConfig(proposed, new Set(Object.keys(map)));
+        config.value = validated.config;
+        warnings.value = validated.warnings;
+        sections.value = describeAutomation(validated.config, nameOf);
         phase.value = "review";
       } catch (err) {
         error.value = err.message;
@@ -108,6 +90,12 @@ export default defineComponent({
     // Write the reviewed config into HA (new id = timestamp, HA's own
     // convention), then return to the list where it appears on the next poll.
     const create = async () => {
+      if (
+        warnings.value.length > 0 &&
+        !window.confirm(`Create this automation?\n\n${warnings.value.join("\n")}`)
+      ) {
+        return;
+      }
       phase.value = "creating";
       error.value = "";
       try {
@@ -123,6 +111,7 @@ export default defineComponent({
       phase.value = "input";
       config.value = null;
       sections.value = null;
+      warnings.value = [];
       error.value = "";
     };
 
@@ -133,7 +122,7 @@ export default defineComponent({
             <span class="gt">{title}</span>
             <span class="gc">{subtitle}</span>
           </div>
-          <div class="steps">{renderSteps(items)}</div>
+          <div class="steps">{renderAutomationSteps(items)}</div>
         </div>
       );
 
@@ -210,9 +199,19 @@ export default defineComponent({
               </div>
               {config.value.description && <p class="ai-text">{config.value.description}</p>}
             </div>
-            {section("When", "any of these happen", sections.value.triggers)}
-            {section("But only if", "all of these hold", sections.value.conditions)}
-            {section("Then", "run these steps in order", sections.value.actions)}
+            {warnings.value.map((warning) => (
+              <div class="form-error" role="alert" key={warning}>
+                <Icon name="warning" fill />
+                {warning}
+              </div>
+            ))}
+            {automationSectionList(sections.value).map((item) =>
+              section(item.title, item.subtitle, item.items),
+            )}
+            <details class="automation-raw">
+              <summary>Review raw Home Assistant config</summary>
+              <pre>{JSON.stringify(config.value, null, 2)}</pre>
+            </details>
             <button
               type="button"
               class="btn-primary"

@@ -3,24 +3,14 @@ import { useRoute, useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
 import { converse, fetchAutomationConfig, fetchStatesMap } from "../services/homeAssistant.js";
 import { aiSummaryAgent } from "../data/profileSpec.js";
-import { describeAutomation } from "../services/automationText.js";
+import {
+  automationSectionList,
+  describeAutomation,
+  renderAutomationSteps,
+} from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
-
-/* Render a list of { text, children? } items as nested bullet points,
-   capitalised so each reads as its own sentence. */
-function renderSteps(items, depth = 0) {
-  return items.map((item, index) => (
-    <div key={`${depth}-${index}`}>
-      <div class="step" style={depth ? `padding-left:${depth * 18}px` : undefined}>
-        <span class="sd"></span>
-        <span class="st">{item.text.charAt(0).toUpperCase() + item.text.slice(1)}</span>
-      </div>
-      {item.children?.length ? renderSteps(item.children, depth + 1) : null}
-    </div>
-  ));
-}
 
 export default defineComponent({
   name: "AutomationDetailView",
@@ -118,7 +108,7 @@ export default defineComponent({
             <span class="gt">{title}</span>
             <span class="gc">{subtitle}</span>
           </div>
-          <div class="steps">{renderSteps(items)}</div>
+          <div class="steps">{renderAutomationSteps(items)}</div>
         </div>
       );
 
@@ -180,8 +170,9 @@ export default defineComponent({
 
         {sections.value && (
           <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px">
-            {section("When", "any of these happen", sections.value.triggers)}
-            {section("But only if", "all of these hold", sections.value.conditions)}
+            {automationSectionList(sections.value).map((item) =>
+              section(item.title, item.subtitle, item.items),
+            )}
           </div>
         )}
       </section>

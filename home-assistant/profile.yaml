@@ -6,6 +6,80 @@ description: >-
   little maps to device state. The only realistic HA-state element is the user's
   presence.
 
+# Enforced locally after the conversation agent returns JSON. Prompt text is
+# guidance only; this policy is the actual allowlist before a config can be
+# reviewed or saved.
+automation_policy:
+  max_entities: 250
+  allow_templates: false
+  allowed_modes:
+    - single
+    - restart
+    - queued
+    - parallel
+  allowed_triggers:
+    - state
+    - numeric_state
+    - time
+    - sun
+    - zone
+    - homeassistant
+  allowed_conditions:
+    - state
+    - numeric_state
+    - time
+    - sun
+    - zone
+    - trigger
+    - and
+    - or
+    - not
+  dangerous_services:
+    - lock.unlock
+    - alarm_control_panel.alarm_disarm
+  allowed_domains:
+    - light
+    - switch
+    - scene
+    - script
+    - media_player
+    - climate
+    - cover
+    - lock
+    - alarm_control_panel
+    - binary_sensor
+    - person
+    - zone
+    - sensor
+    - fan
+    - vacuum
+  allowed_services:
+    - light.turn_on
+    - light.turn_off
+    - light.toggle
+    - switch.turn_on
+    - switch.turn_off
+    - switch.toggle
+    - scene.turn_on
+    - script.turn_on
+    - script.turn_off
+    - media_player.media_play_pause
+    - media_player.play_media
+    - climate.set_temperature
+    - climate.set_hvac_mode
+    - cover.open_cover
+    - cover.close_cover
+    - cover.set_cover_position
+    - lock.lock
+    - lock.unlock
+    - alarm_control_panel.alarm_arm_home
+    - alarm_control_panel.alarm_arm_away
+    - alarm_control_panel.alarm_arm_night
+    - fan.turn_on
+    - fan.turn_off
+    - vacuum.start
+    - vacuum.return_to_base
+
 elements:
   - id: events_list
     label: Events subpage (Profile → Events → /events)
@@ -32,7 +106,7 @@ elements:
     entity: /api/config/automation/config/<attributes.id>
     value: derived
     derive: >-
-      Human-readable view of one automation: the AI summary card, then When / But only if bullet lists translated from the config's triggers and conditions (src/services/automationText.js — entity ids swapped for friendly names; the Then/actions section is covered by the AI summary and not rendered). Header meta = last run only. YAML-defined automations that 404 on the config API show status only.
+      Human-readable view of one automation: the AI summary card, then When / But only if / Then bullet lists translated from the config (src/services/automationText.js — entity ids swapped for friendly names). Header meta = last run only. YAML-defined automations that 404 on the config API show status only.
 
   - id: automation_ai_summary
     label: AI summary card on the automation detail subpage
@@ -60,10 +134,13 @@ elements:
       Describe the desired automation in plain English; the conversation agent
       (same entity as automation_ai_summary) replies with a strict-JSON
       automation config, constrained to a prompt-embedded index of real entity
-      ids (actionable domains + climate-ish sensors, capped at 250). The
-      proposal renders as the When / But only if / Then breakdown for review,
-      then Create POSTs it to the automation config API with a timestamp id —
-      HA validates, saves, and reloads. Wired in
+      ids (actionable domains + climate-ish sensors, capped at 250). The app
+      then enforces the automation_policy allowlists above, rejects templates
+      and unindexed entity ids, and flags dangerous services for an extra
+      confirmation. The proposal renders as the When / But only if / Then
+      breakdown plus expandable raw JSON for review, then Create POSTs it to
+      the automation config API with a timestamp id — HA validates, saves, and
+      reloads. Wired in
       src/views/AutomationCreateView.jsx.
 
   - id: integrations_list
@@ -95,7 +172,10 @@ elements:
       system is armed) / Always. The zone rows derive from security.yaml's
       zones_* elements, so new zones appear automatically. Consulted by
       applyStateChange in src/stores/dashboard.js via
-      src/services/notificationPrefs.js before firing securityAlert.
+      src/services/notificationPrefs.js before firing securityAlert. The same
+      criteria can be synced as Home Assistant automations using the
+      background_notifications policy in security.yaml, so HA delivers through
+      a configured notify.* service while the PWA is closed.
 
   - id: user_presence
     label: Optional presence indicator for the profile user

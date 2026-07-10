@@ -1,9 +1,10 @@
 {
-  "checked_at": "2026-07-09T09:53:45.364371+00:00",
+  "checked_at": "2026-07-10T10:49:00.936248+00:00",
   "current_version": "0.3.0",
-  "last_checked_at": "2026-07-09T09:53:45.364371+00:00",
-  "latest_url": "https://github.com/AAO-SH/fable-harness/releases/tag/v0.3.0",
-  "latest_version": "v0.3.0",
-  "reason": "checked",
+  "error": "<urlopen error [Errno 8] nodename nor servname provided, or not known>",
+  "last_checked_at": "2026-07-10T10:49:00.936248+00:00",
+  "latest_url": "https://github.com/AAO-SH/fable-harness/releases/latest",
+  "latest_version": null,
+  "reason": "check-error",
   "update_available": false
 }

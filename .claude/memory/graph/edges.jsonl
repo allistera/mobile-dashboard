@@ -7,7 +7,11 @@
 {"evidence": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md", "from": "6056e2283bbf8de4", "id": "edge:1fa2171d755a8a33f094", "to": "script:7bbbf4bc7783e17f60c7", "type": "depends_on"}
 {"evidence": "harness", "from": "1232e50a6c1e519c", "id": "edge:207a50650af4ba083f8a", "to": "term:harness", "type": "mentions"}
 {"evidence": "- `release-notice.py check` exit 0; `rebuild-memory.py` ran clean; `new-trace.py` created this trace; `check-closure.py` passed.", "from": "6056e2283bbf8de4", "id": "edge:21a20acc40fd81f1034d", "to": "verification:cc6b27c0e91511071b20", "type": "verifies"}
+{"evidence": "yaml", "from": "033f7a346615c47a", "id": "edge:228510fd5b03b625fedb", "to": "term:yaml", "type": "mentions"}
 {"evidence": "harness", "from": "e08686b01ed6bdef", "id": "edge:2a20d0906668c976af07", "to": "term:harness", "type": "mentions"}
+{"evidence": "security", "from": "033f7a346615c47a", "id": "edge:2d688e9559c71c3852f0", "to": "term:security", "type": "mentions"}
+{"evidence": "automation", "from": "033f7a346615c47a", "id": "edge:31b100356e70e699bb4c", "to": "term:automation", "type": "mentions"}
+{"evidence": "confirmations, notification sync, and automation allowlists YAML-defined.", "from": "033f7a346615c47a", "id": "edge:364d9252fd6fbca21ccf", "to": "decision:ea443fd4aa5efd8e0a05", "type": "implements"}
 {"evidence": "fable-harness-install", "from": "1232e50a6c1e519c", "id": "edge:383e807ffa0eff3580d6", "to": "term:fable-harness-install", "type": "mentions"}
 {"evidence": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "from": "e08686b01ed6bdef", "id": "edge:409075989cfb0f232651", "to": "decision:f42bcd86a6b2d0719386", "type": "implements"}
 {"evidence": "content", "from": "1232e50a6c1e519c", "id": "edge:40a5f6392c1d9885a57f", "to": "term:content", "type": "mentions"}
@@ -15,21 +19,44 @@
 {"evidence": ".claude/memory/", "from": "e08686b01ed6bdef", "id": "edge:5ce72028e0f9291be000", "to": "script:25627765875374114da1", "type": "depends_on"}
 {"evidence": "claude", "from": "e08686b01ed6bdef", "id": "edge:6229f6f13a9b36803ff5", "to": "term:claude", "type": "mentions"}
 {"evidence": "moc", "from": "6056e2283bbf8de4", "id": "edge:635bc06b0e3e5af6065a", "to": "term:moc", "type": "mentions"}
+{"evidence": "Make connection policy, fallback values, security modes/actions, command", "from": "26c254b3c04a244d", "id": "edge:66b67cee752e8e2d521d", "to": "decision:f7115037a321ba443454", "type": "implements"}
+{"evidence": "category", "from": "26c254b3c04a244d", "id": "edge:6a44cde535b4431e0417", "to": "term:category", "type": "mentions"}
 {"evidence": "decisions", "from": "6056e2283bbf8de4", "id": "edge:6a520797c63edad501e7", "to": "term:decisions", "type": "mentions"}
+{"evidence": "decisions", "from": "26c254b3c04a244d", "id": "edge:6ca5784a9f7c43c9d4ef", "to": "term:decisions", "type": "mentions"}
 {"evidence": "area", "from": "6056e2283bbf8de4", "id": "edge:6d9a545b9c4f7a211d02", "to": "term:area", "type": "mentions"}
 {"evidence": "skill", "from": "e08686b01ed6bdef", "id": "edge:7801c06a0dae6b53022b", "to": "term:skill", "type": "mentions"}
 {"evidence": "fable-harness", "from": "e08686b01ed6bdef", "id": "edge:7d7ab756a5c5bab4e412", "to": "term:fable-harness", "type": "mentions"}
+{"evidence": "topic", "from": "26c254b3c04a244d", "id": "edge:820380c08d62569cbf02", "to": "term:topic", "type": "mentions"}
+{"evidence": "area", "from": "26c254b3c04a244d", "id": "edge:86c9402b46dc8824cf47", "to": "term:area", "type": "mentions"}
 {"evidence": "../../../decision-traces/2026-07-09-105356-install-fable-harness.md", "from": "6056e2283bbf8de4", "id": "edge:880cf2927f7533f44fdd", "to": "e08686b01ed6bdef", "type": "sourced_by"}
+{"evidence": ".claude/notes/decisions/architecture/yaml-runtime-security.md", "from": "033f7a346615c47a", "id": "edge:8a96517385aaf09efc90", "to": "script:2af7408aa4aa83f406e5", "type": "depends_on"}
+{"evidence": "moc", "from": "26c254b3c04a244d", "id": "edge:985129409e6edeb247e0", "to": "term:moc", "type": "mentions"}
+{"evidence": "runtime", "from": "033f7a346615c47a", "id": "edge:9ab04ff4206d5ad24c2e", "to": "term:runtime", "type": "mentions"}
 {"evidence": ".claude/skills/fable-harness", "from": "6056e2283bbf8de4", "id": "edge:9afc22864586cbb3755f", "to": "script:8734418de31ad5a54055", "type": "depends_on"}
+{"evidence": "architecture", "from": "26c254b3c04a244d", "id": "edge:9e449e9000b19b7e8317", "to": "term:architecture", "type": "mentions"}
+{"evidence": "architecture", "from": "1232e50a6c1e519c", "id": "edge:a0d171f3c728781352a3", "to": "term:architecture", "type": "mentions"}
 {"evidence": "decisions", "from": "1232e50a6c1e519c", "id": "edge:a4a5fef7a513ffc4829b", "to": "term:decisions", "type": "mentions"}
+{"evidence": "confirmations, notification sync, and automation allowlists YAML-defined.", "from": "26c254b3c04a244d", "id": "edge:a4bfeba900c6e10cf357", "to": "decision:897daf851e320441c3d1", "type": "implements"}
+{"evidence": "tests", "from": "033f7a346615c47a", "id": "edge:ab54bfd0c27969d0e570", "to": "term:tests", "type": "mentions"}
+{"evidence": "Use session-only credentials by default, audited commands with rollback, and", "from": "033f7a346615c47a", "id": "edge:b486dd1801c2d12865c0", "to": "decision:19dbeabe3b15deee005c", "type": "implements"}
 {"evidence": "install", "from": "6056e2283bbf8de4", "id": "edge:b639e2d8edfa14632a2e", "to": "term:install", "type": "mentions"}
-{"evidence": "install", "from": "1232e50a6c1e519c", "id": "edge:c1e3b566cc0fa0d6926d", "to": "term:install", "type": "mentions"}
+{"evidence": "review", "from": "033f7a346615c47a", "id": "edge:b91a26454c1e430b93ad", "to": "term:review", "type": "mentions"}
+{"evidence": "Make connection policy, fallback values, security modes/actions, command", "from": "033f7a346615c47a", "id": "edge:bac740d86cd7444936a3", "to": "decision:6197dc5cb7f49f08860b", "type": "implements"}
+{"evidence": "security", "from": "26c254b3c04a244d", "id": "edge:c14738f2945ed37b1ebc", "to": "term:security", "type": "mentions"}
 {"evidence": "tooling", "from": "6056e2283bbf8de4", "id": "edge:c41afc11edb5896486b7", "to": "term:tooling", "type": "mentions"}
 {"evidence": "fable", "from": "1232e50a6c1e519c", "id": "edge:c7e83f74d93ad5cef4fa", "to": "term:fable", "type": "mentions"}
+{"evidence": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md -> .claude/notes/decisions/architecture/yaml-runtime-security.md", "from": "033f7a346615c47a", "id": "edge:c92755f6896751d7be04", "to": "26c254b3c04a244d", "type": "promotes"}
+{"evidence": "yaml-runtime-security", "from": "26c254b3c04a244d", "id": "edge:cddae8a61952ad616f00", "to": "term:yaml-runtime-security", "type": "mentions"}
+{"evidence": "all", "from": "033f7a346615c47a", "id": "edge:d063cc25e980d55c0ef1", "to": "term:all", "type": "mentions"}
+{"evidence": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md", "from": "26c254b3c04a244d", "id": "edge:d4126aca158903f489a9", "to": "script:ea0ac84a88e62142a2b0", "type": "depends_on"}
 {"evidence": "superpowers", "from": "e08686b01ed6bdef", "id": "edge:d56f1c15cdc216b709fc", "to": "term:superpowers", "type": "mentions"}
+{"evidence": "dashboard", "from": "1232e50a6c1e519c", "id": "edge:d6c50f71fe97a5f370bc", "to": "term:dashboard", "type": "mentions"}
+{"evidence": "Use session-only credentials by default, audited commands with rollback, and", "from": "26c254b3c04a244d", "id": "edge:d7b93208c07062db4650", "to": "decision:77517fe9cd3ad9a92321", "type": "implements"}
 {"evidence": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md -> .claude/notes/decisions/tooling/fable-harness-install.md", "from": "e08686b01ed6bdef", "id": "edge:d8a8585a3a00f180a26f", "to": "6056e2283bbf8de4", "type": "promotes"}
 {"evidence": ".claude/skills/fable-harness", "from": "e08686b01ed6bdef", "id": "edge:e3a92637fafded95a0dd", "to": "script:8734418de31ad5a54055", "type": "depends_on"}
 {"evidence": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "from": "6056e2283bbf8de4", "id": "edge:e503aa52de82959524a3", "to": "decision:0548d67ba1700f2eaa11", "type": "implements"}
-{"evidence": "map", "from": "1232e50a6c1e519c", "id": "edge:f284bb35bbec87955074", "to": "term:map", "type": "mentions"}
+{"evidence": "../../../decision-traces/2026-07-10-114904-yaml-runtime-security.md", "from": "26c254b3c04a244d", "id": "edge:eccfebc70f94af0aacdd", "to": "033f7a346615c47a", "type": "sourced_by"}
+{"evidence": "- `vp check` passed with no lint, formatting, or type errors. - All 68 tests passed after the final live-state reconciliation repair. - `vp build` passed; the existing HLS chunk-size advisory remains non-fatal.", "from": "26c254b3c04a244d", "id": "edge:f3018d0e25e428e2ca5d", "to": "verification:d9bd8750324f2206327f", "type": "verifies"}
 {"evidence": "src/fable_harness/installer.py", "from": "e08686b01ed6bdef", "id": "edge:f4de6f6522cf8b847d71", "to": "script:118474b94bcbb3f57730", "type": "depends_on"}
+{"evidence": "assistant", "from": "033f7a346615c47a", "id": "edge:f8a7a8a1c8aec60292c5", "to": "term:assistant", "type": "mentions"}
 {"evidence": "memory", "from": "e08686b01ed6bdef", "id": "edge:fbf659c46e6af85a2de9", "to": "term:memory", "type": "mentions"}

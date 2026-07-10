@@ -28,9 +28,14 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   action bar, or `Esc` returns.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
-- **Profile** (`/profile`) — account header and a settings list. "Connected hubs" slides to a
-  blank `/hubs` subpage.
-- **Connected hubs** (`/hubs`) — slide-in subpage; back button or `Esc` returns to Profile.
+- **Profile** (`/profile`) — account header and links to Home Assistant hubs, integrations,
+  energy, events, automations, and notification settings.
+- **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
+  session, with opt-in persistent storage and an explicit disconnect action.
+- **Events, automations, integrations, and energy** — live Home Assistant operational views,
+  including automation detail and YAML-policy-validated AI-assisted creation.
+- **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant
+  automation sync for background delivery while the dashboard is closed.
 
 ## Interactions
 
@@ -40,8 +45,27 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - Quick-control tile toggles (switch + icon + status text), persisted in the store
 - Single-select groups: scenes, room filters, warmth, moods, and security mode
   (security mode label updates the armed-status hero)
-- Media play / pause (shared between Home and the room detail)
+- Audited Home Assistant commands with confirmation and rollback/error feedback for YAML-marked
+  sensitive security actions
+- Media play / pause and a release-to-send colour picker that avoids flooding Home Assistant
 - Thermostat ± stepper on the Home climate hero
+
+## YAML runtime configuration
+
+`home-assistant/*.yaml` is the runtime source of truth, not just documentation. The loaders in
+`src/data/` normalize it for the views and store:
+
+- `home.yaml` and `rooms.yaml` define entities, display flags, chips, device lists, and fallback
+  values used when Home Assistant is unavailable.
+- `security.yaml` defines alarm modes, camera actions, active states, command confirmations,
+  audit limits, and background-notification policy. Background sync removes previously installed
+  dashboard automations that no longer correspond to a YAML zone.
+- `profile.yaml` defines the local allowlists used to validate generated automation JSON before
+  it can be reviewed or saved.
+- `hubs.yaml` defines allowed URL protocols, verification timeout/response, and credential
+  persistence policy.
+
+See `home-assistant/README.md` for the schemas and runtime mapping.
 
 ## Design system
 
@@ -59,12 +83,13 @@ src/
   main.js               createApp → pinia → router → mount
   App.jsx               phone frame, <RouterView> with transitions, bottom nav
   router/index.js       routes + reactive transition-name logic
-  stores/dashboard.js   Pinia store (toggles, thermostat, scene, security, media)
-  data/                 YAML-driven catalogues (homeSpec, rooms, securitySpec)
+  stores/dashboard.js   Pinia store (live state, optimistic commands, rollback)
+  data/                 YAML-driven runtime specs (home, rooms, hubs, security, profile)
                         built from home-assistant/*.yaml — the source of truth
   components/           Icon, BottomNav
   composables/          useEscape
-  views/                Home / Rooms / Security / Profile / RoomDetail / Hubs
+  services/             HA REST/live APIs, audited commands, automation validation
+  views/                Dashboard routes and Home Assistant operational subpages
   assets/styles.css     design tokens + component styles
 ```
 
@@ -80,6 +105,7 @@ vp install    # dependencies
 vp dev        # dev server → http://localhost:5173
 vp build      # production build → dist/
 vp preview    # serve the production build → http://localhost:4173
+vp test       # unit and store tests
 ```
 
 ### Lint & format

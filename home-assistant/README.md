@@ -1,13 +1,9 @@
 # Home Assistant state mappings
 
-One YAML file per app page. Each file lists the UI elements that need a Home
-Assistant **state** (or attribute) to display a real value, so they can later be
-wired to live data instead of the current hard-coded design values.
-
-These files are mostly **descriptive** — they document which entity/value backs
-each element so it can be wired to live data. One part is already consumed at
-runtime: `home.yaml` is imported (via a Vite YAML loader) to drive each
-element's `display` flag — see below.
+One YAML file per app page. These files are the dashboard's runtime source of
+truth for Home Assistant entities, UI catalogues, fallback values, and local
+security policy. Vite loads them at build time; `src/data/*Spec.js` normalizes
+their values for the views, store, and services.
 
 ## File per page
 
@@ -19,6 +15,11 @@ element's `display` flag — see below.
 | `security.yaml`    | `/security`  | `SecurityView.jsx`   |
 | `profile.yaml`     | `/profile`   | `ProfileView.jsx`    |
 | `hubs.yaml`        | `/hubs`      | `HubsView.jsx`       |
+| `energy.yaml`      | `/energy`    | `EnergyView.jsx`     |
+
+`room-detail.yaml` is the schema/documentation companion for the detail page;
+the runtime list of rooms and their per-device data lives in `rooms.yaml` so a
+room can be added or reordered in one place.
 
 ## Element schema
 
@@ -46,11 +47,9 @@ element's `display` flag — see below.
   value (see the scene chips below).
 
 - `display: false` — hide this element in the UI (default when omitted is
-  `true`). For `home.yaml` this is honoured at runtime: the spec is imported and
-  reduced to an id → boolean map in `src/data/homeSpec.js`, which seeds the
-  dashboard store. Edit the YAML and the change takes effect on rebuild / HMR —
-  no code edit needed. A "Running now" row hides entirely once all of its fields
-  are hidden.
+  `true`). Runtime specs reduce elements to the structures each screen needs.
+  Edit the YAML and the change takes effect on rebuild / HMR — no code edit
+  needed. A "Running now" row hides entirely once all of its fields are hidden.
 - `brightness: true` — for a `light` tile, show a draggable fill bar that sets
   the light's brightness % while it's on (drag/click writes `brightness_pct` to
   HA), plus an on/off toggle switch (shown alone while the light is off).
@@ -81,5 +80,27 @@ chips:
 Wired in `src/data/homeSpec.js` (`homeChips`) → `src/stores/dashboard.js`
 (`activateScene` / `watchScript`); rendered by `HomeView`.
 
-`entity` / `entities` values are **placeholders** — set them to your own
-entity_ids when wiring.
+## Runtime policies
+
+- `home.yaml` contains the home climate/media/lock entity mappings and fallback
+  values as well as the chip and tile catalogues.
+- `security.yaml` contains alarm modes, active-state semantics, camera actions,
+  confirmation rules, command-audit limits, and background-notification sync
+  policy. The same per-zone active states drive the UI, activity, browser alerts,
+  and generated Home Assistant triggers. Sync also removes previously tracked
+  automations for YAML zones that were renamed or deleted. The UI must not
+  duplicate those lists in JSX.
+- `profile.yaml` contains the automation allowlists enforced after an AI agent
+  returns JSON. Prompt instructions are guidance; this local validation is the
+  save boundary.
+- `hubs.yaml` contains allowed protocols, request timeout, expected API response,
+  and whether credentials may persist beyond the browser session.
+
+Connection tokens are session-only by default. Selecting “Keep me connected”
+opts into local storage only when `hubs.yaml` permits it, and Disconnect removes
+either copy. Sensitive commands named in `security.yaml` require confirmation;
+all dashboard commands are recorded in the local Events command audit.
+
+Set `entity` / `entities` to ids that exist in your Home Assistant instance.
+Runtime fallbacks keep the UI usable while disconnected, but commands are only
+sent when a verified connection is configured.

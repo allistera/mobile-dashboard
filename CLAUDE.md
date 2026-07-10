@@ -17,7 +17,8 @@ This project uses [Vite+](https://viteplus.dev/) as its unified toolchain. `vp` 
   `typescript/no-floating-promises` is deliberately **off**: store fetch/refresh actions are
   fire-and-forget and handle their own errors — do not add `void`/`await` at call sites.
 
-There are no tests (no test framework configured; CI is check + build only).
+Tests use Vite+'s Vitest integration. Run `vp test` after changes, alongside `vp check` and
+`vp build` before pushing.
 
 ## Architecture rules
 
@@ -31,13 +32,16 @@ There are no tests (no test framework configured; CI is check + build only).
 - **Before wiring any HA entity into the YAML or store, verify it exists via the Home Assistant
   MCP tools** — spec placeholders are often wrong (wrong domain, wrong value path, entity
   doesn't exist).
-- Live-state wiring pattern (see `src/stores/dashboard.js`): a `fetchX()` action per element
-  that fails silently when HA is unreachable; views poll on mount + 30s interval; writable
-  elements update optimistically, `callService(...)` to HA, and use a ~6s post-edit guard so a
-  poll can't revert an in-flight write. Follow this shape for new wired elements.
-- HA connection config is read from localStorage key `homeAssistant` (`{ url, token }`, set on
-  the Hubs screen); when unset, everything falls back to the hard-coded design placeholder
-  values.
+- Live-state wiring pattern (see `src/stores/dashboard.js`): a `fetchX()` action per element;
+  views poll on mount + 30s interval; writable elements update optimistically through
+  `executeCommand(...)` and use a ~6s post-edit guard so a poll can't revert an in-flight write.
+  Store-backed controls and security camera actions roll back and surface command failures;
+  remaining room-detail controls reconcile on the next poll. `executeCommand` applies YAML
+  confirmation policy and records the result in the local command audit. New writable elements
+  should roll back failed optimistic state.
+- HA connection credentials use session storage by default. The Hubs screen can opt in to
+  persistent local storage when `hubs.yaml` permits it, verifies the API before saving, and can
+  explicitly disconnect. When unset, values fall back to the runtime defaults in the YAML specs.
 
 ## Git etiquette
 

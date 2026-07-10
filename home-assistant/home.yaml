@@ -42,6 +42,7 @@ elements:
     entity: sensor.average_temperature_helper
     value: state
     unit: "°"
+    fallback: 21
     notes: >-
       Averaging helper sensor — the temperature is the entity state (e.g. "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
 
@@ -52,6 +53,10 @@ elements:
     entity: input_number.heating_target_temperature
     value: state
     unit: "°"
+    fallback: 23
+    min: 15
+    max: 25
+    step: 0.5
     notes: >-
       Bidirectional. Wired live in src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
 
@@ -61,6 +66,8 @@ elements:
     domain: climate
     entity: climate.wireless_temperature_sensor_x
     value: attributes.hvac_action
+    value_fallback: state
+    fallback: heat
     notes: >-
       hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: this entity does NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
 
@@ -68,10 +75,12 @@ elements:
     label: Zone name ("· Living Room")
     location: climate hero · ".sub"
     domain: climate
-    entity: "House Heating"
+    entity: climate.wireless_temperature_sensor_x
     value: attributes.friendly_name
+    fallback: Living Room
     notes: >-
-      Wired via fetchClimateStatus. This entity's friendly_name is "Wireless Temperature Sensor X", so the sub line currently reads "· Wireless Temperature Sensor X" rather than a room name — rename the entity or point at a room-named entity to fix the label.
+      Wired independently via fetchClimateStatus. This entity's friendly_name
+      is shown when available; fallback keeps "Living Room" while disconnected.
 
   # --- running now: media -----------------------------------------------
   - id: media_now_playing_art
@@ -90,6 +99,7 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: attributes.media_title
+    fallback: Golden Hour
     display: true
     notes: >-
       Wired via fetchMedia. media_title is absent when nothing is playing, in which case the row keeps its last/placeholder title. Long titles marquee-scroll (useMarquee) when they overflow.
@@ -100,6 +110,7 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: attributes.friendly_name
+    fallback: Kitchen speakers
     display: true
     notes: friendly_name of this entity is "Apple TV".
 
@@ -109,6 +120,7 @@ elements:
     domain: media_player
     entity: media_player.apple_tv
     value: state
+    fallback: playing
     display: true
     notes: >-
       state is playing | paused | idle — picks pause vs play_arrow icon. Bidirectional: the play button calls media_player.media_play_pause (toggleMediaPlayer). display:false hides the whole transport block (the decorative skip_previous/skip_next icons go with it).

@@ -5,9 +5,197 @@
    trigger/condition/action shapes fall back to their compact JSON rather
    than being dropped, so nothing in the automation is hidden. */
 
+import { automationPolicy } from "../data/profileSpec.js";
+import { h } from "vue";
+
 const asArray = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
 
 const toItem = (value) => (typeof value === "string" ? { text: value } : value);
+
+export function formatRelativeTime(when, now = new Date()) {
+  const elapsedMs = Math.max(0, now.getTime() - when.getTime());
+  const mins = Math.floor(elapsedMs / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hr ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function isPlainObject(value) {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateNoTemplates(value) {
+  if (automationPolicy.allowTemplates) return;
+  if (typeof value === "string" && (/{{/.test(value) || /{%/.test(value))) {
+    throw new Error("Templates are disabled by profile.yaml.");
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) validateNoTemplates(item);
+  } else if (isPlainObject(value)) {
+    for (const item of Object.values(value)) validateNoTemplates(item);
+  }
+}
+
+function validateEntities(value, knownEntities, key = "") {
+  if (key === "entity_id" || key === "zone") {
+    for (const entityId of asArray(value)) {
+      if (typeof entityId !== "string" || !knownEntities.has(entityId)) {
+        throw new Error(`Entity ${entityId} is not available in Home Assistant.`);
+      }
+      const domain = entityId.split(".")[0];
+      if (!automationPolicy.allowedDomains.includes(domain)) {
+        throw new Error(`Entity domain ${domain} is not allowed by profile.yaml.`);
+      }
+    }
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) validateEntities(item, knownEntities);
+  } else if (isPlainObject(value)) {
+    for (const [childKey, item] of Object.entries(value)) {
+      validateEntities(item, knownEntities, childKey);
+    }
+  }
+}
+
+function validateConditions(conditions) {
+  for (const condition of asArray(conditions)) {
+    if (!isPlainObject(condition)) throw new Error("Every automation condition must be an object.");
+    const kind = condition.condition;
+    if (!automationPolicy.allowedConditions.includes(kind)) {
+      throw new Error(`Condition ${kind ?? "unknown"} is not allowed by profile.yaml.`);
+    }
+    if (["and", "or", "not"].includes(kind)) validateConditions(condition.conditions);
+  }
+}
+
+function validateTriggers(triggers) {
+  for (const trigger of asArray(triggers)) {
+    if (!isPlainObject(trigger)) throw new Error("Every automation trigger must be an object.");
+    const kind = trigger.trigger ?? trigger.platform;
+    if (!automationPolicy.allowedTriggers.includes(kind)) {
+      throw new Error(`Trigger ${kind ?? "unknown"} is not allowed by profile.yaml.`);
+    }
+  }
+}
+
+function validateActions(actions, warnings) {
+  for (const action of asArray(actions)) {
+    if (!isPlainObject(action)) throw new Error("Every automation action must be an object.");
+    const service = action.action ?? action.service;
+    if (typeof service === "string") {
+      if (!automationPolicy.allowedServices.includes(service)) {
+        throw new Error(`Service ${service} is not allowed by profile.yaml.`);
+      }
+      if (automationPolicy.dangerousServices.includes(service)) {
+        warnings.push(`${service} can change physical security.`);
+      }
+      if (
+        action.area_id != null ||
+        action.device_id != null ||
+        action.target?.area_id != null ||
+        action.target?.device_id != null
+      ) {
+        throw new Error("Automation actions may target only allowlisted entity ids.");
+      }
+      const targets = [...asArray(action.entity_id), ...asArray(action.target?.entity_id)];
+      if (!targets.length) {
+        throw new Error(`Service ${service} must target at least one known entity.`);
+      }
+      const serviceDomain = service.split(".")[0];
+      for (const entityId of targets) {
+        if (entityId.split(".")[0] !== serviceDomain) {
+          throw new Error(`Service ${service} cannot target ${entityId}.`);
+        }
+      }
+      continue;
+    }
+    if (action.delay != null || action.stop != null) continue;
+    if (action.condition) {
+      validateConditions(action);
+      continue;
+    }
+    if (action.choose != null || action.default != null) {
+      for (const choice of asArray(action.choose)) {
+        validateConditions(choice.conditions);
+        validateActions(choice.sequence, warnings);
+      }
+      validateActions(action.default, warnings);
+      continue;
+    }
+    if (action.if) {
+      validateConditions(action.if);
+      validateActions(action.then, warnings);
+      validateActions(action.else, warnings);
+      continue;
+    }
+    if (action.repeat) {
+      validateConditions(action.repeat.while ?? action.repeat.until ?? []);
+      validateActions(action.repeat.sequence, warnings);
+      continue;
+    }
+    if (action.wait_for_trigger) {
+      validateTriggers(action.wait_for_trigger);
+      continue;
+    }
+    if (action.parallel || action.sequence) {
+      validateActions(action.parallel ?? action.sequence, warnings);
+      continue;
+    }
+    throw new Error("Unsupported automation action returned by the conversation agent.");
+  }
+}
+
+export function validateAutomationConfig(config, entityIds) {
+  if (!isPlainObject(config)) throw new Error("The conversation agent did not return an object.");
+  if (typeof config.alias !== "string" || !config.alias.trim()) {
+    throw new Error("The automation needs a name.");
+  }
+  for (const key of ["triggers", "conditions", "actions"]) {
+    if (!Array.isArray(config[key])) throw new Error(`Automation ${key} must be a list.`);
+  }
+  if (!automationPolicy.allowedModes.includes(config.mode ?? "single")) {
+    throw new Error(`Automation mode ${config.mode} is not allowed by profile.yaml.`);
+  }
+
+  validateNoTemplates(config);
+  const knownEntities = entityIds instanceof Set ? entityIds : new Set(entityIds ?? []);
+  validateEntities(config, knownEntities);
+  validateTriggers(config.triggers);
+  validateConditions(config.conditions);
+  const warnings = [];
+  validateActions(config.actions, warnings);
+  return { config, warnings: [...new Set(warnings)] };
+}
+
+export function automationSectionList(sections) {
+  return [
+    { title: "When", subtitle: "any of these happen", items: sections.triggers },
+    { title: "But only if", subtitle: "all of these hold", items: sections.conditions },
+    { title: "Then", subtitle: "run these steps in order", items: sections.actions },
+  ].filter((section) => section.items?.length > 0);
+}
+
+export function renderAutomationSteps(items, depth = 0) {
+  return items.map((item, index) =>
+    h("div", { key: `${depth}-${index}` }, [
+      h(
+        "div",
+        {
+          class: "step",
+          style: depth ? `padding-left:${depth * 18}px` : undefined,
+        },
+        [
+          h("span", { class: "sd" }),
+          h("span", { class: "st" }, item.text.charAt(0).toUpperCase() + item.text.slice(1)),
+        ],
+      ),
+      item.children?.length ? renderAutomationSteps(item.children, depth + 1) : null,
+    ]),
+  );
+}
 
 /* "on"/"off" → On/Off; "armed_home" → Armed home; numbers/others pass through. */
 function fmtState(state) {

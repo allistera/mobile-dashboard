@@ -1,24 +1,14 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { callService, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
+import { executeCommand, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
+import { formatRelativeTime } from "../services/automationText.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
 const POLL_MS = 30000; // automations change rarely; refresh keeps last-run fresh
 const GUARD_MS = 6000; // ignore polled state briefly after a local toggle
 const toggledAt = {}; // entity_id → timestamp of the last local toggle
-
-/* "3 min ago" / "2 hr ago" / "5 days ago" for the last-triggered sub-line. */
-function relativeTime(when) {
-  const mins = Math.round((Date.now() - when.getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs} hr ago`;
-  const days = Math.round(hrs / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
 
 export default defineComponent({
   name: "AutomationsView",
@@ -121,8 +111,11 @@ export default defineComponent({
     const toggle = (item) => {
       item.on = !item.on;
       toggledAt[item.id] = Date.now();
-      callService("automation", item.on ? "turn_on" : "turn_off", {
-        entity_id: item.id,
+      executeCommand({
+        domain: "automation",
+        service: item.on ? "turn_on" : "turn_off",
+        data: { entity_id: item.id },
+        label: `${item.on ? "Enable" : "Disable"} ${item.name}`,
       }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
@@ -195,7 +188,7 @@ export default defineComponent({
                   </div>
                   <div class="auto-sub">
                     {item.lastTriggered
-                      ? `Last run ${relativeTime(item.lastTriggered)}`
+                      ? `Last run ${formatRelativeTime(item.lastTriggered)}`
                       : "Never triggered"}
                   </div>
                 </div>

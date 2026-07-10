@@ -2,7 +2,21 @@ import { defineComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
 import { securityZones } from "../data/securitySpec.js";
-import { getPrefs, savePrefs, zoneMode, ZONE_MODES } from "../services/notificationPrefs.js";
+import {
+  deleteAutomationConfig,
+  fetchStatesMap,
+  saveAutomationConfig,
+} from "../services/homeAssistant.js";
+import {
+  discoverBackgroundNotificationAutomationIds,
+  getBackgroundNotificationAutomationIds,
+  getPrefs,
+  planBackgroundNotificationSync,
+  saveBackgroundNotificationAutomationIds,
+  savePrefs,
+  zoneMode,
+  ZONE_MODES,
+} from "../services/notificationPrefs.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
@@ -17,9 +31,16 @@ export default defineComponent({
     useEscape(close);
 
     const prefs = ref(getPrefs());
+    const syncBusy = ref(false);
+    const syncNote = ref("");
+    const syncError = ref("");
     const update = (patch) => {
       prefs.value = { ...prefs.value, ...patch };
       savePrefs(prefs.value);
+    };
+    const markBackgroundSyncStale = () => {
+      syncNote.value = "Preferences changed — sync again to update background alerts.";
+      syncError.value = "";
     };
 
     // Browser permission for showing notifications (vibration needs none).
@@ -38,10 +59,60 @@ export default defineComponent({
     const toggleEnabled = () => {
       const enabled = !prefs.value.enabled;
       update({ enabled });
+      markBackgroundSyncStale();
       if (enabled) requestPermission(); // a user gesture — the moment to ask
+    };
+    const toggleAlarm = () => {
+      update({ alarm: !prefs.value.alarm });
+      markBackgroundSyncStale();
     };
     const setZone = (zoneId, mode) => {
       update({ zones: { ...prefs.value.zones, [zoneId]: mode } });
+      markBackgroundSyncStale();
+    };
+
+    const syncBackgroundAlerts = async () => {
+      syncError.value = "";
+      syncNote.value = "";
+      let plan;
+      try {
+        const states = await fetchStatesMap();
+        const installedIds = [
+          ...new Set([
+            ...getBackgroundNotificationAutomationIds(),
+            ...discoverBackgroundNotificationAutomationIds(states),
+          ]),
+        ];
+        plan = planBackgroundNotificationSync(prefs.value, installedIds);
+      } catch (err) {
+        syncError.value = err.message;
+        return;
+      }
+      const removal = plan.staleIds.length ? ` and remove ${plan.staleIds.length} stale` : "";
+      if (
+        !window.confirm(
+          `Install or update ${plan.automations.length}${removal} Home Assistant automations?`,
+        )
+      ) {
+        return;
+      }
+      syncBusy.value = true;
+      try {
+        for (const automation of plan.automations) {
+          await saveAutomationConfig(automation.id, automation.config);
+        }
+        for (const automationId of plan.staleIds) {
+          await deleteAutomationConfig(automationId);
+        }
+        saveBackgroundNotificationAutomationIds(
+          plan.automations.map((automation) => automation.id),
+        );
+        syncNote.value = `${plan.automations.length} background alert automations synced${plan.staleIds.length ? `; ${plan.staleIds.length} stale removed` : ""}.`;
+      } catch (err) {
+        syncError.value = err.message;
+      } finally {
+        syncBusy.value = false;
+      }
     };
 
     const renderSwitch = (on, label, onToggle) => (
@@ -105,6 +176,44 @@ export default defineComponent({
         )}
 
         <div class="notif-group">
+          <div class="notif-head">Background delivery</div>
+          <p class="subtle" style="margin:0 0 10px">
+            Home Assistant automations can deliver these alerts even while this PWA is closed. Enter
+            the notify service from Home Assistant, then sync whenever the criteria below change.
+          </p>
+          <label class="field">
+            <span class="field-label">Home Assistant notify service</span>
+            <input
+              class="input"
+              type="text"
+              autocomplete="off"
+              placeholder="notify.mobile_app_phone"
+              value={prefs.value.notifyService}
+              onInput={(event) => {
+                update({ notifyService: event.target.value });
+                markBackgroundSyncStale();
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            class="btn-primary"
+            disabled={syncBusy.value}
+            onClick={syncBackgroundAlerts}
+          >
+            <Icon name={syncBusy.value ? "sync" : "cloud_sync"} class={{ spin: syncBusy.value }} />
+            {syncBusy.value ? "Syncing…" : "Sync background alerts"}
+          </button>
+          {syncError.value && (
+            <div class="form-error" role="alert">
+              <Icon name="error" fill />
+              {syncError.value}
+            </div>
+          )}
+          {syncNote.value && <div class="save-note">{syncNote.value}</div>}
+        </div>
+
+        <div class="notif-group">
           <div class="prow">
             <div class="ic">
               <Icon name="notifications" fill={prefs.value.enabled} />
@@ -118,9 +227,7 @@ export default defineComponent({
               <Icon name="e911_emergency" fill={prefs.value.alarm} />
             </div>
             <div class="lbl">Alarm triggered</div>
-            {renderSwitch(prefs.value.alarm, "Toggle alarm-triggered alerts", () =>
-              update({ alarm: !prefs.value.alarm }),
-            )}
+            {renderSwitch(prefs.value.alarm, "Toggle alarm-triggered alerts", toggleAlarm)}
           </div>
         </div>
 

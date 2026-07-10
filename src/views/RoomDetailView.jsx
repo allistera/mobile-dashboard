@@ -5,7 +5,7 @@ import { findRoom, rooms } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import {
   ACTIVE_STATES,
-  callService,
+  executeCommand,
   fetchState,
   fetchStatesMap,
   resolveImageUrl,
@@ -241,13 +241,15 @@ export default defineComponent({
       dragging.value = false;
       dialEditedAt = Date.now();
       const pct = dialPct.value;
-      callService(
-        "light",
-        pct > 0 ? "turn_on" : "turn_off",
-        pct > 0
-          ? { entity_id: room.value.primaryLight, brightness_pct: pct }
-          : { entity_id: room.value.primaryLight },
-      ).catch(() => {
+      executeCommand({
+        domain: "light",
+        service: pct > 0 ? "turn_on" : "turn_off",
+        data:
+          pct > 0
+            ? { entity_id: room.value.primaryLight, brightness_pct: pct }
+            : { entity_id: room.value.primaryLight },
+        label: `Set ${room.value.name} brightness`,
+      }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     };
@@ -319,13 +321,6 @@ export default defineComponent({
 
         light.hsColor = [hRounded, sRounded];
         lightEditedAt[light.entity] = Date.now();
-
-        callService("light", "turn_on", {
-          entity_id: light.entity,
-          hs_color: [hRounded, sRounded],
-        }).catch(() => {
-          // ignore
-        });
       };
 
       el.setPointerCapture?.(event.pointerId);
@@ -336,6 +331,14 @@ export default defineComponent({
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", end);
         el.removeEventListener("pointercancel", end);
+        executeCommand({
+          domain: "light",
+          service: "turn_on",
+          data: { entity_id: light.entity, hs_color: light.hsColor },
+          label: `Set ${light.name} colour`,
+        }).catch(() => {
+          // the next poll reconciles
+        });
       };
 
       el.addEventListener("pointermove", move);
@@ -346,9 +349,11 @@ export default defineComponent({
     const setPresetColor = (light, hs) => {
       light.hsColor = hs;
       lightEditedAt[light.entity] = Date.now();
-      callService("light", "turn_on", {
-        entity_id: light.entity,
-        hs_color: hs,
+      executeCommand({
+        domain: "light",
+        service: "turn_on",
+        data: { entity_id: light.entity, hs_color: hs },
+        label: `Set ${light.name} colour`,
       }).catch(() => {
         // ignore
       });
@@ -404,8 +409,11 @@ export default defineComponent({
     const toggleRoomMedia = () => {
       media.value.playing = !media.value.playing;
       mediaEditedAt = Date.now();
-      callService("media_player", "media_play_pause", {
-        entity_id: room.value.mediaPlayer,
+      executeCommand({
+        domain: "media_player",
+        service: "media_play_pause",
+        data: { entity_id: room.value.mediaPlayer },
+        label: `Toggle ${room.value.name} media`,
       }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
@@ -437,7 +445,12 @@ export default defineComponent({
         light.pct = 0;
         lightEditedAt[light.entity] = Date.now();
       }
-      callService("light", "turn_off", { entity_id: targets }).catch(() => {
+      executeCommand({
+        domain: "light",
+        service: "turn_off",
+        data: { entity_id: targets },
+        label: `Turn off all ${room.value.name} lights`,
+      }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     };
@@ -452,13 +465,15 @@ export default defineComponent({
     };
     const commitSecondary = (light) => {
       lightEditedAt[light.entity] = Date.now();
-      callService(
-        "light",
-        light.pct > 0 ? "turn_on" : "turn_off",
-        light.pct > 0
-          ? { entity_id: light.entity, brightness_pct: light.pct }
-          : { entity_id: light.entity },
-      ).catch(() => {
+      executeCommand({
+        domain: "light",
+        service: light.pct > 0 ? "turn_on" : "turn_off",
+        data:
+          light.pct > 0
+            ? { entity_id: light.entity, brightness_pct: light.pct }
+            : { entity_id: light.entity },
+        label: `Set ${light.name} brightness`,
+      }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });
     };
@@ -500,8 +515,11 @@ export default defineComponent({
       light.on = !light.on;
       if (!light.on) light.pct = 0;
       lightEditedAt[light.entity] = Date.now();
-      callService("light", light.on ? "turn_on" : "turn_off", {
-        entity_id: light.entity,
+      executeCommand({
+        domain: "light",
+        service: light.on ? "turn_on" : "turn_off",
+        data: { entity_id: light.entity },
+        label: `${light.on ? "Turn on" : "Turn off"} ${light.name}`,
       }).catch(() => {
         // write failed (offline / rejected) — the next poll reconciles
       });

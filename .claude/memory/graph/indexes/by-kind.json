@@ -1,19 +1,35 @@
 {
-  "decision": ["decision:0548d67ba1700f2eaa11", "decision:f42bcd86a6b2d0719386"],
-  "note": ["1232e50a6c1e519c", "6056e2283bbf8de4"],
+  "decision": [
+    "decision:0548d67ba1700f2eaa11",
+    "decision:19dbeabe3b15deee005c",
+    "decision:6197dc5cb7f49f08860b",
+    "decision:77517fe9cd3ad9a92321",
+    "decision:897daf851e320441c3d1",
+    "decision:ea443fd4aa5efd8e0a05",
+    "decision:f42bcd86a6b2d0719386",
+    "decision:f7115037a321ba443454"
+  ],
+  "note": ["1232e50a6c1e519c", "26c254b3c04a244d", "6056e2283bbf8de4"],
   "script": [
     "script:118474b94bcbb3f57730",
     "script:25627765875374114da1",
+    "script:2af7408aa4aa83f406e5",
     "script:7bbbf4bc7783e17f60c7",
     "script:8734418de31ad5a54055",
+    "script:ea0ac84a88e62142a2b0",
     "script:f4f75d05ee5cc61f644f"
   ],
   "term": [
+    "term:all",
+    "term:architecture",
     "term:area",
+    "term:assistant",
+    "term:automation",
     "term:category",
     "term:claude",
     "term:cluster",
     "term:content",
+    "term:dashboard",
     "term:decisions",
     "term:fable",
     "term:fable-harness",
@@ -21,14 +37,19 @@
     "term:harness",
     "term:install",
     "term:installer",
-    "term:map",
     "term:memory",
     "term:moc",
+    "term:review",
+    "term:runtime",
+    "term:security",
     "term:skill",
     "term:superpowers",
+    "term:tests",
     "term:tooling",
-    "term:topic"
+    "term:topic",
+    "term:yaml",
+    "term:yaml-runtime-security"
   ],
-  "trace": ["e08686b01ed6bdef"],
-  "verification": ["verification:cc6b27c0e91511071b20"]
+  "trace": ["033f7a346615c47a", "e08686b01ed6bdef"],
+  "verification": ["verification:cc6b27c0e91511071b20", "verification:d9bd8750324f2206327f"]
 }

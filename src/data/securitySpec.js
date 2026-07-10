@@ -3,6 +3,55 @@
    the store). See home-assistant/security.yaml. */
 import securitySpec from "../../home-assistant/security.yaml";
 
+const securityElements = Object.fromEntries(
+  (securitySpec.elements ?? []).map((element) => [element.id, element]),
+);
+
+const alarmSpec = securitySpec.alarm ?? {};
+const alarmElement = securityElements[alarmSpec.element];
+
+export const securityAlarm = {
+  entity: alarmElement?.entity ?? null,
+  initialMode: alarmSpec.initial_mode ?? "Off",
+  initialState: alarmSpec.initial_state ?? "disarmed",
+  triggeredState: alarmSpec.triggered_state ?? "triggered",
+  armedStates: [
+    ...(alarmSpec.armed_states ?? ["armed_home", "armed_away", "armed_night", "triggered"]),
+  ],
+  modes: Object.fromEntries(
+    Object.entries(alarmSpec.modes ?? {}).map(([mode, config]) => [
+      mode,
+      {
+        state: config.state,
+        service: config.service,
+        confirm: config.confirm,
+      },
+    ]),
+  ),
+};
+
+export const commandPolicy = {
+  auditLimit: securitySpec.command_policy?.audit_limit ?? 100,
+  confirmations: { ...securitySpec.command_policy?.confirmations },
+};
+
+export const securityActiveStates = [
+  ...(securitySpec.active_states ?? ["on", "open", "unlocked", "detected", "home", "occupied"]),
+];
+
+export const cameraActions = Object.fromEntries(
+  Object.entries(securitySpec.camera_actions ?? {}).map(([cameraId, actions]) => [
+    cameraId,
+    actions.map(({ entity, name, icon, domain }) => ({ entity, name, icon, domain })),
+  ]),
+);
+
+export const backgroundNotifications = {
+  notifyService: securitySpec.background_notifications?.notify_service ?? "",
+  automationIdPrefix:
+    securitySpec.background_notifications?.automation_id_prefix ?? "mobile_dashboard",
+};
+
 /* The Zones grid, built from every `zones_*` element in the YAML (in file
    order — same pattern as the home page's `tile_*` quick controls). A zone
    watches one sensor (`entity:`) or several (`entities:` list — e.g. the
@@ -39,4 +88,5 @@ export const securityZones = (securitySpec.elements ?? [])
     separator: element.separator === true, // bold group divider above this zone
     statOn: element.statOn ?? "Open",
     statOff: element.statOff ?? "Closed",
+    activeStates: [...(element.active_states ?? securityActiveStates)],
   }));

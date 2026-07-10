@@ -26,6 +26,18 @@ export default defineComponent({
               ),
             }}
           </RouterView>
+          {store.lastCommandError && (
+            <div class="form-error command-banner" role="alert">
+              <span>{store.lastCommandError}</span>
+              <button
+                type="button"
+                aria-label="Dismiss command error"
+                onClick={() => store.dismissCommandError()}
+              >
+                ×
+              </button>
+            </div>
+          )}
         </div>
 
         {!route.meta.hideNav && <BottomNav />}

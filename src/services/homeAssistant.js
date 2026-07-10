@@ -1,23 +1,210 @@
 /* Minimal Home Assistant REST client for the dashboard.
 
    The Hubs screen persists a verified connection (base URL + long-lived access
-   token) to localStorage; this module reads it back and fetches live entity
-   state so views can show real device values instead of design placeholders. */
+   token) through the connection lifecycle below; this module reads it back
+   and fetches live entity state so views can show real device values instead
+   of design placeholders. */
+
+import { connectionPolicy } from "../data/hubsSpec.js";
+import { commandPolicy, securityActiveStates } from "../data/securitySpec.js";
 
 const STORAGE_KEY = "homeAssistant";
-const FETCH_TIMEOUT_MS = 15000; // a hung tunnel must not pile up open requests
+const COMMAND_AUDIT_KEY = "homeAssistantCommandAudit";
+
+export const COMMAND_AUDIT_EVENT = "home-assistant-command-audit";
+
+function browserStorage(name) {
+  try {
+    return globalThis[name] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredConfig(storage, persistent) {
+  try {
+    const stored = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
+    const url = normalizeHomeAssistantUrl(stored.url ?? "");
+    const token = (stored.token ?? "").trim();
+    if (!url || !token) return null;
+    return { url, token, persistent };
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeHomeAssistantUrl(value) {
+  const input = String(value ?? "").trim();
+  if (!input) throw new Error("Enter a Home Assistant URL.");
+  let parsed;
+  try {
+    parsed = new URL(input);
+  } catch {
+    throw new Error("Enter a valid Home Assistant URL.");
+  }
+  if (!connectionPolicy.allowedProtocols.includes(parsed.protocol)) {
+    throw new Error("Use an http or https Home Assistant URL.");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("Use the Home Assistant base URL without credentials, a query, or a fragment.");
+  }
+  return parsed.href.replace(/\/+$/, "");
+}
 
 /* Read the saved connection. Returns null when nothing is configured yet, so
    callers can fall back to their default/placeholder value silently. */
 export function getConfig() {
+  return (
+    readStoredConfig(browserStorage("sessionStorage"), false) ??
+    readStoredConfig(browserStorage("localStorage"), true)
+  );
+}
+
+export function saveConfig(config, options = {}) {
+  const url = normalizeHomeAssistantUrl(config?.url);
+  const token = String(config?.token ?? "").trim();
+  if (!token) throw new Error("Enter a Home Assistant API token.");
+  const requestedPersistent =
+    options.persist ?? connectionPolicy.defaultCredentialStorage === "persistent";
+  const persist = connectionPolicy.allowPersistentCredentials && requestedPersistent;
+  clearConfig();
+  const storage = browserStorage(persist ? "localStorage" : "sessionStorage");
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  storage.setItem(STORAGE_KEY, JSON.stringify({ url, token }));
+  return { url, token, persistent: persist };
+}
+
+export function clearConfig() {
+  browserStorage("sessionStorage")?.removeItem(STORAGE_KEY);
+  browserStorage("localStorage")?.removeItem(STORAGE_KEY);
+}
+
+function auditStorage() {
+  return browserStorage("localStorage") ?? browserStorage("sessionStorage");
+}
+
+export function getCommandAudit() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    const url = (stored.url ?? "").trim().replace(/\/+$/, "");
-    const token = (stored.token ?? "").trim();
-    if (!url || !token) return null;
-    return { url, token };
+    const entries = JSON.parse(auditStorage()?.getItem(COMMAND_AUDIT_KEY) ?? "[]");
+    return Array.isArray(entries) ? entries : [];
   } catch {
-    return null;
+    return [];
+  }
+}
+
+function publishCommandAudit(entries) {
+  try {
+    auditStorage()?.setItem(
+      COMMAND_AUDIT_KEY,
+      JSON.stringify(entries.slice(0, commandPolicy.auditLimit)),
+    );
+  } catch {
+    // Storage is best-effort; command delivery must not depend on audit space.
+  }
+  try {
+    globalThis.dispatchEvent?.(new Event(COMMAND_AUDIT_EVENT));
+  } catch {
+    // EventTarget unavailable (SSR/tests) — stored entries remain readable.
+  }
+}
+
+function updateCommandAudit(entry) {
+  const entries = getCommandAudit().filter((item) => item.id !== entry.id);
+  publishCommandAudit([entry, ...entries]);
+}
+
+export function clearCommandAudit() {
+  browserStorage("localStorage")?.removeItem(COMMAND_AUDIT_KEY);
+  browserStorage("sessionStorage")?.removeItem(COMMAND_AUDIT_KEY);
+  try {
+    globalThis.dispatchEvent?.(new Event(COMMAND_AUDIT_EVENT));
+  } catch {
+    // EventTarget unavailable.
+  }
+}
+
+export async function executeCommand({ domain, service, data = {}, label, confirmMessage }) {
+  const command = `${domain}.${service}`;
+  const confirmation = confirmMessage ?? commandPolicy.confirmations[command];
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const requestedAt = new Date().toISOString();
+  const entry = {
+    id,
+    command,
+    entityId: Array.isArray(data.entity_id) ? data.entity_id.join(", ") : (data.entity_id ?? ""),
+    label: label || command,
+    requestedAt,
+    completedAt: null,
+    confirmed: false,
+    status: "requested",
+    error: "",
+  };
+  updateCommandAudit(entry);
+
+  if (confirmation) {
+    const accepted =
+      typeof globalThis.confirm === "function" ? globalThis.confirm(confirmation) : false;
+    if (!accepted) {
+      entry.completedAt = new Date().toISOString();
+      entry.status = "cancelled";
+      updateCommandAudit(entry);
+      return { cancelled: true };
+    }
+    entry.confirmed = true;
+    updateCommandAudit(entry);
+  }
+
+  try {
+    const result = await callService(domain, service, data);
+    entry.completedAt = new Date().toISOString();
+    entry.status = "succeeded";
+    updateCommandAudit(entry);
+    return result;
+  } catch (err) {
+    entry.completedAt = new Date().toISOString();
+    entry.status = "failed";
+    entry.error = err?.message ?? "Command failed.";
+    updateCommandAudit(entry);
+    throw err;
+  }
+}
+
+export async function verifyConnection({ url, token }) {
+  const normalizedUrl = normalizeHomeAssistantUrl(url);
+  const normalizedToken = String(token ?? "").trim();
+  if (!normalizedToken) throw new Error("Enter a Home Assistant API token.");
+  if (globalThis.location?.protocol === "https:" && normalizedUrl.startsWith("http://")) {
+    throw new Error("This https site requires an https Home Assistant URL.");
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), connectionPolicy.timeoutMs);
+  try {
+    const response = await fetch(`${normalizedUrl}/api/`, {
+      headers: { Authorization: `Bearer ${normalizedToken}` },
+      signal: controller.signal,
+    });
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Connection refused — the API token was rejected.");
+    }
+    if (!response.ok) {
+      throw new Error(`Home Assistant responded with status ${response.status}.`);
+    }
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new Error("The server did not identify itself as Home Assistant.");
+    }
+    if (body?.message !== connectionPolicy.expectedApiMessage) {
+      throw new Error("The server did not identify itself as Home Assistant.");
+    }
+    return { url: normalizedUrl, token: normalizedToken };
+  } catch (err) {
+    if (err?.name === "AbortError") throw new Error("Home Assistant connection timed out.");
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -27,7 +214,7 @@ async function haFetch(path, options = {}) {
   const config = getConfig();
   if (!config) throw new Error("Home Assistant is not connected.");
 
-  const { timeoutMs = FETCH_TIMEOUT_MS, ...fetchOptions } = options;
+  const { timeoutMs = connectionPolicy.timeoutMs, ...fetchOptions } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -158,17 +345,23 @@ export async function converse(text, agentId) {
    automation id (the state's attributes.id, not the entity_id). 404s for
    YAML-defined automations the config API can't see. */
 export function fetchAutomationConfig(automationId) {
-  return haFetch(`/api/config/automation/config/${automationId}`);
+  return haFetch(`/api/config/automation/config/${encodeURIComponent(automationId)}`);
 }
 
 /* Create (or overwrite) an automation. POST /api/config/automation/config/<id>
    with the config JSON — HA validates the shape, stores it in
    automations.yaml, and reloads automations automatically. */
 export function saveAutomationConfig(automationId, config) {
-  return haFetch(`/api/config/automation/config/${automationId}`, {
+  return haFetch(`/api/config/automation/config/${encodeURIComponent(automationId)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(config),
+  });
+}
+
+export function deleteAutomationConfig(automationId) {
+  return haFetch(`/api/config/automation/config/${encodeURIComponent(automationId)}`, {
+    method: "DELETE",
   });
 }
 
@@ -211,7 +404,7 @@ export function resolveImageUrl(path) {
    open/insecure, a presence sensor as occupied. One shared set so the two
    notions can't drift apart (door/window/lock sensors only ever report the
    first three; presence/occupancy sensors the rest). */
-export const ACTIVE_STATES = new Set(["on", "open", "unlocked", "detected", "home", "occupied"]);
+export const ACTIVE_STATES = new Set(securityActiveStates);
 
 /* Resolve a home.yaml `value:` path against a fetched state object:
    "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */

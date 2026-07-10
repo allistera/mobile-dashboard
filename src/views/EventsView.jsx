@@ -1,7 +1,12 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
-import { fetchLogbook } from "../services/homeAssistant.js";
+import {
+  clearCommandAudit,
+  COMMAND_AUDIT_EVENT,
+  fetchLogbook,
+  getCommandAudit,
+} from "../services/homeAssistant.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
@@ -64,16 +69,40 @@ export default defineComponent({
     const events = ref([]); // newest first: { id, when, name, label, sub, icon, active }
     const error = ref("");
     const loaded = ref(false);
+    let homeAssistantEvents = [];
+
+    const refreshCombinedEvents = () => {
+      const commandEvents = getCommandAudit().map((entry) => ({
+        id: `command-${entry.id}`,
+        when: new Date(entry.completedAt ?? entry.requestedAt),
+        name: entry.label,
+        label:
+          entry.status === "succeeded"
+            ? "Confirmed"
+            : entry.status === "failed"
+              ? "Failed"
+              : entry.status === "cancelled"
+                ? "Cancelled"
+                : "Requested",
+        sub: `${entry.command}${entry.entityId ? ` · ${entry.entityId}` : ""}`,
+        active: entry.status === "failed",
+      }));
+      events.value = [...commandEvents, ...homeAssistantEvents]
+        .filter((entry) => !Number.isNaN(entry.when.getTime()))
+        .sort((a, b) => b.when - a.when)
+        .slice(0, MAX_ROWS);
+    };
 
     // Poll the HA logbook for every individual event in the window — state
     // changes, automation triggers, script runs — exactly what the logbook
     // panel in Home Assistant shows.
     onMounted(() => {
+      refreshCombinedEvents();
       const refresh = async () => {
         try {
           const start = new Date(Date.now() - WINDOW_MS).toISOString();
           const entries = await fetchLogbook(start);
-          events.value = entries
+          homeAssistantEvents = entries
             .filter((entry) => entry.name && (entry.state != null || entry.message))
             .map((entry, index) => {
               const when = new Date(entry.when);
@@ -97,8 +126,8 @@ export default defineComponent({
                 active: state ? ACTIVE_STATES.has(state) : true,
               };
             })
-            .reverse()
-            .slice(0, MAX_ROWS);
+            .reverse();
+          refreshCombinedEvents();
           error.value = "";
         } catch (err) {
           error.value = err.message;
@@ -108,7 +137,12 @@ export default defineComponent({
       };
       refresh();
       const timer = setInterval(refresh, POLL_MS);
-      onUnmounted(() => clearInterval(timer));
+      const onAudit = () => refreshCombinedEvents();
+      window.addEventListener(COMMAND_AUDIT_EVENT, onAudit);
+      onUnmounted(() => {
+        clearInterval(timer);
+        window.removeEventListener(COMMAND_AUDIT_EVENT, onAudit);
+      });
     });
 
     // Group the feed by day, each group a security-style timeline: coloured
@@ -166,7 +200,21 @@ export default defineComponent({
           </button>
         </div>
 
-        <p class="subtle">Live activity from Home Assistant — every event as it happens.</p>
+        <div class="row-between">
+          <p class="subtle">Home Assistant activity plus confirmed dashboard commands.</p>
+          {getCommandAudit().length > 0 && (
+            <button
+              type="button"
+              class="btn-quiet"
+              onClick={() => {
+                clearCommandAudit();
+                refreshCombinedEvents();
+              }}
+            >
+              Clear commands
+            </button>
+          )}
+        </div>
 
         {error.value && (
           <div class="form-error" role="alert">

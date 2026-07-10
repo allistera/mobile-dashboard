@@ -4,6 +4,87 @@ component: src/views/SecurityView.jsx
 description: >-
   Alarm status hero, live camera grid, zone sensors, and a recent-activity timeline — nearly all of it is live HA state.
 
+# Runtime control policy. The store resolves the alarm entity through
+# `element: alarm_state`, so the entity id remains declared only once below.
+alarm:
+  element: alarm_state
+  initial_mode: Away
+  initial_state: armed_away
+  triggered_state: triggered
+  # States treated as protected for zone-alert rules. Keep this explicit so
+  # unavailable/unknown states never count as armed by accident.
+  armed_states:
+    - armed_home
+    - armed_away
+    - armed_night
+    - pending
+    - triggered
+  modes:
+    Off:
+      state: disarmed
+      service: alarm_disarm
+      confirm: Disarm the security system?
+    Home:
+      state: armed_home
+      service: alarm_arm_home
+      confirm: Arm Home mode?
+    Away:
+      state: armed_away
+      service: alarm_arm_away
+      confirm: Arm Away mode?
+    Night:
+      state: armed_night
+      service: alarm_arm_night
+      confirm: Arm Night mode?
+
+command_policy:
+  audit_limit: 100
+  confirmations:
+    lock.unlock: Unlock Front Door?
+    alarm_control_panel.alarm_disarm: Disarm the security system?
+
+active_states:
+  - "on"
+  - open
+  - unlocked
+  - detected
+  - home
+  - occupied
+
+# Actions shown over each camera's live viewer. Add/remove actions here; the
+# Vue view contains no camera-specific entity ids.
+camera_actions:
+  cameras_front_door:
+    - entity: lock.front_door
+      name: Front Door
+      icon: lock
+      domain: lock
+    - entity: light.hallway_lights
+      name: Porch Light
+      icon: lightbulb
+      domain: light
+  cameras_front_road:
+    - entity: lock.front_door
+      name: Front Door
+      icon: lock
+      domain: lock
+  cameras_front_garden:
+    - entity: light.hallway_lights
+      name: Driveway Light
+      icon: lightbulb
+      domain: light
+  cameras_back_garden:
+    - entity: light.living_room
+      name: Garden Light
+      icon: lightbulb
+      domain: light
+
+# Home Assistant can deliver these while the PWA is closed. Set notify_service
+# to a real HA notify service, then sync the automations from Notifications.
+background_notifications:
+  notify_service: ""
+  automation_id_prefix: mobile_dashboard
+
 elements:
   # --- armed hero -------------------------------------------------------
   - id: alarm_state
@@ -22,7 +103,7 @@ elements:
     entity: alarm_control_panel.alarmo
     value: state
     notes: >-
-      active segment = current alarm state; while arming/pending the segment follows Alarmo's arm_mode attribute. Bidirectional — wired in src/stores/dashboard.js (fetchAlarm / setSecurityMode): tapping a segment calls alarm_control_panel.alarm_disarm / alarm_arm_home / alarm_arm_away / alarm_arm_night (no code — Alarmo has code_arm_required: false and no code_format).
+      active segment = current alarm state; while arming/pending the segment follows Alarmo's arm_mode attribute. Bidirectional — mode states, services, and confirmation copy come from the top-level alarm policy in this file.
 
   - id: security_summary
     label: Hero description ("Protecting 6 zones · 4 cameras live")
@@ -65,8 +146,9 @@ elements:
   # no code changes. Per zone: label (card title), entity (the HA sensor) OR
   # entities (a list — the zone is open while ANY of them is open), icon
   # (Material Symbol name); optional fill (default true) and statOn/statOff
-  # status labels (default "Open"/"Closed"). An "open" state
-  # (on | open | unlocked) renders the alert icon tone + warn status pill.
+  # status labels (default "Open"/"Closed"). `active_states` can override the
+  # top-level active_states list for one zone; the same values drive the card,
+  # live browser alerts, activity timeline, and synced background automation.
   # `separator: true` draws a bold group divider ABOVE that zone (use it on
   # the first zone of a new group, e.g. doors → motion sensors).
   - id: zones_front_door

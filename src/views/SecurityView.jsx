@@ -1,7 +1,7 @@
 import { computed, defineComponent, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
 import {
-  callService,
+  executeCommand,
   fetchState,
   fetchStatesMap,
   resolveImageUrl,
@@ -9,9 +9,11 @@ import {
 } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
 import { stepIndex, swipeDirection } from "../services/gestures.js";
+import { formatRelativeTime } from "../services/automationText.js";
+import { cameraActions, securityAlarm } from "../data/securitySpec.js";
 import Icon from "../components/Icon.jsx";
 
-const modes = ["Off", "Home", "Away", "Night"];
+const modes = Object.keys(securityAlarm.modes);
 
 /* Design placeholder rows, shown only until real HA history arrives. */
 const fallbackActivity = [
@@ -20,59 +22,6 @@ const fallbackActivity = [
   { id: "c", node: "warn", title: "Garage door opened", sub: "1 hr ago · manual" },
   { id: "d", node: "accent", title: "Away mode armed", sub: "3 hr ago · by Allister" },
 ];
-
-/* "2 min ago" / "1 hr ago" / "2 days ago" for a timeline timestamp. */
-function relativeTime(when) {
-  const mins = Math.round((Date.now() - when.getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs} hr ago`;
-  const days = Math.round(hrs / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
-// Camera specific direct actions mapping
-const CAMERA_ACTIONS = {
-  cameras_front_door: [
-    {
-      entity: "lock.front_door",
-      name: "Front Door",
-      icon: "lock",
-      domain: "lock",
-    },
-    {
-      entity: "light.hallway_lights",
-      name: "Porch Light",
-      icon: "lightbulb",
-      domain: "light",
-    },
-  ],
-  cameras_front_road: [
-    {
-      entity: "lock.front_door",
-      name: "Front Door",
-      icon: "lock",
-      domain: "lock",
-    },
-  ],
-  cameras_front_garden: [
-    {
-      entity: "light.hallway_lights",
-      name: "Driveway Light",
-      icon: "lightbulb",
-      domain: "light",
-    },
-  ],
-  cameras_back_garden: [
-    {
-      entity: "light.living_room",
-      name: "Garden Light",
-      icon: "lightbulb",
-      domain: "light",
-    },
-  ],
-};
 
 export default defineComponent({
   name: "SecurityView",
@@ -103,8 +52,9 @@ export default defineComponent({
     const statusLine = computed(() => {
       if (offline.value) return "offline — showing last known state";
       if (!syncedAt.value) return "connecting…";
-      return `live · updated ${relativeTime(syncedAt.value)}`;
+      return `live · updated ${formatRelativeTime(syncedAt.value)}`;
     });
+    const liveCameraCount = computed(() => store.cameras.filter((camera) => camera.live).length);
 
     // Fullscreen live-feed viewer, opened from a wired camera tile's expand
     // icon. Preferred feed is proper HLS video (camera/stream over the WS
@@ -179,6 +129,8 @@ export default defineComponent({
     };
     const activeActions = ref([]);
     const actionStates = ref({});
+    const actionPending = ref({});
+    const actionError = ref("");
     let actionsTimer = null;
 
     const loadActionStates = async () => {
@@ -208,8 +160,10 @@ export default defineComponent({
       // switching cameras (swipe) — drop the previous feed first
       stopHls();
       if (streamImg.value) streamImg.value.src = "";
-      activeActions.value = CAMERA_ACTIONS[cam.id] || [];
+      activeActions.value = cameraActions[cam.id] || [];
       actionStates.value = {};
+      actionPending.value = {};
+      actionError.value = "";
 
       loadActionStates();
       if (actionsTimer) clearInterval(actionsTimer);
@@ -273,25 +227,43 @@ export default defineComponent({
       onUnmounted(() => window.removeEventListener("keydown", onViewerKey));
     });
 
-    const toggleAction = (action) => {
+    const toggleAction = async (action) => {
       const current = actionStates.value[action.entity];
       if (!current) return;
+      const previousState = current.state;
+      let domain;
+      let service;
 
       if (action.domain === "lock") {
         const nextState = current.state === "locked" ? "unlocked" : "locked";
         current.state = nextState;
-        callService("lock", nextState === "locked" ? "lock" : "unlock", {
-          entity_id: action.entity,
-        }).catch(() => {});
+        domain = "lock";
+        service = nextState === "locked" ? "lock" : "unlock";
       } else if (action.domain === "light") {
         const nextState = current.state === "on" ? "off" : "on";
         current.state = nextState;
-        callService("light", nextState === "on" ? "turn_on" : "turn_off", {
-          entity_id: action.entity,
-        }).catch(() => {});
+        domain = "light";
+        service = nextState === "on" ? "turn_on" : "turn_off";
       }
+      if (!domain || !service) return;
 
-      setTimeout(loadActionStates, 1000);
+      actionPending.value = { ...actionPending.value, [action.entity]: true };
+      actionError.value = "";
+      try {
+        const result = await executeCommand({
+          domain,
+          service,
+          data: { entity_id: action.entity },
+          label: `${service === "unlock" ? "Unlock" : service === "lock" ? "Lock" : service === "turn_on" ? "Turn on" : "Turn off"} ${action.name}`,
+        });
+        if (result?.cancelled) current.state = previousState;
+      } catch (err) {
+        current.state = previousState;
+        actionError.value = err?.message ?? `${action.name} command failed.`;
+      } finally {
+        actionPending.value = { ...actionPending.value, [action.entity]: false };
+        setTimeout(loadActionStates, 1000);
+      }
     };
 
     // Clearing src before unmount makes the browser drop the MJPEG connection
@@ -302,6 +274,8 @@ export default defineComponent({
       stopHls();
       viewer.value = null;
       activeActions.value = [];
+      actionPending.value = {};
+      actionError.value = "";
       if (actionsTimer) {
         clearInterval(actionsTimer);
         actionsTimer = null;
@@ -312,7 +286,7 @@ export default defineComponent({
 
     // Hero eyebrow follows the raw alarm state, not just the selected segment.
     const eyebrow = computed(() => {
-      if (store.securityState === "triggered") return "ALARM TRIGGERED";
+      if (store.securityState === securityAlarm.triggeredState) return "ALARM TRIGGERED";
       if (store.securityState === "arming" || store.securityState === "pending")
         return "SYSTEM ARMING";
       return store.securityMode === "Off" ? "SYSTEM DISARMED" : "SYSTEM ARMED";
@@ -349,16 +323,19 @@ export default defineComponent({
             </div>
             <div class="pulse"></div>
           </div>
-          <div class="desc">Protecting {store.zones.length} zones · 4 cameras live</div>
+          <div class="desc">
+            Protecting {store.zones.length} zones · {liveCameraCount.value} cameras live
+          </div>
           <div class="armseg">
             {modes.map((mode) => (
               <button
                 key={mode}
                 type="button"
                 class={["opt", { active: store.securityMode === mode }]}
+                disabled={Boolean(store.pendingCommand)}
                 onClick={() => store.setSecurityMode(mode)}
               >
-                {mode}
+                {store.pendingCommand === mode ? "Confirming…" : mode}
               </button>
             ))}
           </div>
@@ -442,7 +419,7 @@ export default defineComponent({
                   id: item.id,
                   node: item.warn ? "warn" : "accent",
                   title: item.title,
-                  sub: relativeTime(item.when),
+                  sub: formatRelativeTime(item.when),
                 }))
               : fallbackActivity
             ).map((item, index, items) => (
@@ -525,9 +502,14 @@ export default defineComponent({
             {/* Direct action overlays */}
             {activeActions.value.length > 0 && (
               <div class="cv-actions" onClick={(event) => event.stopPropagation()}>
+                {actionError.value && (
+                  <div class="cv-action-error" role="alert">
+                    {actionError.value}
+                  </div>
+                )}
                 {activeActions.value.map((action) => {
                   const stateObj = actionStates.value[action.entity];
-                  const isLoading = !stateObj;
+                  const isLoading = !stateObj || actionPending.value[action.entity];
                   const isLocked = stateObj && stateObj.state === "locked";
                   const isOn = stateObj && stateObj.state === "on";
 

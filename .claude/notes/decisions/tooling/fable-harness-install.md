@@ -1,7 +1,4 @@
-# Install Fable Harness
-
 ---
-
 memory_schema: atomic-v1
 type: canonical-decision
 status: active
@@ -10,30 +7,30 @@ canonical: true
 thesis: Install Fable Harness
 atomic: true
 tags:
-
-- category/decisions
-- area/tooling
-- topic/fable-harness-install
-  properties:
-- category=decisions
-- area=tooling
-- topic=fable-harness-install
-- scope=decisions/tooling/fable-harness-install
-  moc: ../../\_moc/decisions.md
-  links:
-- ../../\_moc/decisions.md
-  sources:
-- ../../../decision-traces/2026-07-09-105356-install-fable-harness.md
-  last_verified: 2026-07-09
-  supersedes:
-  validation:
-- atomic
-- thesis-title
-- connects
-- unique
-- metadata
-
+  - category/decisions
+  - area/tooling
+  - topic/fable-harness-install
+properties:
+  - category=decisions
+  - area/tooling
+  - topic=fable-harness-install
+  - scope=decisions/tooling/fable-harness-install
+moc: ../../_moc/decisions.md
+links:
+  - ../../_moc/decisions.md
+sources:
+  - ../../../decision-traces/2026-07-09-105356-install-fable-harness.md
+last_verified: 2026-07-09
+supersedes:
+validation:
+  - atomic
+  - thesis-title
+  - connects
+  - unique
+  - metadata
 ---
+
+# Install Fable Harness
 
 ## Durable Fact Or Decision
 

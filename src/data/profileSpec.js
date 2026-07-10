@@ -9,3 +9,14 @@ const elements = Object.fromEntries(
 /* The conversation agent that writes the AI summary on the automation detail
    page (automation_ai_summary element). null → the card is hidden. */
 export const aiSummaryAgent = elements.automation_ai_summary?.entity ?? null;
+
+export const automationPolicy = {
+  maxEntities: profileSpec.automation_policy?.max_entities ?? 250,
+  allowTemplates: profileSpec.automation_policy?.allow_templates === true,
+  allowedModes: [...(profileSpec.automation_policy?.allowed_modes ?? ["single"])],
+  allowedTriggers: [...(profileSpec.automation_policy?.allowed_triggers ?? [])],
+  allowedConditions: [...(profileSpec.automation_policy?.allowed_conditions ?? [])],
+  dangerousServices: [...(profileSpec.automation_policy?.dangerous_services ?? [])],
+  allowedDomains: [...(profileSpec.automation_policy?.allowed_domains ?? [])],
+  allowedServices: [...(profileSpec.automation_policy?.allowed_services ?? [])],
+};

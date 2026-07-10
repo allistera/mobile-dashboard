@@ -1769,6 +1769,28 @@ body {
   line-height: 1.55;
   color: var(--text);
 }
+
+.automation-raw {
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+
+.automation-raw summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.automation-raw pre {
+  margin: 10px 0 0;
+  overflow: auto;
+  max-height: 260px;
+  white-space: pre-wrap;
+  font-size: 11px;
+  line-height: 1.45;
+}
 /* multi-line variant of .input (Create Automation request box) */
 textarea.input {
   resize: none;
@@ -2062,6 +2084,22 @@ textarea.input {
   color: var(--ink-section);
 }
 
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-section);
+  cursor: pointer;
+}
+.check-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
 .input {
   width: 100%;
   padding: 14px 15px;
@@ -2149,6 +2187,25 @@ textarea.input {
 .form-error .mi {
   font-size: 18px;
   flex-shrink: 0;
+}
+
+.command-banner {
+  position: absolute;
+  z-index: 50;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  right: 12px;
+  justify-content: space-between;
+  box-shadow: var(--shadow-soft);
+}
+.command-banner button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 /* Swatch particle animation */
@@ -2618,6 +2675,15 @@ body.dark-mode .tl-rail .line {
   padding: 10px 16px;
   border-radius: 24px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cv-action-error {
+  width: 100%;
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
 }
 
 .cv-action-btn {

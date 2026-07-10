@@ -1,0 +1,15 @@
+{
+  "edge_count": 0,
+  "files": [],
+  "indexes": [
+    "indexes/by-kind.json",
+    "indexes/by-path.json",
+    "indexes/by-symbol.json",
+    "indexes/by-relation.json"
+  ],
+  "node_count": 0,
+  "node_kinds": [],
+  "relations": [],
+  "schema": "fable-harness-code-graph-v1",
+  "symbol_kinds": []
+}
