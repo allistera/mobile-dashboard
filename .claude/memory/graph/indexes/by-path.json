@@ -1,11 +1,21 @@
 {
   ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md": "e08686b01ed6bdef",
   ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md": "033f7a346615c47a",
+  ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md": "47e0e1660ca833af",
   ".claude/memory/": "script:25627765875374114da1",
   ".claude/notes/_moc/decisions.md": "1232e50a6c1e519c",
   ".claude/notes/decisions/architecture/yaml-runtime-security.md": "script:2af7408aa4aa83f406e5",
+  ".claude/notes/decisions/quality/dashboard-quality-gates.md": "script:7347a5ac51fdc880ba94",
   ".claude/notes/decisions/tooling/fable-harness-install.md": "6056e2283bbf8de4",
   ".claude/skills/fable-harness": "script:8734418de31ad5a54055",
   ".claude/skills/fable-harness/scripts/install_fable_harness.py": "script:f4f75d05ee5cc61f644f",
-  "src/fable_harness/installer.py": "script:118474b94bcbb3f57730"
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality": "subagent_package:7ac0f950617eca02b8f8",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/browser-tests-and-build-policy.md": "subagent_brief:eb5d4d1ea5e89caa9681",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/browser-tests-and-build-policy-result.md": "subagent_result:a460e38afaf784864c8f",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/ui-command-reliability-and-affordances-result.md": "subagent_result:75f230762e27285f24b8",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/yaml-schema-validation-result.md": "subagent_result:4cbaee373455c3c183dd",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/ui-command-reliability-and-affordances.md": "subagent_brief:8d4920784840d82c3e6a",
+  ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/yaml-schema-validation.md": "subagent_brief:960416e9a09d1a4bebec",
+  "src/fable_harness/installer.py": "script:118474b94bcbb3f57730",
+  "tests/build": "script:49ca2ad9d12d78c88574"
 }

@@ -17,8 +17,9 @@ This project uses [Vite+](https://viteplus.dev/) as its unified toolchain. `vp` 
   `typescript/no-floating-promises` is deliberately **off**: store fetch/refresh actions are
   fire-and-forget and handle their own errors — do not add `void`/`await` at call sites.
 
-Tests use Vite+'s Vitest integration. Run `vp test` after changes, alongside `vp check` and
-`vp build` before pushing.
+Tests use Vite+'s Vitest integration plus Playwright browser smoke tests. Run `vp test` and
+`vp run test:e2e` after behavior changes, alongside `vp check` and `vp build` before pushing.
+Clean environments need `npx playwright install chromium` once.
 
 ## Architecture rules
 
@@ -35,10 +36,10 @@ Tests use Vite+'s Vitest integration. Run `vp test` after changes, alongside `vp
 - Live-state wiring pattern (see `src/stores/dashboard.js`): a `fetchX()` action per element;
   views poll on mount + 30s interval; writable elements update optimistically through
   `executeCommand(...)` and use a ~6s post-edit guard so a poll can't revert an in-flight write.
-  Store-backed controls and security camera actions roll back and surface command failures;
-  remaining room-detail controls reconcile on the next poll. `executeCommand` applies YAML
-  confirmation policy and records the result in the local command audit. New writable elements
-  should roll back failed optimistic state.
+  Store-backed controls, room-detail controls, automation toggles, and security camera actions
+  roll back and surface command failures. `executeCommand` applies YAML confirmation policy and
+  records the result in the local command audit. New writable elements should use the shared
+  versioned rollback pattern so stale failures cannot overwrite newer intent.
 - HA connection credentials use session storage by default. The Hubs screen can opt in to
   persistent local storage when `hubs.yaml` permits it, verifies the API before saving, and can
   explicitly disconnect. When unset, values fall back to the runtime defaults in the YAML specs.

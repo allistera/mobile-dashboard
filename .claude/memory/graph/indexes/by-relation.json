@@ -1,38 +1,68 @@
 {
+  "accepted_by": [
+    "edge:41a64091434aad5bf062",
+    "edge:5ae32c140236e19e24b3",
+    "edge:6f2758dd7f26eab26421"
+  ],
+  "delegates_to": [
+    "edge:17ed0710883eb9befb08",
+    "edge:8c88469ed686550d0ee1",
+    "edge:ad2c25b1e45b963f2281"
+  ],
   "depends_on": [
     "edge:0d4e516597fd16ba1ff9",
     "edge:1fa2171d755a8a33f094",
+    "edge:331814c6764aecb28b50",
     "edge:5ce72028e0f9291be000",
+    "edge:7799950957170fffdb30",
+    "edge:78a3097bbddeb5d06614",
     "edge:8a96517385aaf09efc90",
+    "edge:8e2902db6dd8dc1be1a6",
     "edge:9afc22864586cbb3755f",
+    "edge:a4976699bca204e4c718",
     "edge:d4126aca158903f489a9",
     "edge:e3a92637fafded95a0dd",
+    "edge:e429273e2006e2a37ac0",
     "edge:f4de6f6522cf8b847d71"
   ],
   "implements": [
+    "edge:13aac298d18f482aa993",
     "edge:364d9252fd6fbca21ccf",
     "edge:409075989cfb0f232651",
+    "edge:504c599a8f40c92718c6",
+    "edge:57813bb778859a3cf872",
     "edge:66b67cee752e8e2d521d",
+    "edge:7101ca093df44ddb4f33",
     "edge:a4bfeba900c6e10cf357",
     "edge:b486dd1801c2d12865c0",
     "edge:bac740d86cd7444936a3",
     "edge:d7b93208c07062db4650",
-    "edge:e503aa52de82959524a3"
+    "edge:e503aa52de82959524a3",
+    "edge:ea8349dfc92d16d6e179",
+    "edge:ef893f4ca43d084e5d4a"
   ],
   "mentions": [
     "edge:01082e838ea3742ef1d1",
+    "edge:06d466858419922fc0b6",
+    "edge:0d8baaef84e72daaf1b5",
+    "edge:131ed33bfdd23e9b9ee2",
     "edge:198427b231a661d4fefd",
     "edge:1a3df8caacaee3ed0dc4",
     "edge:1b12bbab5ee2093ed9d3",
     "edge:1f5f36e9d80e1e0eaadb",
-    "edge:207a50650af4ba083f8a",
+    "edge:1f863398957537ad80e6",
     "edge:228510fd5b03b625fedb",
     "edge:2a20d0906668c976af07",
     "edge:2d688e9559c71c3852f0",
     "edge:31b100356e70e699bb4c",
-    "edge:383e807ffa0eff3580d6",
     "edge:40a5f6392c1d9885a57f",
     "edge:41cf46dcabe2038d92d7",
+    "edge:45088d134c4c0e05f7f4",
+    "edge:46f8f6fe1c64ca50bce3",
+    "edge:507c1252e9723ec6fadb",
+    "edge:52cb36831d292c14c3bd",
+    "edge:549a0a91e6026a25c383",
+    "edge:5d9b16eee13b5cd63f29",
     "edge:6229f6f13a9b36803ff5",
     "edge:635bc06b0e3e5af6065a",
     "edge:6a44cde535b4431e0417",
@@ -43,25 +73,50 @@
     "edge:7d7ab756a5c5bab4e412",
     "edge:820380c08d62569cbf02",
     "edge:86c9402b46dc8824cf47",
+    "edge:8a56b240f7b72bbb292d",
+    "edge:918008bf5d5f49c5ad8e",
     "edge:985129409e6edeb247e0",
+    "edge:99daa78c07d46882ccc8",
     "edge:9ab04ff4206d5ad24c2e",
     "edge:9e449e9000b19b7e8317",
+    "edge:a076ec50b3b4c93d9d82",
     "edge:a0d171f3c728781352a3",
+    "edge:a153f793dd45df26eb4f",
     "edge:a4a5fef7a513ffc4829b",
     "edge:ab54bfd0c27969d0e570",
     "edge:b639e2d8edfa14632a2e",
     "edge:b91a26454c1e430b93ad",
+    "edge:c0ba90dc24e82045d98a",
     "edge:c14738f2945ed37b1ebc",
     "edge:c41afc11edb5896486b7",
-    "edge:c7e83f74d93ad5cef4fa",
     "edge:cddae8a61952ad616f00",
     "edge:d063cc25e980d55c0ef1",
     "edge:d56f1c15cdc216b709fc",
     "edge:d6c50f71fe97a5f370bc",
+    "edge:dff6faa04f6569b3bbf0",
+    "edge:ed5a72bfd7cc239245bd",
     "edge:f8a7a8a1c8aec60292c5",
-    "edge:fbf659c46e6af85a2de9"
+    "edge:fbf659c46e6af85a2de9",
+    "edge:ffc2de625b89ee7746bf"
   ],
-  "promotes": ["edge:c92755f6896751d7be04", "edge:d8a8585a3a00f180a26f"],
-  "sourced_by": ["edge:880cf2927f7533f44fdd", "edge:eccfebc70f94af0aacdd"],
-  "verifies": ["edge:21a20acc40fd81f1034d", "edge:f3018d0e25e428e2ca5d"]
+  "produces": [
+    "edge:ac09464330093df7465d",
+    "edge:c94f7c9021cbb5e16202",
+    "edge:e9ff7f98114fdadee88e"
+  ],
+  "promotes": [
+    "edge:a696e91747a405ec240f",
+    "edge:c92755f6896751d7be04",
+    "edge:d8a8585a3a00f180a26f"
+  ],
+  "sourced_by": [
+    "edge:880cf2927f7533f44fdd",
+    "edge:967c71d0d4b3ef9cc21f",
+    "edge:eccfebc70f94af0aacdd"
+  ],
+  "verifies": [
+    "edge:21a20acc40fd81f1034d",
+    "edge:7819bb4f1f71f4996658",
+    "edge:f3018d0e25e428e2ca5d"
+  ]
 }

@@ -106,7 +106,11 @@ vp dev        # dev server → http://localhost:5173
 vp build      # production build → dist/
 vp preview    # serve the production build → http://localhost:4173
 vp test       # unit and store tests
+vp run test:e2e # Playwright browser smoke tests
 ```
+
+Install the Chromium test browser once on a clean machine with
+`npx playwright install chromium` before running the browser suite.
 
 ### Lint & format
 

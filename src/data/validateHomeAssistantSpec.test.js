@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vite-plus/test";
+import energySpec from "../../home-assistant/energy.yaml";
+import homeSpec from "../../home-assistant/home.yaml";
+import hubsSpec from "../../home-assistant/hubs.yaml";
+import profileSpec from "../../home-assistant/profile.yaml";
+import roomDetailSpec from "../../home-assistant/room-detail.yaml";
+import roomsSpec from "../../home-assistant/rooms.yaml";
+import securitySpec from "../../home-assistant/security.yaml";
+import { validateHomeAssistantSpec } from "./validateHomeAssistantSpec.js";
+
+const currentSpecs = [
+  ["home.yaml", homeSpec],
+  ["rooms.yaml", roomsSpec],
+  ["room-detail.yaml", roomDetailSpec],
+  ["security.yaml", securitySpec],
+  ["profile.yaml", profileSpec],
+  ["hubs.yaml", hubsSpec],
+  ["energy.yaml", energySpec],
+];
+
+function expectInvalid(filename, spec, path) {
+  expect(() => validateHomeAssistantSpec(spec, filename)).toThrow(
+    expect.objectContaining({ message: expect.stringContaining(`${filename}: ${path}`) }),
+  );
+}
+
+describe("Home Assistant YAML validation", () => {
+  it("accepts every current dashboard YAML spec", () => {
+    for (const [filename, spec] of currentSpecs) {
+      expect(() => validateHomeAssistantSpec(spec, filename)).not.toThrow();
+    }
+  });
+
+  it.each([
+    ["home.yaml", { elements: [{ id: "same" }, { id: "same" }] }, "elements[1].id"],
+    ["home.yaml", { chips: [{ id: "same" }, { id: "same" }] }, "chips[1].id"],
+    ["rooms.yaml", { rooms: [{ id: "same" }, { id: "same" }] }, "rooms[1].id"],
+  ])("rejects duplicate IDs in %s at the duplicate path", (filename, spec, path) => {
+    expectInvalid(filename, spec, path);
+  });
+
+  it("rejects malformed IDs, entity IDs, and fully-qualified services", () => {
+    expectInvalid("home.yaml", { elements: [{ id: "Bad ID" }] }, "elements[0].id");
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "valid_id", entity: "light/nope" }] },
+      "elements[0].entity",
+    );
+    expectInvalid(
+      "profile.yaml",
+      {
+        automation_policy: {
+          max_entities: 250,
+          allowed_modes: ["single"],
+          allowed_triggers: ["state"],
+          allowed_conditions: ["state"],
+          allowed_domains: ["light"],
+          allowed_services: ["turn_on"],
+          dangerous_services: [],
+        },
+      },
+      "automation_policy.allowed_services[0]",
+    );
+  });
+
+  it("requires coherent numeric min, max, and step constraints", () => {
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "temperature", min: 25, max: 15, step: 0.5 }] },
+      "elements[0].min",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "temperature", min: 15, max: 25, step: 0 }] },
+      "elements[0].step",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "temperature", min: 15, max: 25, step: 3 }] },
+      "elements[0].step",
+    );
+  });
+
+  it("allows only supported hub protocols and credential storage", () => {
+    expectInvalid(
+      "hubs.yaml",
+      { connection: { allowed_protocols: ["ftp:"], default_credential_storage: "session" } },
+      "connection.allowed_protocols[0]",
+    );
+    expectInvalid(
+      "hubs.yaml",
+      { connection: { allowed_protocols: ["https:"], default_credential_storage: "cookie" } },
+      "connection.default_credential_storage",
+    );
+  });
+
+  it("requires nonempty, internally consistent automation allowlists", () => {
+    const policy = {
+      max_entities: 250,
+      allowed_modes: ["single"],
+      allowed_triggers: ["state"],
+      allowed_conditions: ["state"],
+      allowed_domains: ["light"],
+      allowed_services: ["lock.unlock"],
+      dangerous_services: ["lock.unlock"],
+    };
+    expectInvalid(
+      "profile.yaml",
+      { automation_policy: policy },
+      "automation_policy.allowed_services[0]",
+    );
+    expectInvalid(
+      "profile.yaml",
+      { automation_policy: { ...policy, allowed_services: [] } },
+      "automation_policy.allowed_services",
+    );
+  });
+
+  it("requires the alarm element reference and coherent modes, services, and states", () => {
+    const spec = structuredClone(securitySpec);
+    spec.alarm.element = "missing_alarm";
+    expectInvalid("security.yaml", spec, "alarm.element");
+
+    const badMode = structuredClone(securitySpec);
+    badMode.alarm.modes.Away.service = "unlock";
+    expectInvalid("security.yaml", badMode, "alarm.modes.Away.service");
+
+    const badState = structuredClone(securitySpec);
+    badState.alarm.initial_state = "disarmed";
+    expectInvalid("security.yaml", badState, "alarm.initial_state");
+
+    const malformedActiveState = structuredClone(securitySpec);
+    malformedActiveState.active_states[0] = "not a state";
+    expectInvalid("security.yaml", malformedActiveState, "active_states[0]");
+  });
+
+  it("validates background IDs and camera action targets", () => {
+    const badPrefix = structuredClone(securitySpec);
+    badPrefix.background_notifications.automation_id_prefix = "Bad prefix";
+    expectInvalid("security.yaml", badPrefix, "background_notifications.automation_id_prefix");
+
+    const incompatiblePrefix = structuredClone(securitySpec);
+    incompatiblePrefix.background_notifications.automation_id_prefix = "mobile-dashboard";
+    expectInvalid(
+      "security.yaml",
+      incompatiblePrefix,
+      "background_notifications.automation_id_prefix",
+    );
+
+    const unknownCamera = structuredClone(securitySpec);
+    unknownCamera.camera_actions.cameras_missing = [
+      { entity: "light.porch", domain: "light", name: "Porch", icon: "lightbulb" },
+    ];
+    expectInvalid("security.yaml", unknownCamera, "camera_actions.cameras_missing");
+
+    const mismatchedDomain = structuredClone(securitySpec);
+    mismatchedDomain.camera_actions.cameras_front_door[0].domain = "light";
+    expectInvalid("security.yaml", mismatchedDomain, "camera_actions.cameras_front_door[0].domain");
+  });
+
+  it("requires valid room wiring and energy sensor mappings", () => {
+    expectInvalid(
+      "rooms.yaml",
+      { rooms: [{ id: "kitchen", floor: "basement", hue: 45 }] },
+      "rooms[0].floor",
+    );
+    expectInvalid(
+      "rooms.yaml",
+      { rooms: [{ id: "kitchen", floor: "downstairs", hue: 361 }] },
+      "rooms[0].hue",
+    );
+    expectInvalid(
+      "energy.yaml",
+      { elements: [{ id: "energy_fan", power: "switch.fan" }] },
+      "elements[0].power",
+    );
+  });
+});

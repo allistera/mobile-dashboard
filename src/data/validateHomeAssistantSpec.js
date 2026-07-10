@@ -1,0 +1,431 @@
+const ID_PATTERN = /^[a-z][a-z0-9_-]*$/;
+const DOMAIN_PATTERN = /^[a-z][a-z0-9_]*$/;
+const ENTITY_ID_PATTERN = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
+const SERVICE_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+const STATE_PATTERN = /^[a-z][a-z0-9_]*$/;
+const AUTOMATION_ID_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+function fail(filename, path, message) {
+  throw new Error(`${filename}: ${path} ${message}`);
+}
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function requireNonemptyString(value, filename, path) {
+  if (typeof value !== "string" || value.trim() === "") {
+    fail(filename, path, "must be a nonempty string");
+  }
+}
+
+function validateId(value, filename, path) {
+  if (typeof value !== "string" || !ID_PATTERN.test(value)) {
+    fail(filename, path, "must start with a lowercase letter and contain only a-z, 0-9, _ or -");
+  }
+}
+
+function validateUniqueIds(items, filename, path) {
+  if (items === undefined) return;
+  if (!Array.isArray(items)) fail(filename, path, "must be an array");
+
+  const seen = new Set();
+  items.forEach((item, index) => {
+    if (!isObject(item)) fail(filename, `${path}[${index}]`, "must be an object");
+    validateId(item.id, filename, `${path}[${index}].id`);
+    if (seen.has(item.id))
+      fail(filename, `${path}[${index}].id`, `duplicates ${JSON.stringify(item.id)}`);
+    seen.add(item.id);
+  });
+}
+
+function isDocumentationReference(value) {
+  return (
+    value.startsWith("/api/") ||
+    value.startsWith("config_entries/") ||
+    (value.includes("<") && value.includes(">"))
+  );
+}
+
+function validateEntityId(value, filename, path, expectedDomain) {
+  if (typeof value !== "string" || value.trim() === "") {
+    fail(filename, path, "must be a nonempty Home Assistant entity_id");
+  }
+  if (isDocumentationReference(value)) return;
+  if (!ENTITY_ID_PATTERN.test(value))
+    fail(filename, path, "must be a valid domain.object_id entity_id");
+  if (expectedDomain && value.split(".", 1)[0] !== expectedDomain) {
+    fail(filename, path, `must reference the ${expectedDomain} domain`);
+  }
+}
+
+function validateEntityReferences(value, filename, path = "") {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => validateEntityReferences(entry, filename, `${path}[${index}]`));
+    return;
+  }
+  if (!isObject(value)) return;
+
+  const entityFields = new Set([
+    "entity",
+    "primary_light",
+    "temp_sensor",
+    "media_player",
+    "climate",
+    "presence_sensor",
+    "power",
+    "energy",
+  ]);
+  for (const [key, entry] of Object.entries(value)) {
+    const entryPath = path ? `${path}.${key}` : key;
+    if (entityFields.has(key)) validateEntityId(entry, filename, entryPath);
+    else if (key === "entities" || key === "secondary_lights") {
+      if (!Array.isArray(entry) || entry.length === 0)
+        fail(filename, entryPath, "must be a nonempty array");
+      entry.forEach((entity, index) =>
+        validateEntityId(entity, filename, `${entryPath}[${index}]`),
+      );
+    } else {
+      validateEntityReferences(entry, filename, entryPath);
+    }
+  }
+}
+
+function validateNumericRanges(value, filename, path = "") {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => validateNumericRanges(entry, filename, `${path}[${index}]`));
+    return;
+  }
+  if (!isObject(value)) return;
+
+  const hasRange = ["min", "max", "step"].some((key) => key in value);
+  if (hasRange) {
+    for (const key of ["min", "max", "step"]) {
+      if (typeof value[key] !== "number" || !Number.isFinite(value[key])) {
+        fail(
+          filename,
+          path ? `${path}.${key}` : key,
+          "must be a finite number when a numeric range is declared",
+        );
+      }
+    }
+    if (value.min >= value.max) fail(filename, `${path}.min`, "must be less than max");
+    if (value.step <= 0) fail(filename, `${path}.step`, "must be greater than zero");
+    const steps = (value.max - value.min) / value.step;
+    if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+      fail(filename, `${path}.step`, "must divide the min-to-max range evenly");
+    }
+  }
+
+  for (const [key, entry] of Object.entries(value)) {
+    validateNumericRanges(entry, filename, path ? `${path}.${key}` : key);
+  }
+}
+
+function validateHubs(spec, filename) {
+  const connection = spec.connection;
+  if (!isObject(connection)) fail(filename, "connection", "must be an object");
+
+  const protocols = connection.allowed_protocols;
+  if (!Array.isArray(protocols) || protocols.length === 0) {
+    fail(filename, "connection.allowed_protocols", "must be a nonempty array");
+  }
+  protocols.forEach((protocol, index) => {
+    if (!new Set(["https:", "http:"]).has(protocol)) {
+      fail(filename, `connection.allowed_protocols[${index}]`, "must be https: or http:");
+    }
+  });
+  if (!new Set(["session", "persistent"]).has(connection.default_credential_storage)) {
+    fail(filename, "connection.default_credential_storage", "must be session or persistent");
+  }
+  if (!Number.isInteger(connection.request_timeout_ms) || connection.request_timeout_ms <= 0) {
+    fail(filename, "connection.request_timeout_ms", "must be a positive integer");
+  }
+  requireNonemptyString(
+    connection.expected_api_message,
+    filename,
+    "connection.expected_api_message",
+  );
+}
+
+function requireUniqueNonemptyList(policy, key, filename, { allowEmpty = false } = {}) {
+  const path = `automation_policy.${key}`;
+  const values = policy[key];
+  if (!Array.isArray(values) || (!allowEmpty && values.length === 0)) {
+    fail(filename, path, allowEmpty ? "must be an array" : "must be a nonempty array");
+  }
+  const seen = new Set();
+  values.forEach((value, index) => {
+    requireNonemptyString(value, filename, `${path}[${index}]`);
+    if (seen.has(value)) fail(filename, `${path}[${index}]`, `duplicates ${JSON.stringify(value)}`);
+    seen.add(value);
+  });
+  return values;
+}
+
+function validateAutomationPolicy(spec, filename) {
+  const policy = spec.automation_policy;
+  if (!isObject(policy)) fail(filename, "automation_policy", "must be an object");
+
+  if (!Number.isInteger(policy.max_entities) || policy.max_entities <= 0) {
+    fail(filename, "automation_policy.max_entities", "must be a positive integer");
+  }
+  const allowedModes = requireUniqueNonemptyList(policy, "allowed_modes", filename);
+  const allowedTriggers = requireUniqueNonemptyList(policy, "allowed_triggers", filename);
+  const allowedConditions = requireUniqueNonemptyList(policy, "allowed_conditions", filename);
+  const allowedDomains = requireUniqueNonemptyList(policy, "allowed_domains", filename);
+  const allowedServices = requireUniqueNonemptyList(policy, "allowed_services", filename);
+  const dangerousServices = requireUniqueNonemptyList(policy, "dangerous_services", filename, {
+    allowEmpty: true,
+  });
+
+  allowedModes.forEach((mode, index) => {
+    if (!new Set(["single", "restart", "queued", "parallel"]).has(mode)) {
+      fail(
+        filename,
+        `automation_policy.allowed_modes[${index}]`,
+        "is not a supported automation mode",
+      );
+    }
+  });
+  for (const [key, values] of [
+    ["allowed_triggers", allowedTriggers],
+    ["allowed_conditions", allowedConditions],
+  ]) {
+    values.forEach((value, index) => {
+      if (!STATE_PATTERN.test(value))
+        fail(filename, `automation_policy.${key}[${index}]`, "is invalid");
+    });
+  }
+  allowedDomains.forEach((domain, index) => {
+    if (!DOMAIN_PATTERN.test(domain))
+      fail(filename, `automation_policy.allowed_domains[${index}]`, "is invalid");
+  });
+  allowedServices.forEach((service, index) => {
+    if (!SERVICE_PATTERN.test(service)) {
+      fail(
+        filename,
+        `automation_policy.allowed_services[${index}]`,
+        "must be a domain.service name",
+      );
+    }
+    if (!allowedDomains.includes(service.split(".", 1)[0])) {
+      fail(
+        filename,
+        `automation_policy.allowed_services[${index}]`,
+        "uses a domain outside allowed_domains",
+      );
+    }
+  });
+  dangerousServices.forEach((service, index) => {
+    if (!allowedServices.includes(service)) {
+      fail(
+        filename,
+        `automation_policy.dangerous_services[${index}]`,
+        "must also appear in allowed_services",
+      );
+    }
+  });
+}
+
+function validateSecurity(spec, filename) {
+  const alarm = spec.alarm;
+  if (!isObject(alarm)) fail(filename, "alarm", "must be an object");
+  const elements = spec.elements ?? [];
+  const alarmIndex = elements.findIndex((element) => element.id === alarm.element);
+  if (alarmIndex < 0) fail(filename, "alarm.element", "must reference an element in elements");
+  const alarmElement = elements[alarmIndex];
+  if (alarmElement.domain !== "alarm_control_panel") {
+    fail(
+      filename,
+      `elements[${alarmIndex}].domain`,
+      "must be alarm_control_panel for the referenced alarm",
+    );
+  }
+  validateEntityId(
+    alarmElement.entity,
+    filename,
+    `elements[${alarmIndex}].entity`,
+    "alarm_control_panel",
+  );
+
+  if (!isObject(alarm.modes) || Object.keys(alarm.modes).length === 0) {
+    fail(filename, "alarm.modes", "must be a nonempty object");
+  }
+  if (!(alarm.initial_mode in alarm.modes))
+    fail(filename, "alarm.initial_mode", "must name a configured mode");
+  const expectedServices = {
+    disarmed: "alarm_disarm",
+    armed_home: "alarm_arm_home",
+    armed_away: "alarm_arm_away",
+    armed_night: "alarm_arm_night",
+  };
+  const states = new Set();
+  for (const [mode, config] of Object.entries(alarm.modes)) {
+    const path = `alarm.modes.${mode}`;
+    if (!isObject(config)) fail(filename, path, "must be an object");
+    if (!STATE_PATTERN.test(config.state ?? ""))
+      fail(filename, `${path}.state`, "must be a valid state name");
+    if (states.has(config.state))
+      fail(filename, `${path}.state`, "must be unique across alarm modes");
+    states.add(config.state);
+    if (config.service !== expectedServices[config.state]) {
+      fail(
+        filename,
+        `${path}.service`,
+        `must be ${expectedServices[config.state] ?? "a supported alarm service"}`,
+      );
+    }
+    requireNonemptyString(config.confirm, filename, `${path}.confirm`);
+  }
+  if (alarm.modes[alarm.initial_mode].state !== alarm.initial_state) {
+    fail(filename, "alarm.initial_state", "must match the configured initial_mode state");
+  }
+  const armedStates = alarm.armed_states;
+  if (!Array.isArray(armedStates) || armedStates.length === 0) {
+    fail(filename, "alarm.armed_states", "must be a nonempty array");
+  }
+  const seenArmedStates = new Set();
+  armedStates.forEach((state, index) => {
+    if (!STATE_PATTERN.test(state)) {
+      fail(filename, `alarm.armed_states[${index}]`, "must be a valid state name");
+    }
+    if (seenArmedStates.has(state)) {
+      fail(filename, `alarm.armed_states[${index}]`, `duplicates ${JSON.stringify(state)}`);
+    }
+    seenArmedStates.add(state);
+  });
+  for (const requiredState of [
+    alarm.initial_state,
+    alarm.triggered_state,
+    ...Object.values(alarm.modes)
+      .map((mode) => mode.state)
+      .filter((state) => state !== "disarmed"),
+  ]) {
+    if (!armedStates.includes(requiredState)) {
+      fail(filename, "alarm.armed_states", `must include ${JSON.stringify(requiredState)}`);
+    }
+  }
+
+  if (!Array.isArray(spec.active_states) || spec.active_states.length === 0) {
+    fail(filename, "active_states", "must be a nonempty array");
+  }
+  const seenActiveStates = new Set();
+  spec.active_states.forEach((state, index) => {
+    if (!STATE_PATTERN.test(state)) {
+      fail(filename, `active_states[${index}]`, "must be a valid state name");
+    }
+    if (seenActiveStates.has(state)) {
+      fail(filename, `active_states[${index}]`, `duplicates ${JSON.stringify(state)}`);
+    }
+    seenActiveStates.add(state);
+  });
+  const cameraIds = new Set(
+    elements.filter(({ id }) => id.startsWith("cameras_")).map(({ id }) => id),
+  );
+  for (const [cameraId, actions] of Object.entries(spec.camera_actions ?? {})) {
+    const path = `camera_actions.${cameraId}`;
+    if (!cameraIds.has(cameraId)) fail(filename, path, "must target a cameras_* element");
+    if (!Array.isArray(actions) || actions.length === 0)
+      fail(filename, path, "must be a nonempty array");
+    actions.forEach((action, index) => {
+      const actionPath = `${path}[${index}]`;
+      if (!new Set(["lock", "light"]).has(action.domain)) {
+        fail(filename, `${actionPath}.domain`, "must be lock or light");
+      }
+      validateEntityId(action.entity, filename, `${actionPath}.entity`);
+      if (action.entity.split(".", 1)[0] !== action.domain) {
+        fail(filename, `${actionPath}.domain`, "must match the action entity domain");
+      }
+      requireNonemptyString(action.name, filename, `${actionPath}.name`);
+      requireNonemptyString(action.icon, filename, `${actionPath}.icon`);
+    });
+  }
+
+  const background = spec.background_notifications;
+  if (!isObject(background)) fail(filename, "background_notifications", "must be an object");
+  if (!AUTOMATION_ID_PATTERN.test(background.automation_id_prefix ?? "")) {
+    fail(
+      filename,
+      "background_notifications.automation_id_prefix",
+      "must start with a lowercase letter and contain only a-z, 0-9 or _",
+    );
+  }
+  if (background.notify_service !== "" && !/^notify\.[a-z0-9_]+$/.test(background.notify_service)) {
+    fail(
+      filename,
+      "background_notifications.notify_service",
+      "must be blank or a notify.* service",
+    );
+  }
+}
+
+function validateRooms(spec, filename) {
+  (spec.rooms ?? []).forEach((room, index) => {
+    const path = `rooms[${index}]`;
+    if (!new Set(["upstairs", "downstairs"]).has(room.floor)) {
+      fail(filename, `${path}.floor`, "must be upstairs or downstairs");
+    }
+    if (typeof room.hue !== "number" || room.hue < 0 || room.hue > 360) {
+      fail(filename, `${path}.hue`, "must be a number from 0 to 360");
+    }
+    const secondaryLights = room.secondary_lights ?? [];
+    if (new Set(secondaryLights).size !== secondaryLights.length) {
+      fail(filename, `${path}.secondary_lights`, "must not contain duplicate entities");
+    }
+  });
+}
+
+function validateEnergy(spec, filename) {
+  (spec.elements ?? []).forEach((element, index) => {
+    if (!element.id.startsWith("energy_")) return;
+    validateEntityId(element.power, filename, `elements[${index}].power`, "sensor");
+    if (element.energy !== undefined) {
+      validateEntityId(element.energy, filename, `elements[${index}].energy`, "sensor");
+    }
+  });
+}
+
+function validateHomeActions(spec, filename) {
+  (spec.chips ?? []).forEach((chip, index) => {
+    const path = `chips[${index}]`;
+    if (!new Set(["scene", "script"]).has(chip.domain)) {
+      fail(filename, `${path}.domain`, "must be scene or script");
+    }
+    validateEntityId(chip.entity, filename, `${path}.entity`, chip.domain);
+  });
+  (spec.elements ?? []).forEach((element, index) => {
+    if (!element.id.startsWith("tile_")) return;
+    const path = `elements[${index}]`;
+    if (!new Set(["light", "switch"]).has(element.domain)) {
+      fail(filename, `${path}.domain`, "must be light or switch for a tile_* element");
+    }
+    validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
+  });
+}
+
+export function validateHomeAssistantSpec(spec, filename) {
+  const displayName = String(filename).split(/[\\/]/).pop() || String(filename);
+  if (!isObject(spec)) fail(displayName, "$", "must parse to an object");
+
+  validateUniqueIds(spec.elements, displayName, "elements");
+  validateUniqueIds(spec.chips, displayName, "chips");
+  validateUniqueIds(spec.rooms, displayName, "rooms");
+  validateEntityReferences(spec, displayName);
+  validateNumericRanges(spec, displayName);
+
+  if (displayName === "home.yaml" || displayName === "home.yml")
+    validateHomeActions(spec, displayName);
+  if (displayName === "hubs.yaml" || displayName === "hubs.yml") validateHubs(spec, displayName);
+  if (displayName === "profile.yaml" || displayName === "profile.yml") {
+    validateAutomationPolicy(spec, displayName);
+  }
+  if (displayName === "security.yaml" || displayName === "security.yml") {
+    validateSecurity(spec, displayName);
+  }
+  if (displayName === "rooms.yaml" || displayName === "rooms.yml") validateRooms(spec, displayName);
+  if (displayName === "energy.yaml" || displayName === "energy.yml")
+    validateEnergy(spec, displayName);
+
+  return spec;
+}

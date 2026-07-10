@@ -1,22 +1,37 @@
 {"evidence": "installer", "from": "e08686b01ed6bdef", "id": "edge:01082e838ea3742ef1d1", "to": "term:installer", "type": "mentions"}
+{"evidence": "accepted", "from": "47e0e1660ca833af", "id": "edge:06d466858419922fc0b6", "to": "term:accepted", "type": "mentions"}
 {"evidence": ".claude/skills/fable-harness/scripts/install_fable_harness.py", "from": "e08686b01ed6bdef", "id": "edge:0d4e516597fd16ba1ff9", "to": "script:f4f75d05ee5cc61f644f", "type": "depends_on"}
+{"evidence": "browser", "from": "47e0e1660ca833af", "id": "edge:0d8baaef84e72daaf1b5", "to": "term:browser", "type": "mentions"}
+{"evidence": "yaml", "from": "47e0e1660ca833af", "id": "edge:131ed33bfdd23e9b9ee2", "to": "term:yaml", "type": "mentions"}
+{"evidence": "small, and test observable behavior through those interfaces.", "from": "45591fcf8c638061", "id": "edge:13aac298d18f482aa993", "to": "decision:21ab2d24b341793b4dd7", "type": "implements"}
+{"evidence": "ui-command-reliability-and-affordances", "from": "subagent_package:7ac0f950617eca02b8f8", "id": "edge:17ed0710883eb9befb08", "to": "subagent_brief:8d4920784840d82c3e6a", "type": "delegates_to"}
 {"evidence": "install", "from": "e08686b01ed6bdef", "id": "edge:198427b231a661d4fefd", "to": "term:install", "type": "mentions"}
 {"evidence": "cluster", "from": "1232e50a6c1e519c", "id": "edge:1a3df8caacaee3ed0dc4", "to": "term:cluster", "type": "mentions"}
 {"evidence": "topic", "from": "6056e2283bbf8de4", "id": "edge:1b12bbab5ee2093ed9d3", "to": "term:topic", "type": "mentions"}
 {"evidence": "fable-harness-install", "from": "6056e2283bbf8de4", "id": "edge:1f5f36e9d80e1e0eaadb", "to": "term:fable-harness-install", "type": "mentions"}
+{"evidence": "quality", "from": "45591fcf8c638061", "id": "edge:1f863398957537ad80e6", "to": "term:quality", "type": "mentions"}
 {"evidence": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md", "from": "6056e2283bbf8de4", "id": "edge:1fa2171d755a8a33f094", "to": "script:7bbbf4bc7783e17f60c7", "type": "depends_on"}
-{"evidence": "harness", "from": "1232e50a6c1e519c", "id": "edge:207a50650af4ba083f8a", "to": "term:harness", "type": "mentions"}
 {"evidence": "- `release-notice.py check` exit 0; `rebuild-memory.py` ran clean; `new-trace.py` created this trace; `check-closure.py` passed.", "from": "6056e2283bbf8de4", "id": "edge:21a20acc40fd81f1034d", "to": "verification:cc6b27c0e91511071b20", "type": "verifies"}
 {"evidence": "yaml", "from": "033f7a346615c47a", "id": "edge:228510fd5b03b625fedb", "to": "term:yaml", "type": "mentions"}
 {"evidence": "harness", "from": "e08686b01ed6bdef", "id": "edge:2a20d0906668c976af07", "to": "term:harness", "type": "mentions"}
 {"evidence": "security", "from": "033f7a346615c47a", "id": "edge:2d688e9559c71c3852f0", "to": "term:security", "type": "mentions"}
 {"evidence": "automation", "from": "033f7a346615c47a", "id": "edge:31b100356e70e699bb4c", "to": "term:automation", "type": "mentions"}
+{"evidence": "tests/build", "from": "47e0e1660ca833af", "id": "edge:331814c6764aecb28b50", "to": "script:49ca2ad9d12d78c88574", "type": "depends_on"}
 {"evidence": "confirmations, notification sync, and automation allowlists YAML-defined.", "from": "033f7a346615c47a", "id": "edge:364d9252fd6fbca21ccf", "to": "decision:ea443fd4aa5efd8e0a05", "type": "implements"}
-{"evidence": "fable-harness-install", "from": "1232e50a6c1e519c", "id": "edge:383e807ffa0eff3580d6", "to": "term:fable-harness-install", "type": "mentions"}
 {"evidence": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "from": "e08686b01ed6bdef", "id": "edge:409075989cfb0f232651", "to": "decision:f42bcd86a6b2d0719386", "type": "implements"}
 {"evidence": "content", "from": "1232e50a6c1e519c", "id": "edge:40a5f6392c1d9885a57f", "to": "term:content", "type": "mentions"}
+{"evidence": "root", "from": "subagent_result:4cbaee373455c3c183dd", "id": "edge:41a64091434aad5bf062", "to": "actor:c0b1de102678f7d53678", "type": "accepted_by"}
 {"evidence": "category", "from": "6056e2283bbf8de4", "id": "edge:41cf46dcabe2038d92d7", "to": "term:category", "type": "mentions"}
+{"evidence": "quality", "from": "1232e50a6c1e519c", "id": "edge:45088d134c4c0e05f7f4", "to": "term:quality", "type": "mentions"}
+{"evidence": "added", "from": "47e0e1660ca833af", "id": "edge:46f8f6fe1c64ca50bce3", "to": "term:added", "type": "mentions"}
+{"evidence": "Dispatch one agent per independent seam with non-overlapping edit scopes.", "from": "47e0e1660ca833af", "id": "edge:504c599a8f40c92718c6", "to": "decision:432ed0749e62599b9c9b", "type": "implements"}
+{"evidence": "topic", "from": "45591fcf8c638061", "id": "edge:507c1252e9723ec6fadb", "to": "term:topic", "type": "mentions"}
+{"evidence": "tests", "from": "47e0e1660ca833af", "id": "edge:52cb36831d292c14c3bd", "to": "term:tests", "type": "mentions"}
+{"evidence": "validation", "from": "47e0e1660ca833af", "id": "edge:549a0a91e6026a25c383", "to": "term:validation", "type": "mentions"}
+{"evidence": "Preserve YAML as the runtime policy boundary, keep production interfaces", "from": "45591fcf8c638061", "id": "edge:57813bb778859a3cf872", "to": "decision:e59ee445349c95d81e3f", "type": "implements"}
+{"evidence": "root", "from": "subagent_result:75f230762e27285f24b8", "id": "edge:5ae32c140236e19e24b3", "to": "actor:c0b1de102678f7d53678", "type": "accepted_by"}
 {"evidence": ".claude/memory/", "from": "e08686b01ed6bdef", "id": "edge:5ce72028e0f9291be000", "to": "script:25627765875374114da1", "type": "depends_on"}
+{"evidence": "dashboard-quality-gates", "from": "1232e50a6c1e519c", "id": "edge:5d9b16eee13b5cd63f29", "to": "term:dashboard-quality-gates", "type": "mentions"}
 {"evidence": "claude", "from": "e08686b01ed6bdef", "id": "edge:6229f6f13a9b36803ff5", "to": "term:claude", "type": "mentions"}
 {"evidence": "moc", "from": "6056e2283bbf8de4", "id": "edge:635bc06b0e3e5af6065a", "to": "term:moc", "type": "mentions"}
 {"evidence": "Make connection policy, fallback values, security modes/actions, command", "from": "26c254b3c04a244d", "id": "edge:66b67cee752e8e2d521d", "to": "decision:f7115037a321ba443454", "type": "implements"}
@@ -24,28 +39,46 @@
 {"evidence": "decisions", "from": "6056e2283bbf8de4", "id": "edge:6a520797c63edad501e7", "to": "term:decisions", "type": "mentions"}
 {"evidence": "decisions", "from": "26c254b3c04a244d", "id": "edge:6ca5784a9f7c43c9d4ef", "to": "term:decisions", "type": "mentions"}
 {"evidence": "area", "from": "6056e2283bbf8de4", "id": "edge:6d9a545b9c4f7a211d02", "to": "term:area", "type": "mentions"}
+{"evidence": "root", "from": "subagent_result:a460e38afaf784864c8f", "id": "edge:6f2758dd7f26eab26421", "to": "actor:c0b1de102678f7d53678", "type": "accepted_by"}
+{"evidence": "small, and test observable behavior through those interfaces.", "from": "47e0e1660ca833af", "id": "edge:7101ca093df44ddb4f33", "to": "decision:e966bfc11798c0f79c52", "type": "implements"}
+{"evidence": ".claude/notes/decisions/quality/dashboard-quality-gates.md", "from": "47e0e1660ca833af", "id": "edge:7799950957170fffdb30", "to": "script:7347a5ac51fdc880ba94", "type": "depends_on"}
 {"evidence": "skill", "from": "e08686b01ed6bdef", "id": "edge:7801c06a0dae6b53022b", "to": "term:skill", "type": "mentions"}
+{"evidence": "- Unit integration: 9 files and 83 tests passed. - Browser agent: 3/3 Playwright scenarios passed in Chromium. Central rerun was   blocked only because sandbox approval for localhost hit the environment usage   cap; production changes after", "from": "45591fcf8c638061", "id": "edge:7819bb4f1f71f4996658", "to": "verification:28e77fcf9ace1c659262", "type": "verifies"}
+{"evidence": ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/browser-tests-and-build-policy-result.md", "from": "47e0e1660ca833af", "id": "edge:78a3097bbddeb5d06614", "to": "script:e849e83178b3925a64a2", "type": "depends_on"}
 {"evidence": "fable-harness", "from": "e08686b01ed6bdef", "id": "edge:7d7ab756a5c5bab4e412", "to": "term:fable-harness", "type": "mentions"}
 {"evidence": "topic", "from": "26c254b3c04a244d", "id": "edge:820380c08d62569cbf02", "to": "term:topic", "type": "mentions"}
 {"evidence": "area", "from": "26c254b3c04a244d", "id": "edge:86c9402b46dc8824cf47", "to": "term:area", "type": "mentions"}
 {"evidence": "../../../decision-traces/2026-07-09-105356-install-fable-harness.md", "from": "6056e2283bbf8de4", "id": "edge:880cf2927f7533f44fdd", "to": "e08686b01ed6bdef", "type": "sourced_by"}
+{"evidence": "complete", "from": "1232e50a6c1e519c", "id": "edge:8a56b240f7b72bbb292d", "to": "term:complete", "type": "mentions"}
 {"evidence": ".claude/notes/decisions/architecture/yaml-runtime-security.md", "from": "033f7a346615c47a", "id": "edge:8a96517385aaf09efc90", "to": "script:2af7408aa4aa83f406e5", "type": "depends_on"}
+{"evidence": "browser-tests-and-build-policy", "from": "subagent_package:7ac0f950617eca02b8f8", "id": "edge:8c88469ed686550d0ee1", "to": "subagent_brief:eb5d4d1ea5e89caa9681", "type": "delegates_to"}
+{"evidence": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md", "from": "45591fcf8c638061", "id": "edge:8e2902db6dd8dc1be1a6", "to": "script:0e3d8780ab78280f95ba", "type": "depends_on"}
+{"evidence": "passed", "from": "45591fcf8c638061", "id": "edge:918008bf5d5f49c5ad8e", "to": "term:passed", "type": "mentions"}
+{"evidence": "../../../decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md", "from": "45591fcf8c638061", "id": "edge:967c71d0d4b3ef9cc21f", "to": "47e0e1660ca833af", "type": "sourced_by"}
 {"evidence": "moc", "from": "26c254b3c04a244d", "id": "edge:985129409e6edeb247e0", "to": "term:moc", "type": "mentions"}
+{"evidence": "category", "from": "45591fcf8c638061", "id": "edge:99daa78c07d46882ccc8", "to": "term:category", "type": "mentions"}
 {"evidence": "runtime", "from": "033f7a346615c47a", "id": "edge:9ab04ff4206d5ad24c2e", "to": "term:runtime", "type": "mentions"}
 {"evidence": ".claude/skills/fable-harness", "from": "6056e2283bbf8de4", "id": "edge:9afc22864586cbb3755f", "to": "script:8734418de31ad5a54055", "type": "depends_on"}
 {"evidence": "architecture", "from": "26c254b3c04a244d", "id": "edge:9e449e9000b19b7e8317", "to": "term:architecture", "type": "mentions"}
+{"evidence": "chromium", "from": "47e0e1660ca833af", "id": "edge:a076ec50b3b4c93d9d82", "to": "term:chromium", "type": "mentions"}
 {"evidence": "architecture", "from": "1232e50a6c1e519c", "id": "edge:a0d171f3c728781352a3", "to": "term:architecture", "type": "mentions"}
+{"evidence": "build", "from": "47e0e1660ca833af", "id": "edge:a153f793dd45df26eb4f", "to": "term:build", "type": "mentions"}
+{"evidence": ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/ui-command-reliability-and-affordances-result.md", "from": "47e0e1660ca833af", "id": "edge:a4976699bca204e4c718", "to": "script:a102ee60460580fd9c97", "type": "depends_on"}
 {"evidence": "decisions", "from": "1232e50a6c1e519c", "id": "edge:a4a5fef7a513ffc4829b", "to": "term:decisions", "type": "mentions"}
 {"evidence": "confirmations, notification sync, and automation allowlists YAML-defined.", "from": "26c254b3c04a244d", "id": "edge:a4bfeba900c6e10cf357", "to": "decision:897daf851e320441c3d1", "type": "implements"}
+{"evidence": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md -> .claude/notes/decisions/quality/dashboard-quality-gates.md", "from": "47e0e1660ca833af", "id": "edge:a696e91747a405ec240f", "to": "45591fcf8c638061", "type": "promotes"}
 {"evidence": "tests", "from": "033f7a346615c47a", "id": "edge:ab54bfd0c27969d0e570", "to": "term:tests", "type": "mentions"}
+{"evidence": "DONE", "from": "subagent_brief:8d4920784840d82c3e6a", "id": "edge:ac09464330093df7465d", "to": "subagent_result:75f230762e27285f24b8", "type": "produces"}
+{"evidence": "yaml-schema-validation", "from": "subagent_package:7ac0f950617eca02b8f8", "id": "edge:ad2c25b1e45b963f2281", "to": "subagent_brief:960416e9a09d1a4bebec", "type": "delegates_to"}
 {"evidence": "Use session-only credentials by default, audited commands with rollback, and", "from": "033f7a346615c47a", "id": "edge:b486dd1801c2d12865c0", "to": "decision:19dbeabe3b15deee005c", "type": "implements"}
 {"evidence": "install", "from": "6056e2283bbf8de4", "id": "edge:b639e2d8edfa14632a2e", "to": "term:install", "type": "mentions"}
 {"evidence": "review", "from": "033f7a346615c47a", "id": "edge:b91a26454c1e430b93ad", "to": "term:review", "type": "mentions"}
 {"evidence": "Make connection policy, fallback values, security modes/actions, command", "from": "033f7a346615c47a", "id": "edge:bac740d86cd7444936a3", "to": "decision:6197dc5cb7f49f08860b", "type": "implements"}
+{"evidence": "area", "from": "45591fcf8c638061", "id": "edge:c0ba90dc24e82045d98a", "to": "term:area", "type": "mentions"}
 {"evidence": "security", "from": "26c254b3c04a244d", "id": "edge:c14738f2945ed37b1ebc", "to": "term:security", "type": "mentions"}
 {"evidence": "tooling", "from": "6056e2283bbf8de4", "id": "edge:c41afc11edb5896486b7", "to": "term:tooling", "type": "mentions"}
-{"evidence": "fable", "from": "1232e50a6c1e519c", "id": "edge:c7e83f74d93ad5cef4fa", "to": "term:fable", "type": "mentions"}
 {"evidence": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md -> .claude/notes/decisions/architecture/yaml-runtime-security.md", "from": "033f7a346615c47a", "id": "edge:c92755f6896751d7be04", "to": "26c254b3c04a244d", "type": "promotes"}
+{"evidence": "DONE_WITH_CONCERNS", "from": "subagent_brief:eb5d4d1ea5e89caa9681", "id": "edge:c94f7c9021cbb5e16202", "to": "subagent_result:a460e38afaf784864c8f", "type": "produces"}
 {"evidence": "yaml-runtime-security", "from": "26c254b3c04a244d", "id": "edge:cddae8a61952ad616f00", "to": "term:yaml-runtime-security", "type": "mentions"}
 {"evidence": "all", "from": "033f7a346615c47a", "id": "edge:d063cc25e980d55c0ef1", "to": "term:all", "type": "mentions"}
 {"evidence": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md", "from": "26c254b3c04a244d", "id": "edge:d4126aca158903f489a9", "to": "script:ea0ac84a88e62142a2b0", "type": "depends_on"}
@@ -53,10 +86,17 @@
 {"evidence": "dashboard", "from": "1232e50a6c1e519c", "id": "edge:d6c50f71fe97a5f370bc", "to": "term:dashboard", "type": "mentions"}
 {"evidence": "Use session-only credentials by default, audited commands with rollback, and", "from": "26c254b3c04a244d", "id": "edge:d7b93208c07062db4650", "to": "decision:77517fe9cd3ad9a92321", "type": "implements"}
 {"evidence": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md -> .claude/notes/decisions/tooling/fable-harness-install.md", "from": "e08686b01ed6bdef", "id": "edge:d8a8585a3a00f180a26f", "to": "6056e2283bbf8de4", "type": "promotes"}
+{"evidence": "moc", "from": "45591fcf8c638061", "id": "edge:dff6faa04f6569b3bbf0", "to": "term:moc", "type": "mentions"}
 {"evidence": ".claude/skills/fable-harness", "from": "e08686b01ed6bdef", "id": "edge:e3a92637fafded95a0dd", "to": "script:8734418de31ad5a54055", "type": "depends_on"}
+{"evidence": ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality/results/yaml-schema-validation-result.md", "from": "47e0e1660ca833af", "id": "edge:e429273e2006e2a37ac0", "to": "script:96a8ebf116e7a0505d72", "type": "depends_on"}
 {"evidence": "Install skill files user-level at ~/.claude/skills/fable-harness (keeps the vendored installer out of this repo); run the installer project-locally with `--agent claude --without-superpowers` (Superpowers left out; can b", "from": "6056e2283bbf8de4", "id": "edge:e503aa52de82959524a3", "to": "decision:0548d67ba1700f2eaa11", "type": "implements"}
+{"evidence": "DONE", "from": "subagent_brief:960416e9a09d1a4bebec", "id": "edge:e9ff7f98114fdadee88e", "to": "subagent_result:4cbaee373455c3c183dd", "type": "produces"}
+{"evidence": "Preserve YAML as the runtime policy boundary, keep production interfaces", "from": "47e0e1660ca833af", "id": "edge:ea8349dfc92d16d6e179", "to": "decision:74b3f3e78d85881feda1", "type": "implements"}
 {"evidence": "../../../decision-traces/2026-07-10-114904-yaml-runtime-security.md", "from": "26c254b3c04a244d", "id": "edge:eccfebc70f94af0aacdd", "to": "033f7a346615c47a", "type": "sourced_by"}
+{"evidence": "decisions", "from": "45591fcf8c638061", "id": "edge:ed5a72bfd7cc239245bd", "to": "term:decisions", "type": "mentions"}
+{"evidence": "Dispatch one agent per independent seam with non-overlapping edit scopes.", "from": "45591fcf8c638061", "id": "edge:ef893f4ca43d084e5d4a", "to": "decision:665e0d4e753250539747", "type": "implements"}
 {"evidence": "- `vp check` passed with no lint, formatting, or type errors. - All 68 tests passed after the final live-state reconciliation repair. - `vp build` passed; the existing HLS chunk-size advisory remains non-fatal.", "from": "26c254b3c04a244d", "id": "edge:f3018d0e25e428e2ca5d", "to": "verification:d9bd8750324f2206327f", "type": "verifies"}
 {"evidence": "src/fable_harness/installer.py", "from": "e08686b01ed6bdef", "id": "edge:f4de6f6522cf8b847d71", "to": "script:118474b94bcbb3f57730", "type": "depends_on"}
 {"evidence": "assistant", "from": "033f7a346615c47a", "id": "edge:f8a7a8a1c8aec60292c5", "to": "term:assistant", "type": "mentions"}
 {"evidence": "memory", "from": "e08686b01ed6bdef", "id": "edge:fbf659c46e6af85a2de9", "to": "term:memory", "type": "mentions"}
+{"evidence": "dashboard-quality-gates", "from": "45591fcf8c638061", "id": "edge:ffc2de625b89ee7746bf", "to": "term:dashboard-quality-gates", "type": "mentions"}

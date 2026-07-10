@@ -110,5 +110,4 @@ not_state_backed:
   - Room name + per-room hero background scene — from src/data/rooms.js.
   - Mood tile colors/gradients and labels — static design.
   - Warmth swatch styling — static; only the active selection is state-driven.
-  - '"All off" turns off the room''s primary + secondary lights (wired);
-    "Scenes" is an inert design placeholder.'
+  - '"All off" turns off the room''s primary + secondary lights.'

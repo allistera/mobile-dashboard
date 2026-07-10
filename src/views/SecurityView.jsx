@@ -1,4 +1,5 @@
 import { computed, defineComponent, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import {
   executeCommand,
@@ -27,6 +28,7 @@ export default defineComponent({
   name: "SecurityView",
   setup() {
     const store = useDashboardStore();
+    const router = useRouter();
 
     // Keep the armed hero + segmented control in sync with Alarmo, the zone
     // cards in sync with their sensors, and the camera stills fresh — all fed
@@ -304,7 +306,12 @@ export default defineComponent({
               {statusLine.value}
             </div>
           </div>
-          <button type="button" class="iconbtn" aria-label="History">
+          <button
+            type="button"
+            class="iconbtn"
+            aria-label="History"
+            onClick={() => router.push("/events")}
+          >
             <Icon name="history" />
           </button>
         </div>
@@ -345,7 +352,6 @@ export default defineComponent({
         <div>
           <div class="row-between" style="margin-bottom:11px">
             <span class="section-head">Cameras</span>
-            <span class="section-link accent">View all</span>
           </div>
           <div class="cams">
             {store.cameras.map((cam) => (

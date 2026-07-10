@@ -31,5 +31,14 @@ jobs:
       - name: Check (format, lint, types)
         run: vp check
 
+      - name: Unit tests
+        run: vp test
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke tests
+        run: vp run test:e2e
+
       - name: Build
         run: vp build

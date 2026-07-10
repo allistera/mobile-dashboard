@@ -2,9 +2,8 @@ page: Profile
 route: /profile
 component: src/views/ProfileView.jsx
 description: >-
-  Account/settings menu. Mostly static account info and navigation rows — very
-  little maps to device state. The only realistic HA-state element is the user's
-  presence.
+  Account/settings menu. Mostly static account info and navigation rows, plus
+  runtime policy for automation creation.
 
 # Enforced locally after the conversation agent returns JSON. Prompt text is
 # guidance only; this policy is the actual allowlist before a config can be
@@ -72,6 +71,7 @@ automation_policy:
     - cover.set_cover_position
     - lock.lock
     - lock.unlock
+    - alarm_control_panel.alarm_disarm
     - alarm_control_panel.alarm_arm_home
     - alarm_control_panel.alarm_arm_away
     - alarm_control_panel.alarm_arm_night
@@ -176,17 +176,6 @@ elements:
       criteria can be synced as Home Assistant automations using the
       background_notifications policy in security.yaml, so HA delivers through
       a configured notify.* service while the PWA is closed.
-
-  - id: user_presence
-    label: Optional presence indicator for the profile user
-    location: '".profile-head" (not currently shown in the UI)'
-    domain: person
-    entity: person.alex
-    value: state
-    notes: >-
-      person.* state is home | not_home (or a named zone). The current design
-      does not display presence; included here as the one HA-backed value this
-      page could surface.
 
 # Static account / navigation content — NOT Home Assistant state:
 not_state_backed:

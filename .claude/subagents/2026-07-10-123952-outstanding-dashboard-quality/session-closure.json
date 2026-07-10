@@ -1,0 +1,12 @@
+{
+  "close_unavailable": [],
+  "closed": [],
+  "kept_open": [],
+  "skipped": [],
+  "timestamp": "2026-07-10T11:53:52.632865+00:00",
+  "unchanged": [
+    "browser-tests-and-build-policy",
+    "ui-command-reliability-and-affordances",
+    "yaml-schema-validation"
+  ]
+}

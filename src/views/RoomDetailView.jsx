@@ -11,6 +11,7 @@ import {
   resolveImageUrl,
 } from "../services/homeAssistant.js";
 import { onStateChange } from "../services/haLive.js";
+import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
 import RoomMediaCard from "../components/RoomMediaCard.jsx";
@@ -82,6 +83,9 @@ export default defineComponent({
     const route = useRoute();
     const router = useRouter();
     const store = useDashboardStore();
+    const runOptimisticCommand = createOptimisticCommandRunner((message) => {
+      store.lastCommandError = message;
+    });
 
     const room = computed(() => findRoom(route.params.id));
     const warmth = ref("Warm");
@@ -101,6 +105,7 @@ export default defineComponent({
     const roomTemp = ref(null); // °C from temp_sensor; null → show brightness
     const dragging = ref(false);
     let dialEditedAt = 0;
+    let dialPreviewPct = dialPct.value;
 
     // Pull the primary light's brightness and the room temperature; the drag
     // guard keeps a poll from snapping the dial back mid-adjustment.
@@ -226,6 +231,7 @@ export default defineComponent({
 
     const onDialDown = (event) => {
       if (!room.value.primaryLight) return; // unwired room — dial is display-only
+      if (!dragging.value) dialPreviewPct = dialPct.value;
       dragging.value = true;
       dialEditedAt = Date.now();
       dialPct.value = pctFromPointer(event);
@@ -241,16 +247,24 @@ export default defineComponent({
       dragging.value = false;
       dialEditedAt = Date.now();
       const pct = dialPct.value;
-      executeCommand({
-        domain: "light",
-        service: pct > 0 ? "turn_on" : "turn_off",
-        data:
-          pct > 0
-            ? { entity_id: room.value.primaryLight, brightness_pct: pct }
-            : { entity_id: room.value.primaryLight },
-        label: `Set ${room.value.name} brightness`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      const previous = dialPreviewPct;
+      runOptimisticCommand({
+        keys: [room.value.primaryLight],
+        execute: () =>
+          executeCommand({
+            domain: "light",
+            service: pct > 0 ? "turn_on" : "turn_off",
+            data:
+              pct > 0
+                ? { entity_id: room.value.primaryLight, brightness_pct: pct }
+                : { entity_id: room.value.primaryLight },
+            label: `Set ${room.value.name} brightness`,
+          }),
+        rollback: () => {
+          dialPct.value = previous;
+        },
+        cancellationMessage: `${room.value.name} brightness command cancelled.`,
+        failureMessage: `${room.value.name} brightness command failed.`,
       });
     };
 
@@ -302,6 +316,7 @@ export default defineComponent({
     };
 
     const onColorWheelPointer = (light, event) => {
+      const previous = light.hsColor ? [...light.hsColor] : null;
       const el = event.currentTarget;
       const rect = el.getBoundingClientRect();
       const radius = rect.width / 2;
@@ -331,13 +346,21 @@ export default defineComponent({
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", end);
         el.removeEventListener("pointercancel", end);
-        executeCommand({
-          domain: "light",
-          service: "turn_on",
-          data: { entity_id: light.entity, hs_color: light.hsColor },
-          label: `Set ${light.name} colour`,
-        }).catch(() => {
-          // the next poll reconciles
+        const hsColor = light.hsColor;
+        runOptimisticCommand({
+          keys: [light.entity],
+          execute: () =>
+            executeCommand({
+              domain: "light",
+              service: "turn_on",
+              data: { entity_id: light.entity, hs_color: hsColor },
+              label: `Set ${light.name} colour`,
+            }),
+          rollback: () => {
+            light.hsColor = previous;
+          },
+          cancellationMessage: `${light.name} colour command cancelled.`,
+          failureMessage: `${light.name} colour command failed.`,
         });
       };
 
@@ -347,15 +370,23 @@ export default defineComponent({
     };
 
     const setPresetColor = (light, hs) => {
+      const previous = light.hsColor ? [...light.hsColor] : null;
       light.hsColor = hs;
       lightEditedAt[light.entity] = Date.now();
-      executeCommand({
-        domain: "light",
-        service: "turn_on",
-        data: { entity_id: light.entity, hs_color: hs },
-        label: `Set ${light.name} colour`,
-      }).catch(() => {
-        // ignore
+      runOptimisticCommand({
+        keys: [light.entity],
+        execute: () =>
+          executeCommand({
+            domain: "light",
+            service: "turn_on",
+            data: { entity_id: light.entity, hs_color: hs },
+            label: `Set ${light.name} colour`,
+          }),
+        rollback: () => {
+          light.hsColor = previous;
+        },
+        cancellationMessage: `${light.name} colour command cancelled.`,
+        failureMessage: `${light.name} colour command failed.`,
       });
     };
 
@@ -407,15 +438,23 @@ export default defineComponent({
 
     /* Play/pause the room's player, optimistically flipping the icon. */
     const toggleRoomMedia = () => {
+      const previous = media.value.playing;
       media.value.playing = !media.value.playing;
       mediaEditedAt = Date.now();
-      executeCommand({
-        domain: "media_player",
-        service: "media_play_pause",
-        data: { entity_id: room.value.mediaPlayer },
-        label: `Toggle ${room.value.name} media`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      runOptimisticCommand({
+        keys: [room.value.mediaPlayer],
+        execute: () =>
+          executeCommand({
+            domain: "media_player",
+            service: "media_play_pause",
+            data: { entity_id: room.value.mediaPlayer },
+            label: `Toggle ${room.value.name} media`,
+          }),
+        rollback: () => {
+          media.value.playing = previous;
+        },
+        cancellationMessage: `${room.value.name} media command cancelled.`,
+        failureMessage: `${room.value.name} media command failed.`,
       });
     };
 
@@ -438,6 +477,10 @@ export default defineComponent({
     const allOff = () => {
       const targets = [room.value.primaryLight, ...room.value.secondaryLights].filter(Boolean);
       if (!targets.length) return;
+      const previousDialPct = dialPct.value;
+      const previousLights = new Map(
+        secLights.value.map((light) => [light.entity, { on: light.on, pct: light.pct }]),
+      );
       dialPct.value = 0;
       dialEditedAt = Date.now();
       for (const light of secLights.value) {
@@ -445,36 +488,62 @@ export default defineComponent({
         light.pct = 0;
         lightEditedAt[light.entity] = Date.now();
       }
-      executeCommand({
-        domain: "light",
-        service: "turn_off",
-        data: { entity_id: targets },
-        label: `Turn off all ${room.value.name} lights`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      runOptimisticCommand({
+        keys: targets,
+        execute: () =>
+          executeCommand({
+            domain: "light",
+            service: "turn_off",
+            data: { entity_id: targets },
+            label: `Turn off all ${room.value.name} lights`,
+          }),
+        rollback: (latestKeys) => {
+          if (latestKeys.has(room.value.primaryLight)) dialPct.value = previousDialPct;
+          for (const light of secLights.value) {
+            if (!latestKeys.has(light.entity)) continue;
+            const previous = previousLights.get(light.entity);
+            light.on = previous.on;
+            light.pct = previous.pct;
+          }
+        },
+        cancellationMessage: `${room.value.name} all-off command cancelled.`,
+        failureMessage: `${room.value.name} all-off command failed.`,
       });
     };
 
     /* Drag (or arrow-key) a light row's bar to set its brightness. The bar
        previews locally while dragging; HA is written on release, same as the
        Home quick-control tiles. */
+    const secondaryPreviews = {};
     const previewSecondary = (light, pct) => {
+      secondaryPreviews[light.entity] ??= { on: light.on, pct: light.pct };
       light.pct = Math.min(100, Math.max(0, Math.round(pct)));
       light.on = light.pct > 0;
       lightEditedAt[light.entity] = Date.now();
     };
     const commitSecondary = (light) => {
+      const previous = secondaryPreviews[light.entity] ?? { on: light.on, pct: light.pct };
+      delete secondaryPreviews[light.entity];
       lightEditedAt[light.entity] = Date.now();
-      executeCommand({
-        domain: "light",
-        service: light.pct > 0 ? "turn_on" : "turn_off",
-        data:
-          light.pct > 0
-            ? { entity_id: light.entity, brightness_pct: light.pct }
-            : { entity_id: light.entity },
-        label: `Set ${light.name} brightness`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      const pct = light.pct;
+      runOptimisticCommand({
+        keys: [light.entity],
+        execute: () =>
+          executeCommand({
+            domain: "light",
+            service: pct > 0 ? "turn_on" : "turn_off",
+            data:
+              pct > 0
+                ? { entity_id: light.entity, brightness_pct: pct }
+                : { entity_id: light.entity },
+            label: `Set ${light.name} brightness`,
+          }),
+        rollback: () => {
+          light.on = previous.on;
+          light.pct = previous.pct;
+        },
+        cancellationMessage: `${light.name} brightness command cancelled.`,
+        failureMessage: `${light.name} brightness command failed.`,
       });
     };
     const onLightBar = (light) => (event) => {
@@ -512,16 +581,26 @@ export default defineComponent({
 
     /* Tap a light row to toggle it, optimistically. */
     const toggleSecondary = (light) => {
+      const previous = { on: light.on, pct: light.pct };
       light.on = !light.on;
       if (!light.on) light.pct = 0;
       lightEditedAt[light.entity] = Date.now();
-      executeCommand({
-        domain: "light",
-        service: light.on ? "turn_on" : "turn_off",
-        data: { entity_id: light.entity },
-        label: `${light.on ? "Turn on" : "Turn off"} ${light.name}`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      const on = light.on;
+      runOptimisticCommand({
+        keys: [light.entity],
+        execute: () =>
+          executeCommand({
+            domain: "light",
+            service: on ? "turn_on" : "turn_off",
+            data: { entity_id: light.entity },
+            label: `${on ? "Turn on" : "Turn off"} ${light.name}`,
+          }),
+        rollback: () => {
+          light.on = previous.on;
+          light.pct = previous.pct;
+        },
+        cancellationMessage: `${light.name} command cancelled.`,
+        failureMessage: `${light.name} command failed.`,
       });
     };
 
@@ -796,10 +875,6 @@ export default defineComponent({
           <button type="button" class="act ghost" onClick={allOff}>
             <Icon name="power_settings_new" />
             All off
-          </button>
-          <button type="button" class="act primary">
-            <Icon name="auto_awesome" fill />
-            Scenes
           </button>
         </div>
       </section>

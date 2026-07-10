@@ -1,8 +1,10 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { useDashboardStore } from "../stores/dashboard.js";
 import { useEscape } from "../composables/useEscape.js";
 import { executeCommand, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
 import { formatRelativeTime } from "../services/automationText.js";
+import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
@@ -14,6 +16,10 @@ export default defineComponent({
   name: "AutomationsView",
   setup() {
     const router = useRouter();
+    const store = useDashboardStore();
+    const runOptimisticCommand = createOptimisticCommandRunner((message) => {
+      store.lastCommandError = message;
+    });
     const close = () => router.push("/profile");
     useEscape(close);
 
@@ -109,15 +115,24 @@ export default defineComponent({
 
     /* Flip an automation on/off optimistically, then tell HA. */
     const toggle = (item) => {
+      const previous = item.on;
       item.on = !item.on;
       toggledAt[item.id] = Date.now();
-      executeCommand({
-        domain: "automation",
-        service: item.on ? "turn_on" : "turn_off",
-        data: { entity_id: item.id },
-        label: `${item.on ? "Enable" : "Disable"} ${item.name}`,
-      }).catch(() => {
-        // write failed (offline / rejected) — the next poll reconciles
+      const enabled = item.on;
+      runOptimisticCommand({
+        keys: [item.id],
+        execute: () =>
+          executeCommand({
+            domain: "automation",
+            service: enabled ? "turn_on" : "turn_off",
+            data: { entity_id: item.id },
+            label: `${enabled ? "Enable" : "Disable"} ${item.name}`,
+          }),
+        rollback: () => {
+          item.on = previous;
+        },
+        cancellationMessage: `${item.name} command cancelled.`,
+        failureMessage: `${item.name} command failed.`,
       });
     };
 

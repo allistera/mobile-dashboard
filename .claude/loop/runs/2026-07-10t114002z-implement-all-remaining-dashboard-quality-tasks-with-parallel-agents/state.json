@@ -1,0 +1,49 @@
+{
+  "created_at": "2026-07-10T11:40:02+00:00",
+  "event_count": 21,
+  "flags": {
+    "closure_passed": true,
+    "decided": true,
+    "inspected": true,
+    "mutated": true,
+    "subagent_results_pending": false,
+    "verified": true
+  },
+  "last_event": {
+    "id": "2026-07-10T11:57:32+00:00-0021",
+    "kind": "loop.transition",
+    "metadata": {
+      "from": "memory_closure",
+      "to": "closed"
+    },
+    "schema": "fable-harness-loop-governance-v1",
+    "sequence": 21,
+    "summary": "Parallel work integrated, all safe gates passed, and external credential rotation documented",
+    "timestamp": "2026-07-10T11:57:32+00:00"
+  },
+  "local_dir": ".claude",
+  "repair_attempts": 0,
+  "run_id": "2026-07-10t114002z-implement-all-remaining-dashboard-quality-tasks-with-parallel-agents",
+  "schema": "fable-harness-loop-governance-v1",
+  "status": "closed",
+  "subagent_plan": ".claude/subagents/2026-07-10-123952-outstanding-dashboard-quality",
+  "task": "Implement all remaining dashboard quality tasks with parallel agents",
+  "trace": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md",
+  "updated_at": "2026-07-10T11:57:58+00:00",
+  "workflow": {
+    "budget": {
+      "low_confidence_threshold": 0.7,
+      "max_iterations": 3,
+      "max_repairs": 2,
+      "max_subagent_waves": 1
+    },
+    "mode": "workflow-aware",
+    "primary": "fan-out-and-synthesize",
+    "recipe": ["fan-out-and-synthesize"],
+    "routing": {
+      "confidence": 0.9,
+      "fallback": "Integrate completed domains sequentially and repair any overlap centrally",
+      "reason": "The UI, YAML validation, and browser-test/build-policy domains have disjoint primary files"
+    }
+  }
+}

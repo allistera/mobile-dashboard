@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 import { parse } from "yaml";
 import { VitePWA } from "vite-plugin-pwa";
+import { validateHomeAssistantSpec } from "./src/data/validateHomeAssistantSpec.js";
 
 /* Import *.yaml files as JS objects. Replaces @modyfi/vite-plugin-yaml,
    which pins a js-yaml release with open security advisories — the `yaml`
@@ -10,8 +11,20 @@ import { VitePWA } from "vite-plugin-pwa";
 const yamlImport = () => ({
   name: "yaml-import",
   transform(src, id) {
-    if (!/\.ya?ml$/.test(id.split("?")[0])) return null;
-    return { code: `export default ${JSON.stringify(parse(src))};`, map: null };
+    const cleanId = id.split("?")[0];
+    if (!/\.ya?ml$/.test(cleanId)) return null;
+
+    let parsed;
+    try {
+      parsed = parse(src);
+    } catch (error) {
+      const filename = cleanId.split(/[\\/]/).pop();
+      throw new Error(`${filename}: YAML parse error: ${error.message}`, { cause: error });
+    }
+    if (cleanId.replaceAll("\\", "/").includes("/home-assistant/")) {
+      validateHomeAssistantSpec(parsed, cleanId);
+    }
+    return { code: `export default ${JSON.stringify(parsed)};`, map: null };
   },
 });
 
@@ -89,6 +102,11 @@ export default defineConfig({
       },
     }),
   ]),
+  build: {
+    // hls.js is a ~509 kB lazy chunk loaded only for camera streams and is
+    // excluded from the PWA precache above; keep the warning threshold tight.
+    chunkSizeWarningLimit: 520,
+  },
   server: {
     port: 5173,
   },

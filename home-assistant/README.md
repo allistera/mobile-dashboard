@@ -19,7 +19,14 @@ their values for the views, store, and services.
 
 `room-detail.yaml` is the schema/documentation companion for the detail page;
 the runtime list of rooms and their per-device data lives in `rooms.yaml` so a
-room can be added or reordered in one place.
+room can be added or reordered in one place. “All off” is the detail page's
+only bulk header action; moods remain static controls rather than an inert
+Scenes shortcut.
+
+Every imported file in this directory is schema-checked by the Vite YAML
+transform. Build errors name the file and exact YAML path so invalid IDs,
+entity/service references, policy values, or cross-references fail before they
+reach the dashboard.
 
 ## Element schema
 

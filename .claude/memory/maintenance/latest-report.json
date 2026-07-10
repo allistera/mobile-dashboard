@@ -11,6 +11,11 @@
       "reason": "trace has promotion-log evidence; keep audit path but remove it from routine retrieval when ready"
     },
     {
+      "action": "archive-promoted-trace",
+      "path": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md",
+      "reason": "trace has promotion-log evidence; keep audit path but remove it from routine retrieval when ready"
+    },
+    {
       "action": "review-mixed-domain-trace",
       "path": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md",
       "reason": "trace mixes domains: architecture, tooling, questionnaire, release, testing",
@@ -21,17 +26,23 @@
       "path": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md",
       "reason": "trace mixes domains: architecture, tooling, policy, questionnaire, testing",
       "severity": "warn"
+    },
+    {
+      "action": "review-mixed-domain-trace",
+      "path": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md",
+      "reason": "trace mixes domains: architecture, tooling, policy, questionnaire, testing",
+      "severity": "warn"
     }
   ],
   "counts": {
-    "memory_documents": 5,
-    "memory_shards": 38,
-    "note_bytes": 3260,
-    "notes": 3,
-    "trace_bytes": 7271,
-    "traces": 2
+    "memory_documents": 7,
+    "memory_shards": 56,
+    "note_bytes": 5055,
+    "notes": 4,
+    "trace_bytes": 12735,
+    "traces": 3
   },
-  "generated_at": "2026-07-10T11:15:33.274407+00:00",
+  "generated_at": "2026-07-10T11:57:21.434175+00:00",
   "policy": {
     "max_note_bytes": 8192,
     "max_trace_bytes": 24576,
