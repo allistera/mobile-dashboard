@@ -28,12 +28,12 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   action bar, or `Esc` returns.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
-- **Profile** (`/profile`) — account header and links to Home Assistant hubs, energy, events,
+- **Profile** (`/profile`) — account header and links to Home Assistant hubs, events,
   automations, and notification settings.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
   session, with opt-in persistent storage and an explicit disconnect action.
-- **Events, automations, and energy** — live Home Assistant operational views, including
-  automation detail and YAML-policy-validated AI-assisted creation.
+- **Events and automations** — live Home Assistant operational views, including automation
+  detail and YAML-policy-validated AI-assisted creation.
 - **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant
   automation sync for background delivery while the dashboard is closed.
 

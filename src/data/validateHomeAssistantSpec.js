@@ -69,8 +69,6 @@ function validateEntityReferences(value, filename, path = "") {
     "media_player",
     "climate",
     "presence_sensor",
-    "power",
-    "energy",
   ]);
   for (const [key, entry] of Object.entries(value)) {
     const entryPath = path ? `${path}.${key}` : key;
@@ -372,16 +370,6 @@ function validateRooms(spec, filename) {
   });
 }
 
-function validateEnergy(spec, filename) {
-  (spec.elements ?? []).forEach((element, index) => {
-    if (!element.id.startsWith("energy_")) return;
-    validateEntityId(element.power, filename, `elements[${index}].power`, "sensor");
-    if (element.energy !== undefined) {
-      validateEntityId(element.energy, filename, `elements[${index}].energy`, "sensor");
-    }
-  });
-}
-
 function validateHomeActions(spec, filename) {
   (spec.chips ?? []).forEach((chip, index) => {
     const path = `chips[${index}]`;
@@ -420,8 +408,6 @@ export function validateHomeAssistantSpec(spec, filename) {
     validateSecurity(spec, displayName);
   }
   if (displayName === "rooms.yaml" || displayName === "rooms.yml") validateRooms(spec, displayName);
-  if (displayName === "energy.yaml" || displayName === "energy.yml")
-    validateEnergy(spec, displayName);
 
   return spec;
 }

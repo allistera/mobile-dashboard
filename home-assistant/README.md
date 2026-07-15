@@ -15,7 +15,6 @@ their values for the views, store, and services.
 | `security.yaml`    | `/security`  | `SecurityView.jsx`   |
 | `profile.yaml`     | `/profile`   | `ProfileView.jsx`    |
 | `hubs.yaml`        | `/hubs`      | `HubsView.jsx`       |
-| `energy.yaml`      | `/energy`    | `EnergyView.jsx`     |
 
 `room-detail.yaml` is the schema/documentation companion for the detail page;
 the runtime list of rooms and their per-device data lives in `rooms.yaml` so a

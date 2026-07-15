@@ -18,7 +18,6 @@ const sections = [
     label: "Home Assistant",
     rows: [
       { id: "hubs", icon: "hub", label: "Connected hubs", to: "/hubs" },
-      { id: "energy", icon: "electric_meter", label: "Energy", to: "/energy" },
       { id: "events", icon: "bolt", label: "Events", to: "/events" },
       { id: "automations", icon: "tune", label: "Automations", to: "/automations" },
     ],

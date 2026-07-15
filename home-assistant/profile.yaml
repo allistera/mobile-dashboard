@@ -165,5 +165,5 @@ elements:
 not_state_backed:
   - User name ("Alex Lane") and email ("alex@home.io") — account profile, not HA.
   - Avatar initials ("AL") — derived from the name.
-  - Menu rows (Connected hubs, Energy, Events, Automations, Notifications) —
-    navigation, no state.
+  - Menu rows (Connected hubs, Events, Automations, Notifications) — navigation,
+    no state.

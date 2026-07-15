@@ -11,7 +11,6 @@ import EventsView from "../views/EventsView.jsx";
 import AutomationsView from "../views/AutomationsView.jsx";
 import AutomationDetailView from "../views/AutomationDetailView.jsx";
 import AutomationCreateView from "../views/AutomationCreateView.jsx";
-import EnergyView from "../views/EnergyView.jsx";
 import NotificationsView from "../views/NotificationsView.jsx";
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
@@ -43,12 +42,6 @@ const routes = [
     path: "/notifications",
     name: "notifications",
     component: NotificationsView,
-    meta: { section: "profile", depth: 1 },
-  },
-  {
-    path: "/energy",
-    name: "energy",
-    component: EnergyView,
     meta: { section: "profile", depth: 1 },
   },
   {
