@@ -204,15 +204,19 @@ body {
 }
 
 /* ---- bottom nav ----------------------------------------------------- */
+/* Icon row sized by padding only. Safe-area is applied once via
+   padding-bottom — not also via height. The previous
+   height: calc(66px + safe-area) + padding-bottom: calc(6px + safe-area)
+   (border-box) left a large empty band under the icons on iOS home-screen
+   / standalone PWAs, where the home-indicator inset is non-zero. */
 .bottomnav {
-  height: calc(66px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-around;
   background: var(--card);
   border-top: 1px solid var(--card-border);
   flex-shrink: 0;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px));
 }
 
 .nav-item {
