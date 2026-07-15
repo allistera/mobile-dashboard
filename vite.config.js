@@ -67,7 +67,6 @@ export default defineConfig({
     yamlImport(),
     VitePWA({
       registerType: "autoUpdate",
-      injectRegister: "inline",
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico}"],
         // hls.js is lazy-loaded only when a camera stream opens, and streams
