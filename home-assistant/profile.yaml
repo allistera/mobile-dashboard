@@ -143,22 +143,6 @@ elements:
       reloads. Wired in
       src/views/AutomationCreateView.jsx.
 
-  - id: integrations_list
-    label: Integrations subpage (Profile → Integrations → /integrations)
-    location: '"#screen-integrations" ".group" .devrow'
-    domain: config_entries
-    entity: config_entries/get (WebSocket API)
-    value: derived
-    derive: >-
-      One row per config entry (set-up integration), A→Z by title — brand icon
-      from brands.home-assistant.io (falls back to a puzzle-piece glyph), the
-      entry title, its domain as the sub-line, and a status pill from the
-      entry's setup state (loaded → Loaded, setup_error/migration_error/
-      failed_unload → Error, setup_retry → Retrying, disabled_by → Disabled,
-      not_loaded → Not loaded). Read-only. Config entries are WebSocket-only
-      (REST doesn't expose them), refreshed every 60s. Wired in
-      src/views/IntegrationsView.jsx via wsCommands in the HA service.
-
   - id: notification_prefs
     label: Notifications subpage (Profile → Notifications → /notifications)
     location: '"#screen-notifications"'
@@ -181,5 +165,5 @@ elements:
 not_state_backed:
   - User name ("Alex Lane") and email ("alex@home.io") — account profile, not HA.
   - Avatar initials ("AL") — derived from the name.
-  - Menu rows (Connected hubs, Integrations, Energy, Events, Automations,
-    Notifications) — navigation, no state.
+  - Menu rows (Connected hubs, Energy, Events, Automations, Notifications) —
+    navigation, no state.

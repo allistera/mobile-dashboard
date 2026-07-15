@@ -11,7 +11,6 @@ import EventsView from "../views/EventsView.jsx";
 import AutomationsView from "../views/AutomationsView.jsx";
 import AutomationDetailView from "../views/AutomationDetailView.jsx";
 import AutomationCreateView from "../views/AutomationCreateView.jsx";
-import IntegrationsView from "../views/IntegrationsView.jsx";
 import EnergyView from "../views/EnergyView.jsx";
 import NotificationsView from "../views/NotificationsView.jsx";
 
@@ -40,12 +39,6 @@ const routes = [
     meta: { section: "rooms", depth: 1, hideNav: true },
   },
   { path: "/hubs", name: "hubs", component: HubsView, meta: { section: "profile", depth: 1 } },
-  {
-    path: "/integrations",
-    name: "integrations",
-    component: IntegrationsView,
-    meta: { section: "profile", depth: 1 },
-  },
   {
     path: "/notifications",
     name: "notifications",

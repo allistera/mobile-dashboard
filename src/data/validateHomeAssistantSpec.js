@@ -40,11 +40,7 @@ function validateUniqueIds(items, filename, path) {
 }
 
 function isDocumentationReference(value) {
-  return (
-    value.startsWith("/api/") ||
-    value.startsWith("config_entries/") ||
-    (value.includes("<") && value.includes(">"))
-  );
+  return value.startsWith("/api/") || (value.includes("<") && value.includes(">"));
 }
 
 function validateEntityId(value, filename, path, expectedDomain) {
