@@ -1,5 +1,6 @@
 import { defineComponent, h, onMounted, Transition } from "vue";
 import { RouterView, useRoute } from "vue-router";
+import { Analytics } from "@vercel/analytics/vue";
 import { SpeedInsights } from "@vercel/speed-insights/vue";
 import BottomNav from "./components/BottomNav.jsx";
 import { transitionName } from "./router/index.js";
@@ -42,6 +43,7 @@ export default defineComponent({
         </div>
 
         {!route.meta.hideNav && <BottomNav />}
+        <Analytics />
         <SpeedInsights />
       </div>
     );
