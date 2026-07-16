@@ -398,16 +398,11 @@ export function validateHomeAssistantSpec(spec, filename) {
   validateEntityReferences(spec, displayName);
   validateNumericRanges(spec, displayName);
 
-  if (displayName === "home.yaml" || displayName === "home.yml")
-    validateHomeActions(spec, displayName);
-  if (displayName === "hubs.yaml" || displayName === "hubs.yml") validateHubs(spec, displayName);
-  if (displayName === "profile.yaml" || displayName === "profile.yml") {
-    validateAutomationPolicy(spec, displayName);
-  }
-  if (displayName === "security.yaml" || displayName === "security.yml") {
-    validateSecurity(spec, displayName);
-  }
-  if (displayName === "rooms.yaml" || displayName === "rooms.yml") validateRooms(spec, displayName);
+  if (displayName === "home.yaml") validateHomeActions(spec, displayName);
+  if (displayName === "hubs.yaml") validateHubs(spec, displayName);
+  if (displayName === "profile.yaml") validateAutomationPolicy(spec, displayName);
+  if (displayName === "security.yaml") validateSecurity(spec, displayName);
+  if (displayName === "rooms.yaml") validateRooms(spec, displayName);
 
   return spec;
 }
