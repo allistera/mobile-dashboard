@@ -4,6 +4,7 @@ import { useDashboardStore } from "../stores/dashboard.js";
 import { rooms } from "../data/rooms.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
 import { onStateChange } from "../services/haLive.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import Icon from "../components/Icon.jsx";
 
 const filters = [
@@ -21,27 +22,23 @@ export default defineComponent({
     const haStates = ref({});
     const loaded = ref(false);
 
+    usePollWhileVisible(async () => {
+      try {
+        const map = await fetchStatesMap();
+        haStates.value = map;
+      } catch {
+        // ignore
+      } finally {
+        loaded.value = true;
+      }
+    }, 30000);
+
     onMounted(() => {
-      const refresh = async () => {
-        try {
-          const map = await fetchStatesMap();
-          haStates.value = map;
-        } catch {
-          // ignore
-        } finally {
-          loaded.value = true;
-        }
-      };
-      refresh();
-      const timer = setInterval(refresh, 30000);
       // live push keeps the grid's status dots current between polls
       const unsubscribe = onStateChange((entityId, state) => {
         haStates.value[entityId] = state;
       });
-      onUnmounted(() => {
-        clearInterval(timer);
-        unsubscribe();
-      });
+      onUnmounted(() => unsubscribe());
     });
 
     const isRoomActive = (roomObj) => {

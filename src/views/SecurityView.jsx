@@ -9,6 +9,7 @@ import {
   wsCommands,
 } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { stepIndex, swipeDirection } from "../services/gestures.js";
 import { formatRelativeTime } from "../services/automationText.js";
 import { cameraActions, securityAlarm } from "../data/securitySpec.js";
@@ -36,20 +37,15 @@ export default defineComponent({
     // background refresh runs every 30s.
     const offline = ref(false);
     const syncedAt = ref(null);
-    onMounted(() => {
-      const refresh = async () => {
-        const map = await fetchStatesMap().catch(() => null);
-        offline.value = !map;
-        if (map) syncedAt.value = new Date();
-        store.fetchAlarm(map);
-        store.refreshZones(map);
-        store.fetchCameras(map);
-        store.fetchActivity();
-      };
-      refresh();
-      const timer = setInterval(refresh, 30000);
-      onUnmounted(() => clearInterval(timer));
-    });
+    usePollWhileVisible(async () => {
+      const map = await fetchStatesMap().catch(() => null);
+      offline.value = !map;
+      if (map) syncedAt.value = new Date();
+      store.fetchAlarm(map);
+      store.refreshZones(map);
+      store.fetchCameras(map);
+      store.fetchActivity();
+    }, 30000);
 
     const statusLine = computed(() => {
       if (offline.value) return "offline — showing last known state";
@@ -169,7 +165,9 @@ export default defineComponent({
 
       loadActionStates();
       if (actionsTimer) clearInterval(actionsTimer);
-      actionsTimer = setInterval(loadActionStates, 4000);
+      actionsTimer = setInterval(() => {
+        if (document.visibilityState === "visible") loadActionStates();
+      }, 4000);
 
       viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
       try {
