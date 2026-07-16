@@ -5,6 +5,8 @@
    ========================================================================= */
 
 :root {
+  --app-shell-height: 100dvh;
+
   /* surfaces */
   --bg-page: oklch(0.93 0.012 70);
   --bg-phone: oklch(0.965 0.013 75);
@@ -55,13 +57,33 @@
   padding: 0;
 }
 
-/* Viewport height: use one unit end-to-end. Mixing `height: 100%` (large
-   viewport / ICB on mobile Safari) with `height: 100dvh` on `.phone` left a
-   body-colored strip under the tab bar when browser chrome first shows. */
-html {
-  height: 100%;
-  height: 100dvh;
-  height: -webkit-fill-available;
+/* Keep every layer of the app shell pinned to the same dynamic viewport.
+   `-webkit-fill-available` cannot be an unconditional final declaration:
+   Safari then uses it instead of `100dvh`, while descendants still resolve
+   percentage heights through a different viewport and expose a strip below
+   the tab bar. */
+html,
+body,
+#app,
+.phone {
+  height: var(--app-shell-height);
+  min-height: var(--app-shell-height);
+}
+
+@supports not (height: 100dvh) {
+  :root {
+    --app-shell-height: -webkit-fill-available;
+  }
+}
+
+/* WebKit standalone apps using `viewport-fit=cover` can calculate dynamic
+   viewport units without the bottom safe area. `vh` includes it in this
+   launch mode, so the shell reaches the physical bottom while the tab bar
+   still consumes the inset once through its own padding. */
+@media (display-mode: standalone) {
+  :root {
+    --app-shell-height: 100vh;
+  }
 }
 
 html,
@@ -74,15 +96,8 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--bg-page);
-  height: 100%;
-  min-height: 100dvh;
-  min-height: -webkit-fill-available;
   /* keep the dashboard fixed: no double-tap zoom, only scroll/tap gestures */
   touch-action: manipulation;
-}
-
-#app {
-  height: 100%;
 }
 
 /* Material Symbols helper */
@@ -103,7 +118,6 @@ body {
    screens further down, as a desktop preview. */
 .phone {
   width: 100%;
-  height: 100%;
   background: var(--bg-phone);
   overflow: hidden;
   position: relative;
@@ -198,15 +212,19 @@ body {
 }
 
 /* ---- bottom nav ----------------------------------------------------- */
+/* Icon row sized by padding only. Safe-area is applied once via
+   padding-bottom — not also via height. The previous
+   height: calc(66px + safe-area) + padding-bottom: calc(6px + safe-area)
+   (border-box) left a large empty band under the icons on iOS home-screen
+   / standalone PWAs, where the home-indicator inset is non-zero. */
 .bottomnav {
-  height: calc(66px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-around;
   background: var(--card);
   border-top: 1px solid var(--card-border);
   flex-shrink: 0;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px));
 }
 
 .nav-item {
@@ -1440,71 +1458,6 @@ body {
   background: var(--card);
   color: var(--ink-card);
   box-shadow: var(--shadow-soft);
-}
-
-/* energy page */
-.energy-hero {
-  border-radius: 22px;
-  padding: 18px;
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-soft);
-  margin-bottom: 14px;
-}
-.energy-hero .big {
-  font-size: 34px;
-  font-weight: 700;
-  color: var(--ink-card);
-}
-.energy-hero .cap {
-  font-size: 12.5px;
-  color: var(--muted2);
-  margin-top: 2px;
-}
-.energy-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.energy-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-radius: 18px;
-  padding: 12px 14px;
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-soft);
-}
-.energy-row .ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: var(--tile-mute);
-  color: var(--accent-deep);
-  flex-shrink: 0;
-}
-.energy-row .nm {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-card);
-  flex: 1;
-  min-width: 0;
-}
-.energy-row .vals {
-  text-align: right;
-}
-.energy-row .vals .w {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink-card);
-}
-.energy-row .vals .kwh {
-  font-size: 11.5px;
-  color: var(--muted2);
-  margin-top: 1px;
 }
 
 /* bottom action bar */

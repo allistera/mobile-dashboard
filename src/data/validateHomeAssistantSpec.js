@@ -40,11 +40,7 @@ function validateUniqueIds(items, filename, path) {
 }
 
 function isDocumentationReference(value) {
-  return (
-    value.startsWith("/api/") ||
-    value.startsWith("config_entries/") ||
-    (value.includes("<") && value.includes(">"))
-  );
+  return value.startsWith("/api/") || (value.includes("<") && value.includes(">"));
 }
 
 function validateEntityId(value, filename, path, expectedDomain) {
@@ -73,8 +69,6 @@ function validateEntityReferences(value, filename, path = "") {
     "media_player",
     "climate",
     "presence_sensor",
-    "power",
-    "energy",
   ]);
   for (const [key, entry] of Object.entries(value)) {
     const entryPath = path ? `${path}.${key}` : key;
@@ -376,16 +370,6 @@ function validateRooms(spec, filename) {
   });
 }
 
-function validateEnergy(spec, filename) {
-  (spec.elements ?? []).forEach((element, index) => {
-    if (!element.id.startsWith("energy_")) return;
-    validateEntityId(element.power, filename, `elements[${index}].power`, "sensor");
-    if (element.energy !== undefined) {
-      validateEntityId(element.energy, filename, `elements[${index}].energy`, "sensor");
-    }
-  });
-}
-
 function validateHomeActions(spec, filename) {
   (spec.chips ?? []).forEach((chip, index) => {
     const path = `chips[${index}]`;
@@ -414,18 +398,11 @@ export function validateHomeAssistantSpec(spec, filename) {
   validateEntityReferences(spec, displayName);
   validateNumericRanges(spec, displayName);
 
-  if (displayName === "home.yaml" || displayName === "home.yml")
-    validateHomeActions(spec, displayName);
-  if (displayName === "hubs.yaml" || displayName === "hubs.yml") validateHubs(spec, displayName);
-  if (displayName === "profile.yaml" || displayName === "profile.yml") {
-    validateAutomationPolicy(spec, displayName);
-  }
-  if (displayName === "security.yaml" || displayName === "security.yml") {
-    validateSecurity(spec, displayName);
-  }
-  if (displayName === "rooms.yaml" || displayName === "rooms.yml") validateRooms(spec, displayName);
-  if (displayName === "energy.yaml" || displayName === "energy.yml")
-    validateEnergy(spec, displayName);
+  if (displayName === "home.yaml") validateHomeActions(spec, displayName);
+  if (displayName === "hubs.yaml") validateHubs(spec, displayName);
+  if (displayName === "profile.yaml") validateAutomationPolicy(spec, displayName);
+  if (displayName === "security.yaml") validateSecurity(spec, displayName);
+  if (displayName === "rooms.yaml") validateRooms(spec, displayName);
 
   return spec;
 }

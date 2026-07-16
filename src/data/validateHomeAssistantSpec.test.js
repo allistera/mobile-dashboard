@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import energySpec from "../../home-assistant/energy.yaml";
 import homeSpec from "../../home-assistant/home.yaml";
 import hubsSpec from "../../home-assistant/hubs.yaml";
 import profileSpec from "../../home-assistant/profile.yaml";
@@ -15,7 +14,6 @@ const currentSpecs = [
   ["security.yaml", securitySpec],
   ["profile.yaml", profileSpec],
   ["hubs.yaml", hubsSpec],
-  ["energy.yaml", energySpec],
 ];
 
 function expectInvalid(filename, spec, path) {
@@ -158,7 +156,7 @@ describe("Home Assistant YAML validation", () => {
     expectInvalid("security.yaml", mismatchedDomain, "camera_actions.cameras_front_door[0].domain");
   });
 
-  it("requires valid room wiring and energy sensor mappings", () => {
+  it("requires valid room wiring", () => {
     expectInvalid(
       "rooms.yaml",
       { rooms: [{ id: "kitchen", floor: "basement", hue: 45 }] },
@@ -168,11 +166,6 @@ describe("Home Assistant YAML validation", () => {
       "rooms.yaml",
       { rooms: [{ id: "kitchen", floor: "downstairs", hue: 361 }] },
       "rooms[0].hue",
-    );
-    expectInvalid(
-      "energy.yaml",
-      { elements: [{ id: "energy_fan", power: "switch.fan" }] },
-      "elements[0].power",
     );
   });
 });

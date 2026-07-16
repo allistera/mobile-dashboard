@@ -1,19 +1,19 @@
 import { ref } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 
-import HomeView from "../views/HomeView.jsx";
-import RoomsView from "../views/RoomsView.jsx";
-import SecurityView from "../views/SecurityView.jsx";
-import ProfileView from "../views/ProfileView.jsx";
-import RoomDetailView from "../views/RoomDetailView.jsx";
-import HubsView from "../views/HubsView.jsx";
-import EventsView from "../views/EventsView.jsx";
-import AutomationsView from "../views/AutomationsView.jsx";
-import AutomationDetailView from "../views/AutomationDetailView.jsx";
-import AutomationCreateView from "../views/AutomationCreateView.jsx";
-import IntegrationsView from "../views/IntegrationsView.jsx";
-import EnergyView from "../views/EnergyView.jsx";
-import NotificationsView from "../views/NotificationsView.jsx";
+/* Views are lazy route components so each screen ships as its own chunk —
+   first paint only loads the view being visited. */
+const HomeView = () => import("../views/HomeView.jsx");
+const RoomsView = () => import("../views/RoomsView.jsx");
+const SecurityView = () => import("../views/SecurityView.jsx");
+const ProfileView = () => import("../views/ProfileView.jsx");
+const RoomDetailView = () => import("../views/RoomDetailView.jsx");
+const HubsView = () => import("../views/HubsView.jsx");
+const EventsView = () => import("../views/EventsView.jsx");
+const AutomationsView = () => import("../views/AutomationsView.jsx");
+const AutomationDetailView = () => import("../views/AutomationDetailView.jsx");
+const AutomationCreateView = () => import("../views/AutomationCreateView.jsx");
+const NotificationsView = () => import("../views/NotificationsView.jsx");
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
    lit and the hubs subpage keeps "Profile" lit). `depth` drives the slide
@@ -41,21 +41,9 @@ const routes = [
   },
   { path: "/hubs", name: "hubs", component: HubsView, meta: { section: "profile", depth: 1 } },
   {
-    path: "/integrations",
-    name: "integrations",
-    component: IntegrationsView,
-    meta: { section: "profile", depth: 1 },
-  },
-  {
     path: "/notifications",
     name: "notifications",
     component: NotificationsView,
-    meta: { section: "profile", depth: 1 },
-  },
-  {
-    path: "/energy",
-    name: "energy",
-    component: EnergyView,
     meta: { section: "profile", depth: 1 },
   },
   {

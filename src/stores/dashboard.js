@@ -6,6 +6,7 @@ import {
   fetchStatesMap,
   readValue,
   resolveImageUrl,
+  stateOf,
 } from "../services/homeAssistant.js";
 import { onLiveConnect, onStateChange } from "../services/haLive.js";
 import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
@@ -13,18 +14,6 @@ import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notif
 
 import { homeDisplay, homeRuntime, homeTiles, homeChips } from "../data/homeSpec.js";
 import { securityAlarm, securityCameras, securityZones } from "../data/securitySpec.js";
-
-/* Fetch actions accept an optional pre-fetched states map (fetchStatesMap):
-   with it, a screen's whole refresh costs one /api/states call instead of a
-   dozen per-entity GETs. Without it they fall back to fetchState. A map that
-   lacks the entity rejects, so callers' catch-and-keep behaviour is shared. */
-function stateOf(entityId, map) {
-  if (map) {
-    const state = map[entityId];
-    return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
-  }
-  return fetchState(entityId);
-}
 
 /* Resolve several independent YAML mappings without assuming they share an
    entity. A tiny per-call promise cache keeps the common same-entity case to
@@ -378,15 +367,18 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Refresh which script chips are currently running (catches scripts started
        elsewhere); scene chips have no running state. */
     async fetchSceneStates(map) {
-      for (const chip of homeChips) {
-        if (chip.domain !== "script" || !chip.entity) continue;
-        try {
-          const state = await stateOf(chip.entity, map);
-          this.runningScenes[chip.id] = state.state === "on";
-        } catch {
-          // not connected / offline — keep current value
-        }
-      }
+      await Promise.all(
+        homeChips
+          .filter((chip) => chip.domain === "script" && chip.entity)
+          .map(async (chip) => {
+            try {
+              const state = await stateOf(chip.entity, map);
+              this.runningScenes[chip.id] = state.state === "on";
+            } catch {
+              // not connected / offline — keep current value
+            }
+          }),
+      );
     },
     setRoomFilter(filter) {
       this.roomFilter = filter;
@@ -483,16 +475,19 @@ export const useDashboardStore = defineStore("dashboard", {
        background uses the entity_picture still — its access token rotates, so
        re-resolving each poll also refreshes the thumbnail. */
     async fetchCameras(map) {
-      for (const camera of this.cameras) {
-        if (!camera.entity) continue;
-        try {
-          const state = await stateOf(camera.entity, map);
-          camera.live = state.state === "streaming" || state.state === "recording";
-          camera.img = resolveImageUrl(readValue(state, "attributes.entity_picture"));
-        } catch {
-          // not connected / offline — keep current values
-        }
-      }
+      await Promise.all(
+        this.cameras
+          .filter((camera) => camera.entity)
+          .map(async (camera) => {
+            try {
+              const state = await stateOf(camera.entity, map);
+              camera.live = state.state === "streaming" || state.state === "recording";
+              camera.img = resolveImageUrl(readValue(state, "attributes.entity_picture"));
+            } catch {
+              // not connected / offline — keep current values
+            }
+          }),
+      );
     },
     /* Refresh every zone card from HA (called on mount + poll). */
     refreshZones(map) {

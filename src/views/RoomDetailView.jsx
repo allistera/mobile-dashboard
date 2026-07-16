@@ -3,12 +3,13 @@ import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom, rooms } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import {
   ACTIVE_STATES,
   executeCommand,
-  fetchState,
   fetchStatesMap,
   resolveImageUrl,
+  stateOf,
 } from "../services/homeAssistant.js";
 import { onStateChange } from "../services/haLive.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
@@ -48,16 +49,6 @@ const moods = [
     style: "background:linear-gradient(140deg,oklch(0.93 0.05 95),oklch(0.85 0.08 80))",
   },
 ];
-
-/* Read an entity from a pre-fetched states map, falling back to a live GET —
-   lets the whole screen refresh from one /api/states call. */
-function stateFrom(map, entityId) {
-  if (map) {
-    const state = map[entityId];
-    return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
-  }
-  return fetchState(entityId);
-}
 
 /* "livingroom  floor lamps" → "Livingroom Floor Lamps" — light names come
    from HA friendly names, which are inconsistently cased and spaced. */
@@ -113,7 +104,7 @@ export default defineComponent({
       const { primaryLight, tempSensor } = room.value;
       if (tempSensor) {
         try {
-          const state = await stateFrom(map, tempSensor);
+          const state = await stateOf(tempSensor, map);
           const value = Number(state.state);
           if (Number.isFinite(value)) roomTemp.value = value;
         } catch {
@@ -122,7 +113,7 @@ export default defineComponent({
       }
       if (primaryLight) {
         try {
-          const state = await stateFrom(map, primaryLight);
+          const state = await stateOf(primaryLight, map);
           if (dragging.value || Date.now() - dialEditedAt < DIAL_GUARD_MS) return;
           if (state.state === "on") {
             const brightness = Number(state.attributes?.brightness);
@@ -192,16 +183,15 @@ export default defineComponent({
       el.addEventListener("pointercancel", end);
     };
 
+    usePollWhileVisible(async () => {
+      const map = await fetchStatesMap().catch(() => null);
+      refreshDial(map);
+      refreshSecondary(map);
+      refreshMedia(map);
+      refreshPresence(map);
+    }, DIAL_POLL_MS);
+
     onMounted(() => {
-      const refresh = async () => {
-        const map = await fetchStatesMap().catch(() => null);
-        refreshDial(map);
-        refreshSecondary(map);
-        refreshMedia(map);
-        refreshPresence(map);
-      };
-      refresh();
-      const timer = setInterval(refresh, DIAL_POLL_MS);
       // live push: feed each event through the same refreshers as a
       // single-entity map — entities the map lacks just keep their values
       const unsubscribe = onStateChange((entityId, state) => {
@@ -211,10 +201,7 @@ export default defineComponent({
         refreshMedia(mini);
         refreshPresence(mini);
       });
-      onUnmounted(() => {
-        clearInterval(timer);
-        unsubscribe();
-      });
+      onUnmounted(() => unsubscribe());
     });
 
     /* Convert a pointer position to a % along the dial's coloured arc. */
@@ -392,7 +379,7 @@ export default defineComponent({
 
     const refreshSecondary = (map) => {
       for (const light of secLights.value) {
-        stateFrom(map, light.entity)
+        stateOf(light.entity, map)
           .then((state) => {
             light.name = titleCase(state.attributes?.friendly_name ?? light.name);
             if (Date.now() - (lightEditedAt[light.entity] ?? 0) < DIAL_GUARD_MS) return;
@@ -425,7 +412,7 @@ export default defineComponent({
     const refreshMedia = async (map) => {
       if (!room.value.mediaPlayer) return;
       try {
-        const state = await stateFrom(map, room.value.mediaPlayer);
+        const state = await stateOf(room.value.mediaPlayer, map);
         media.value.source = state.attributes?.friendly_name ?? room.value.mediaPlayer;
         media.value.title = state.attributes?.media_title ?? "Nothing playing";
         media.value.art = resolveImageUrl(state.attributes?.entity_picture);
@@ -465,7 +452,7 @@ export default defineComponent({
     const refreshPresence = async (map) => {
       if (!room.value.presenceSensor) return;
       try {
-        const state = await stateFrom(map, room.value.presenceSensor);
+        const state = await stateOf(room.value.presenceSensor, map);
         presenceDetected.value = ACTIVE_STATES.has(state.state);
         presenceSensorName.value = state.attributes?.friendly_name ?? "Presence Detection";
       } catch {
