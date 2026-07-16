@@ -251,6 +251,18 @@ export function callService(domain, service, data) {
   });
 }
 
+/* Read an entity from a pre-fetched states map (fetchStatesMap), falling back
+   to a live GET — lets a whole screen refresh from one /api/states call. A map
+   that lacks the entity rejects, so callers' catch-and-keep behaviour is the
+   same on both paths. */
+export function stateOf(entityId, map) {
+  if (map) {
+    const state = map[entityId];
+    return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
+  }
+  return fetchState(entityId);
+}
+
 /* One /api/states call shared by everything that polls in the same window.
    Resolves to a map of entity_id → state object; concurrent callers share the
    in-flight request and the result is reused for a few seconds, so the
