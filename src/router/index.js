@@ -1,12 +1,19 @@
 import { ref } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 
-import HomeView from "../views/HomeView.jsx";
-import RoomsView from "../views/RoomsView.jsx";
-import SecurityView from "../views/SecurityView.jsx";
-import ProfileView from "../views/ProfileView.jsx";
-import RoomDetailView from "../views/RoomDetailView.jsx";
-import HubsView from "../views/HubsView.jsx";
+/* Views are lazy route components so each screen ships as its own chunk —
+   first paint only loads the view being visited. */
+const HomeView = () => import("../views/HomeView.jsx");
+const RoomsView = () => import("../views/RoomsView.jsx");
+const SecurityView = () => import("../views/SecurityView.jsx");
+const ProfileView = () => import("../views/ProfileView.jsx");
+const RoomDetailView = () => import("../views/RoomDetailView.jsx");
+const HubsView = () => import("../views/HubsView.jsx");
+const EventsView = () => import("../views/EventsView.jsx");
+const AutomationsView = () => import("../views/AutomationsView.jsx");
+const AutomationDetailView = () => import("../views/AutomationDetailView.jsx");
+const AutomationCreateView = () => import("../views/AutomationCreateView.jsx");
+const NotificationsView = () => import("../views/NotificationsView.jsx");
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
    lit and the hubs subpage keeps "Profile" lit). `depth` drives the slide
@@ -33,6 +40,36 @@ const routes = [
     meta: { section: "rooms", depth: 1, hideNav: true },
   },
   { path: "/hubs", name: "hubs", component: HubsView, meta: { section: "profile", depth: 1 } },
+  {
+    path: "/notifications",
+    name: "notifications",
+    component: NotificationsView,
+    meta: { section: "profile", depth: 1 },
+  },
+  {
+    path: "/events",
+    name: "events",
+    component: EventsView,
+    meta: { section: "profile", depth: 1 },
+  },
+  {
+    path: "/automations",
+    name: "automations",
+    component: AutomationsView,
+    meta: { section: "profile", depth: 1 },
+  },
+  {
+    path: "/automations/new",
+    name: "automation-create",
+    component: AutomationCreateView,
+    meta: { section: "profile", depth: 2 },
+  },
+  {
+    path: "/automations/:id",
+    name: "automation",
+    component: AutomationDetailView,
+    meta: { section: "profile", depth: 2 },
+  },
   { path: "/:pathMatch(.*)*", redirect: "/" },
 ];
 

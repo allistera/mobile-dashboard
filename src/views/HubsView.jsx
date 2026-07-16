@@ -1,11 +1,12 @@
 import { defineComponent, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
+import { restartLive } from "../services/haLive.js";
+import { clearConfig, getConfig, saveConfig, verifyConnection } from "../services/homeAssistant.js";
+import { connectionPolicy } from "../data/hubsSpec.js";
 import Icon from "../components/Icon.jsx";
 
 const NBSP = "\u00A0"; // non-breaking space; reserves the eyebrow line height
-const STORAGE_KEY = "homeAssistant";
-
 export default defineComponent({
   name: "HubsView",
   setup() {
@@ -18,14 +19,15 @@ export default defineComponent({
     const verifying = ref(false);
     const saved = ref(false);
     const error = ref("");
+    const persist = ref(connectionPolicy.defaultCredentialStorage === "persistent");
 
     onMounted(() => {
-      try {
-        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-        url.value = stored.url ?? "";
-        token.value = stored.token ?? "";
-      } catch {
-        // ignore malformed storage
+      const stored = getConfig();
+      if (stored) {
+        url.value = stored.url;
+        token.value = stored.token;
+        persist.value = stored.persistent;
+        saved.value = true;
       }
     });
 
@@ -36,27 +38,19 @@ export default defineComponent({
       error.value = "";
       saved.value = false;
 
-      const base = url.value.trim().replace(/\/+$/, "");
       const key = token.value.trim();
-      if (!base || !key) {
+      if (!url.value.trim() || !key) {
         error.value = "Enter both a Home Assistant URL and an API token.";
         return;
       }
 
       verifying.value = true;
       try {
-        const response = await fetch(`${base}/api/`, {
-          headers: { Authorization: `Bearer ${key}` },
-        });
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Connection refused — the API token was rejected.");
-        }
-        if (!response.ok) {
-          throw new Error(`Home Assistant responded with status ${response.status}.`);
-        }
-        // verified — safe to persist
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ url: base, token: key }));
+        const verified = await verifyConnection({ url: url.value, token: key });
+        saveConfig(verified, { persist: persist.value });
+        url.value = verified.url;
         saved.value = true;
+        restartLive(); // reconnect the live push with the new URL/token
       } catch (err) {
         // A failed fetch (bad URL, host down, CORS, mixed content) rejects as
         // a TypeError with no useful status, so give an actionable message.
@@ -73,6 +67,16 @@ export default defineComponent({
       target.value = event.target.value;
       saved.value = false;
       error.value = "";
+    };
+
+    const disconnect = () => {
+      clearConfig();
+      url.value = "";
+      token.value = "";
+      persist.value = false;
+      saved.value = false;
+      error.value = "";
+      restartLive();
     };
 
     return () => (
@@ -120,6 +124,20 @@ export default defineComponent({
             />
           </label>
 
+          {connectionPolicy.allowPersistentCredentials && (
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={persist.value}
+                onChange={(event) => {
+                  persist.value = event.target.checked;
+                  saved.value = false;
+                }}
+              />
+              <span>Keep me connected on this device</span>
+            </label>
+          )}
+
           <button type="submit" class="btn-primary" disabled={verifying.value}>
             <Icon name={verifying.value ? "sync" : "save"} fill class={{ spin: verifying.value }} />
             {verifying.value ? "Connecting…" : "Save"}
@@ -135,8 +153,15 @@ export default defineComponent({
           {saved.value && (
             <div class="save-note">
               <Icon name="check_circle" fill />
-              Connected and saved on this device
+              Connected {persist.value ? "and saved on this device" : "for this session"}
             </div>
+          )}
+
+          {getConfig() && (
+            <button type="button" class="btn-quiet" onClick={disconnect}>
+              <Icon name="link_off" />
+              Disconnect Home Assistant
+            </button>
           )}
         </form>
       </section>

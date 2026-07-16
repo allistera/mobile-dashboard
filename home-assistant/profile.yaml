@@ -2,25 +2,168 @@ page: Profile
 route: /profile
 component: src/views/ProfileView.jsx
 description: >-
-  Account/settings menu. Mostly static account info and navigation rows — very
-  little maps to device state. The only realistic HA-state element is the user's
-  presence.
+  Account/settings menu. Mostly static account info and navigation rows, plus
+  runtime policy for automation creation.
+
+# Enforced locally after the conversation agent returns JSON. Prompt text is
+# guidance only; this policy is the actual allowlist before a config can be
+# reviewed or saved.
+automation_policy:
+  max_entities: 250
+  allow_templates: false
+  allowed_modes:
+    - single
+    - restart
+    - queued
+    - parallel
+  allowed_triggers:
+    - state
+    - numeric_state
+    - time
+    - sun
+    - zone
+    - homeassistant
+  allowed_conditions:
+    - state
+    - numeric_state
+    - time
+    - sun
+    - zone
+    - trigger
+    - and
+    - or
+    - not
+  dangerous_services:
+    - lock.unlock
+    - alarm_control_panel.alarm_disarm
+  allowed_domains:
+    - light
+    - switch
+    - scene
+    - script
+    - media_player
+    - climate
+    - cover
+    - lock
+    - alarm_control_panel
+    - binary_sensor
+    - person
+    - zone
+    - sensor
+    - fan
+    - vacuum
+  allowed_services:
+    - light.turn_on
+    - light.turn_off
+    - light.toggle
+    - switch.turn_on
+    - switch.turn_off
+    - switch.toggle
+    - scene.turn_on
+    - script.turn_on
+    - script.turn_off
+    - media_player.media_play_pause
+    - media_player.play_media
+    - climate.set_temperature
+    - climate.set_hvac_mode
+    - cover.open_cover
+    - cover.close_cover
+    - cover.set_cover_position
+    - lock.lock
+    - lock.unlock
+    - alarm_control_panel.alarm_disarm
+    - alarm_control_panel.alarm_arm_home
+    - alarm_control_panel.alarm_arm_away
+    - alarm_control_panel.alarm_arm_night
+    - fan.turn_on
+    - fan.turn_off
+    - vacuum.start
+    - vacuum.return_to_base
 
 elements:
-  - id: user_presence
-    label: Optional presence indicator for the profile user
-    location: '".profile-head" (not currently shown in the UI)'
-    domain: person
-    entity: person.alex
-    value: state
-    notes: >-
-      person.* state is home | not_home (or a named zone). The current design
-      does not display presence; included here as the one HA-backed value this
-      page could surface.
+  - id: events_list
+    label: Events subpage (Profile → Events → /events)
+    location: '"#screen-events" ".evts" .evt'
+    domain: logbook
+    entity: /api/logbook
+    value: derived
+    derive: >-
+      GET /api/logbook/<start> — every individual event Home Assistant logged in the last 1h (state changes, automation triggers, script runs), newest first, capped at 60, polled every 30s. Each row = HH:MM:SS time, domain icon (amber while the state is active), "Name → State", entity_id sub-line, grouped under Today/Yesterday day headers — mirroring the HA logbook panel. Wired in src/views/EventsView.jsx via fetchLogbook in the HA service.
+
+  - id: automations_list
+    label: Automations subpage (Profile → Automations → /automations)
+    location: '"#screen-automations" ".group" .devrow'
+    domain: automation
+    entity: /api/states (filtered to automation.*)
+    value: derived
+    derive: >-
+      One row per automation.* entity, A→Z within category groups — friendly_name, enabled state (entity state on|off), and "Last run N ago" from attributes.last_triggered. Grouped by the HA category assigned to each automation (category + entity registries via the WebSocket API — REST doesn't expose them; uncategorised → "Other", no categories at all → one plain list). The row's switch toggles the automation via automation.turn_on/turn_off (optimistic, 6s poll guard). States polled every 30s; categories fetched once. Wired in src/views/AutomationsView.jsx via fetchAllStates + wsCommands in the HA service.
+
+  - id: automation_detail
+    label: Automation detail subpage (/automations/:id — tap a row)
+    location: '"#screen-automation-detail" ".group" .step'
+    domain: automation
+    entity: /api/config/automation/config/<attributes.id>
+    value: derived
+    derive: >-
+      Human-readable view of one automation: the AI summary card, then When / But only if / Then bullet lists translated from the config (src/services/automationText.js — entity ids swapped for friendly names). Header meta = last run only. YAML-defined automations that 404 on the config API show status only.
+
+  - id: automation_ai_summary
+    label: AI summary card on the automation detail subpage
+    location: '"#screen-automation-detail" first ".group"'
+    domain: conversation
+    entity: conversation.claude_conversation
+    value: derived
+    derive: >-
+      The automation's config JSON is sent to this HA conversation agent
+      (POST /api/conversation/process) with a "describe this in 2-3 plain
+      sentences" prompt; the reply renders above the When / But only if /
+      Then breakdown. Cached in localStorage keyed by a hash of the config,
+      so each automation costs one LLM call until it's edited; the refresh
+      button regenerates. Change `entity` to switch agents (e.g.
+      conversation.auto_router); remove it to hide the card. Wired in
+      src/views/AutomationDetailView.jsx via converse in the HA service.
+
+  - id: automation_create
+    label: Create Automation subpage (Automations header + → /automations/new)
+    location: '"#screen-automation-create"'
+    domain: conversation + automation
+    entity: /api/conversation/process + /api/config/automation/config/<new id>
+    value: derived
+    derive: >-
+      Describe the desired automation in plain English; the conversation agent
+      (same entity as automation_ai_summary) replies with a strict-JSON
+      automation config, constrained to a prompt-embedded index of real entity
+      ids (actionable domains + climate-ish sensors, capped at 250). The app
+      then enforces the automation_policy allowlists above, rejects templates
+      and unindexed entity ids, and flags dangerous services for an extra
+      confirmation. The proposal renders as the When / But only if / Then
+      breakdown plus expandable raw JSON for review, then Create POSTs it to
+      the automation config API with a timestamp id — HA validates, saves, and
+      reloads. Wired in
+      src/views/AutomationCreateView.jsx.
+
+  - id: notification_prefs
+    label: Notifications subpage (Profile → Notifications → /notifications)
+    location: '"#screen-notifications"'
+    domain: local
+    value: derived
+    derive: >-
+      User-defined alert criteria for the live-push security alerts, stored in
+      localStorage key `notificationPrefs` (not HA state): a master enable
+      switch (also requests the browser notification permission), an "Alarm
+      triggered" toggle, and a per-zone mode — Off / Armed (only while the
+      system is armed) / Always. The zone rows derive from security.yaml's
+      zones_* elements, so new zones appear automatically. Consulted by
+      applyStateChange in src/stores/dashboard.js via
+      src/services/notificationPrefs.js before firing securityAlert. The same
+      criteria can be synced as Home Assistant automations using the
+      background_notifications policy in security.yaml, so HA delivers through
+      a configured notify.* service while the PWA is closed.
 
 # Static account / navigation content — NOT Home Assistant state:
 not_state_backed:
   - User name ("Alex Lane") and email ("alex@home.io") — account profile, not HA.
   - Avatar initials ("AL") — derived from the name.
-  - Menu rows (My Home, Household & guests, Notifications, Connected hubs,
-    Automations) — navigation, no state.
+  - Menu rows (Connected hubs, Events, Automations, Notifications) — navigation,
+    no state.

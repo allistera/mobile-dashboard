@@ -1,4 +1,5 @@
 .gstack/
+.codex/
 node_modules/
 dist/
 *.local

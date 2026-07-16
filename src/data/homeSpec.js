@@ -9,6 +9,44 @@ export const homeElements = Object.fromEntries(
   (homeSpec.elements ?? []).map((element) => [element.id, element]),
 );
 
+const runtimeElement = (id, fallback = "") => ({
+  entity: homeElements[id]?.entity ?? null,
+  value: homeElements[id]?.value ?? "state",
+  fallback: homeElements[id]?.fallback ?? fallback,
+});
+
+/* Runtime entity mappings used by the store. Keeping this projection beside
+   the YAML import makes the YAML the single source of truth while presenting a
+   compact interface to the rest of the app. */
+export const homeRuntime = {
+  currentTemperature: {
+    entity: homeElements.climate_current_temp?.entity ?? null,
+    value: homeElements.climate_current_temp?.value ?? "state",
+    fallback: homeElements.climate_current_temp?.fallback ?? 21,
+  },
+  targetTemperature: {
+    entity: homeElements.climate_set_temp?.entity ?? null,
+    value: homeElements.climate_set_temp?.value ?? "state",
+    fallback: homeElements.climate_set_temp?.fallback ?? 23,
+    min: homeElements.climate_set_temp?.min ?? 15,
+    max: homeElements.climate_set_temp?.max ?? 25,
+    step: homeElements.climate_set_temp?.step ?? 0.5,
+  },
+  climateStatus: {
+    action: {
+      ...runtimeElement("climate_action", "heat"),
+      fallbackValue: homeElements.climate_action?.value_fallback ?? null,
+    },
+    area: runtimeElement("climate_area_name", "Living Room"),
+  },
+  mediaPlayer: {
+    art: runtimeElement("media_now_playing_art"),
+    title: runtimeElement("media_now_playing_title", "Nothing playing"),
+    source: runtimeElement("media_now_playing_source"),
+    state: runtimeElement("media_play_state", "idle"),
+  },
+};
+
 /* Map of element id → whether to render it. `display:` is optional in the spec
    and defaults to true, so an element is hidden only when it explicitly sets
    `display: false`. */

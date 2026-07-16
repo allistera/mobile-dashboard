@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vite-plus/test";
+import * as automationText from "./automationText.js";
+
+const entities = new Set([
+  "binary_sensor.back_door",
+  "light.kitchen",
+  "lock.front_door",
+  "person.alice",
+  "zone.home",
+]);
+
+const validConfig = {
+  alias: "Back door light",
+  description: "Turn on the kitchen light when the back door opens.",
+  triggers: [{ trigger: "state", entity_id: "binary_sensor.back_door", to: "on" }],
+  conditions: [],
+  actions: [{ action: "light.turn_on", target: { entity_id: "light.kitchen" } }],
+  mode: "single",
+};
+
+describe("automation policy validation", () => {
+  it("accepts a YAML-allowlisted config that references known entities", () => {
+    expect(typeof automationText.validateAutomationConfig).toBe("function");
+    expect(automationText.validateAutomationConfig(validConfig, entities)).toEqual({
+      config: validConfig,
+      warnings: [],
+    });
+  });
+
+  it("rejects services outside the YAML allowlist", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "shell_command.run", data: { command: "anything" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Service shell_command.run is not allowed by profile.yaml.",
+    );
+  });
+
+  it("rejects entity ids that were not in the live Home Assistant index", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "light.turn_on", target: { entity_id: "light.not_listed" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Entity light.not_listed is not available in Home Assistant.",
+    );
+  });
+
+  it("rejects an invented zone entity in a zone trigger", () => {
+    const config = {
+      ...validConfig,
+      triggers: [
+        {
+          trigger: "zone",
+          entity_id: "person.alice",
+          zone: "zone.invented",
+          event: "enter",
+        },
+      ],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Entity zone.invented is not available in Home Assistant.",
+    );
+  });
+
+  it("rejects area or device targeting that bypasses the entity allowlist", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "light.turn_on", target: { area_id: "kitchen" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Automation actions may target only allowlisted entity ids.",
+    );
+  });
+
+  it("rejects service calls without an explicit entity target", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "light.turn_off" }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Service light.turn_off must target at least one known entity.",
+    );
+  });
+
+  it("rejects entity targets whose domain does not match the service", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "lock.unlock", target: { entity_id: "light.kitchen" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Service lock.unlock cannot target light.kitchen.",
+    );
+  });
+
+  it("rejects templates when profile.yaml disables them", () => {
+    const config = {
+      ...validConfig,
+      conditions: [{ condition: "state", entity_id: "light.kitchen", state: "{{ states('x') }}" }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Templates are disabled by profile.yaml.",
+    );
+  });
+
+  it("warns when an allowlisted action can change physical security", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "lock.unlock", target: { entity_id: "lock.front_door" } }],
+    };
+    expect(automationText.validateAutomationConfig(config, entities).warnings).toContain(
+      "lock.unlock can change physical security.",
+    );
+  });
+});
+
+describe("automation section presentation", () => {
+  it("includes the Then/actions section in the shared section list", () => {
+    expect(typeof automationText.automationSectionList).toBe("function");
+    const sections = automationText.describeAutomation(validConfig, (id) => id);
+    expect(automationText.automationSectionList(sections).map((section) => section.title)).toEqual([
+      "When",
+      "Then",
+    ]);
+  });
+
+  it("renders nested automation steps through one shared renderer", () => {
+    expect(typeof automationText.renderAutomationSteps).toBe("function");
+    const nodes = automationText.renderAutomationSteps([
+      { text: "turn on kitchen", children: [{ text: "wait 5 min" }] },
+    ]);
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].type).toBe("div");
+    expect(nodes[0].children[0].children[1].children).toBe("Turn on kitchen");
+  });
+});
+
+describe("shared UI text", () => {
+  it("formats relative time without rounding into the next unit early", () => {
+    expect(typeof automationText.formatRelativeTime).toBe("function");
+    const now = new Date("2026-07-10T12:00:00Z");
+    expect(automationText.formatRelativeTime(new Date("2026-07-10T11:59:30Z"), now)).toBe(
+      "just now",
+    );
+    expect(automationText.formatRelativeTime(new Date("2026-07-10T10:30:00Z"), now)).toBe(
+      "1 hr ago",
+    );
+  });
+});

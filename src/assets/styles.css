@@ -5,12 +5,14 @@
    ========================================================================= */
 
 :root {
+  --app-shell-height: 100dvh;
+
   /* surfaces */
   --bg-page: oklch(0.93 0.012 70);
   --bg-phone: oklch(0.965 0.013 75);
   --card: #fffdfa;
   --card-border: oklch(0.91 0.012 80);
-  --hairline: oklch(0.93 0.01 80);
+  --hairline: oklch(0.87 0.012 80);
 
   /* brand */
   --accent: oklch(0.59 0.16 320);
@@ -55,9 +57,38 @@
   padding: 0;
 }
 
+/* Keep every layer of the app shell pinned to the same dynamic viewport.
+   `-webkit-fill-available` cannot be an unconditional final declaration:
+   Safari then uses it instead of `100dvh`, while descendants still resolve
+   percentage heights through a different viewport and expose a strip below
+   the tab bar. */
+html,
+body,
+#app,
+.phone {
+  height: var(--app-shell-height);
+  min-height: var(--app-shell-height);
+}
+
+@supports not (height: 100dvh) {
+  :root {
+    --app-shell-height: -webkit-fill-available;
+  }
+}
+
+/* WebKit standalone apps using `viewport-fit=cover` can calculate dynamic
+   viewport units without the bottom safe area. `vh` includes it in this
+   launch mode, so the shell reaches the physical bottom while the tab bar
+   still consumes the inset once through its own padding. */
+@media (display-mode: standalone) {
+  :root {
+    --app-shell-height: 100vh;
+  }
+}
+
 html,
 body {
-  height: 100%;
+  overflow: hidden;
 }
 
 body {
@@ -65,7 +96,6 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--bg-page);
-  min-height: 100dvh;
   /* keep the dashboard fixed: no double-tap zoom, only scroll/tap gestures */
   touch-action: manipulation;
 }
@@ -88,7 +118,6 @@ body {
    screens further down, as a desktop preview. */
 .phone {
   width: 100%;
-  height: 100dvh;
   background: var(--bg-phone);
   overflow: hidden;
   position: relative;
@@ -113,11 +142,23 @@ body {
 /* Desktop / tablet preview: render inside a centered phone-shaped device.
    Gated on a generous min-height so landscape phones stay full-bleed. */
 @media (min-width: 600px) and (min-height: 680px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow: auto;
+  }
+
   body {
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px 0;
+  }
+
+  /* Shrink-wrap the framed device so body flex can center it. */
+  #app {
+    height: auto;
   }
 
   .phone {
@@ -164,21 +205,26 @@ body {
   gap: 14px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 14px;
   overflow: hidden auto;
+  scrollbar-width: none;
 }
 .screen::-webkit-scrollbar {
   width: 0;
 }
 
 /* ---- bottom nav ----------------------------------------------------- */
+/* Icon row sized by padding only. Safe-area is applied once via
+   padding-bottom — not also via height. The previous
+   height: calc(66px + safe-area) + padding-bottom: calc(6px + safe-area)
+   (border-box) left a large empty band under the icons on iOS home-screen
+   / standalone PWAs, where the home-indicator inset is non-zero. */
 .bottomnav {
-  height: calc(66px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-around;
   background: var(--card);
   border-top: 1px solid var(--card-border);
   flex-shrink: 0;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px));
 }
 
 .nav-item {
@@ -317,6 +363,7 @@ body {
   cursor: grab;
   user-select: none;
   overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 .chiprow:active {
   cursor: grabbing;
@@ -788,6 +835,7 @@ body {
   gap: 14px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 14px;
   overflow: hidden auto;
+  scrollbar-width: none;
   z-index: 15;
 }
 .subpage::-webkit-scrollbar {
@@ -797,6 +845,7 @@ body {
 .detail-scroll {
   flex: 1;
   overflow: hidden auto;
+  scrollbar-width: none;
   position: relative;
 }
 .detail-scroll::-webkit-scrollbar {
@@ -955,6 +1004,14 @@ body {
   position: relative;
 }
 
+/* the arm rotates around the dial centre to park the handle at the current
+   brightness position on the coloured arc */
+.dial .handle-arm {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  pointer-events: none;
+}
 .dial .handle {
   position: absolute;
   top: 6px;
@@ -1040,6 +1097,7 @@ body {
   display: flex;
   gap: 10px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .moods::-webkit-scrollbar {
   height: 0;
@@ -1132,6 +1190,20 @@ body {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+/* light rows use a button for the icon so it can toggle the light */
+.devrow button.ic {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+/* draggable brightness bar: padding grows the touch target without moving
+   the visual track; touch-action so a drag adjusts instead of scrolling */
+.devrow .trackhit {
+  padding: 8px 0;
+  margin: -8px 0;
+  cursor: pointer;
+  touch-action: none;
 }
 .devrow .ic.on {
   background: var(--accent-tint);
@@ -1247,6 +1319,94 @@ body {
   gap: 12px;
 }
 
+/* room media row internals (RoomMediaCard) */
+.media-card.room-media {
+  margin-bottom: 12px;
+}
+.media-card.room-media .thumb {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.media-card.room-media .thumb.placeholder {
+  background: repeating-linear-gradient(
+    45deg,
+    oklch(0.78 0.04 320) 0 8px,
+    oklch(0.72 0.06 318) 8px 16px
+  );
+}
+.media-card.room-media .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.media-card.room-media .thumb span {
+  font-family: ui-monospace, monospace;
+  font-size: 8px;
+  color: #fff;
+  opacity: 0.85;
+}
+.media-card.room-media .meta {
+  flex: 1;
+  min-width: 0;
+}
+.media-card.room-media .meta .t {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-card);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-card.room-media .meta .s {
+  font-size: 12px;
+  color: var(--muted2);
+  margin-top: 1px;
+}
+
+/* presence banner in detail (PresenceBanner) */
+.presence-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--accent-tint2);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-soft);
+  margin: -4px 0 12px;
+}
+.presence-banner .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted3);
+  flex-shrink: 0;
+}
+.presence-banner .lbl {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-card);
+}
+.presence-banner .src {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--muted2);
+}
+.presence-banner.active {
+  background: oklch(0.25 0.07 150 / 0.15);
+  border-color: oklch(0.72 0.15 150 / 0.3);
+  box-shadow: 0 0 10px oklch(0.72 0.15 150 / 0.1);
+}
+.presence-banner.active .dot {
+  background: oklch(0.72 0.15 150);
+  box-shadow: 0 0 6px oklch(0.72 0.15 150);
+}
+
 /* shades row in detail */
 .shades-card {
   border-radius: 22px;
@@ -1257,6 +1417,47 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* notifications settings page */
+.notif-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.notif-head {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-section);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+  padding: 0 6px;
+}
+.notif-modes {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  background: var(--tile-mute);
+  border-radius: 11px;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.notif-modes .opt {
+  border: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted2);
+  cursor: pointer;
+}
+.notif-modes .opt.active {
+  background: var(--card);
+  color: var(--ink-card);
+  box-shadow: var(--shadow-soft);
 }
 
 /* bottom action bar */
@@ -1400,16 +1601,6 @@ body {
   );
 }
 
-.cam .feedtag {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-family: ui-monospace, monospace;
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.4);
-}
-
 .cam .live {
   position: absolute;
   top: 9px;
@@ -1422,7 +1613,8 @@ body {
   background: rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(4px);
 }
-.cam .live .ld {
+.cam .live .ld,
+.camviewer .cv-sub .ld {
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -1455,14 +1647,206 @@ body {
   bottom: 9px;
   width: 27px;
   height: 27px;
+  border: 0;
+  padding: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.85);
   display: grid;
   place-items: center;
   color: #2a2420;
+  cursor: pointer;
 }
 .cam .expand .mi {
   font-size: 16px;
+}
+
+/* fullscreen live-feed viewer (opened by a wired camera's expand button) */
+.camviewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: oklch(0.14 0.012 265 / 0.95);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* horizontal drags are camera swipes — keep them out of the browser's hands */
+  touch-action: pan-y;
+}
+.camviewer .cv-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.camviewer .cv-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: oklch(0.97 0.005 80 / 0.35);
+  cursor: pointer;
+}
+.camviewer .cv-dot.active {
+  background: oklch(0.97 0.005 80);
+}
+.camviewer .cv-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 12px;
+  color: oklch(0.97 0.005 80);
+}
+.camviewer .cv-title {
+  font-family: var(--font-display, inherit);
+  font-size: 18px;
+  font-weight: 700;
+}
+.camviewer .cv-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.75;
+  text-transform: lowercase;
+}
+.camviewer .cv-close {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  color: oklch(0.97 0.005 80);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.camviewer .cv-feed {
+  width: 100%;
+  max-height: 76dvh;
+  object-fit: contain;
+}
+
+/* Events subpage reuses the security Recent-activity timeline styles. */
+
+/* Automations subpage: last-run sub-line under the devrow name */
+.devrow .body .auto-sub {
+  font-size: 11.5px;
+  color: var(--muted2);
+  margin-top: 2px;
+}
+
+/* Automation detail: AI summary card */
+.ai-text {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.automation-raw {
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+
+.automation-raw summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.automation-raw pre {
+  margin: 10px 0 0;
+  overflow: auto;
+  max-height: 260px;
+  white-space: pre-wrap;
+  font-size: 11px;
+  line-height: 1.45;
+}
+/* multi-line variant of .input (Create Automation request box) */
+textarea.input {
+  resize: none;
+  line-height: 1.5;
+  min-height: 108px;
+}
+/* low-emphasis text button (e.g. "Start over") */
+.btn-quiet {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.ai-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* centred spinner while the agent reads the automation */
+.ai-busy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ai-busy .mi {
+  font-size: 28px;
+  color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-busy .mi {
+    animation: none;
+  }
+}
+.ghead .gt .mi {
+  font-size: 15px;
+  color: var(--accent);
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+
+/* Automation detail: nested human-readable steps */
+.steps {
+  display: flex;
+  flex-direction: column;
+}
+.step {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  padding: 4.5px 0;
+}
+.step .sd {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+  transform: translateY(-1px);
+}
+.step .st {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .zones {
@@ -1481,6 +1865,14 @@ body {
 }
 .zone:last-child {
   border-bottom: 0;
+}
+/* group separator (YAML `separator: true`): a bolder rule above the zone
+   that starts a new group, e.g. doors → motion sensors */
+.zone.sep {
+  border-top: 2px solid oklch(0.78 0.018 80);
+}
+.zone:has(+ .zone.sep) {
+  border-bottom: 0; /* don't stack the hairline on top of the group rule */
 }
 .zone .ic {
   width: 38px;
@@ -1532,6 +1924,15 @@ body {
 .pill-status.warn {
   background: var(--warn-bg);
   color: var(--warn-fg);
+}
+/* neutral tone — states that are neither healthy nor alarming (disabled,
+   not loaded) on the integrations list */
+.pill-status.idle {
+  background: var(--tile-neutral);
+  color: var(--muted);
+}
+.pill-status.idle .pd {
+  background: var(--muted3);
 }
 .pill-status.warn .pd {
   background: var(--warn);
@@ -1663,6 +2064,22 @@ body {
   color: var(--ink-section);
 }
 
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-section);
+  cursor: pointer;
+}
+.check-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
 .input {
   width: 100%;
   padding: 14px 15px;
@@ -1750,4 +2167,537 @@ body {
 .form-error .mi {
   font-size: 18px;
   flex-shrink: 0;
+}
+
+.command-banner {
+  position: absolute;
+  z-index: 50;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  right: 12px;
+  justify-content: space-between;
+  box-shadow: var(--shadow-soft);
+}
+.command-banner button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Swatch particle animation */
+.swatch-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.swatch-particle {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  filter: blur(1.5px);
+  animation: float-particle linear infinite;
+  opacity: 0;
+}
+
+@keyframes float-particle {
+  0% {
+    transform: translateY(110px) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-20px) translateX(var(--drift-x, 15px)) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* Thermostat Radial Dial */
+.thermo-dial-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.thermo-dial {
+  position: relative;
+  width: 106px;
+  height: 106px;
+  user-select: none;
+  touch-action: none;
+}
+
+.thermo-dial.large {
+  width: 146px;
+  height: 146px;
+  margin: 10px auto;
+}
+
+.thermo-dial svg {
+  width: 100%;
+  height: 100%;
+}
+
+.thermo-dial .dial-track-bg {
+  stroke: oklch(0.92 0.012 80);
+}
+
+.thermo-dial .dial-track-active {
+  stroke: url(#thermostat-gradient);
+  stroke-dasharray: 188.5 251.3;
+}
+
+.thermo-dial .dial-handle {
+  fill: #fff;
+  stroke: var(--heat);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+  cursor: grab;
+}
+
+.thermo-dial .dial-handle:active {
+  cursor: grabbing;
+}
+
+.thermo-dial .dial-face {
+  position: absolute;
+  inset: 16px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px oklch(0.93 0.012 80),
+    var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.thermo-dial.large .dial-face {
+  inset: 22px;
+}
+
+.thermo-dial .dial-face .target-val {
+  font-family: "Bricolage Grotesque", serif;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.thermo-dial.large .dial-face .target-val {
+  font-size: 28px;
+}
+
+.thermo-dial .dial-face .status-lbl {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--heat);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.thermo-dial.large .dial-face .status-lbl {
+  font-size: 10px;
+}
+
+/* RGB Color Picker Drawer */
+.color-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #fff;
+  transition: transform 0.15s ease;
+}
+.color-badge:active {
+  transform: scale(0.9);
+}
+.color-badge .mi {
+  font-size: 11px;
+}
+
+.color-picker-drawer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 14px 14px 44px;
+  background: var(--accent-tint2);
+  border-radius: 16px;
+  margin-top: 2px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--accent-tint);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.color-wheel {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  touch-action: none;
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+  cursor: crosshair;
+}
+
+.color-wheel-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.color-wheel-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.color-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+
+.color-preset {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease;
+}
+.color-preset:active {
+  transform: scale(0.85);
+}
+
+/* ---- Native Dark Mode & Midnight theme ----------------------------- */
+
+/* Shared variables definition for dark mode */
+:root.dark-mode,
+body.dark-mode {
+  /* surfaces - sleek deep space tones */
+  --bg-page: oklch(0.12 0.015 240); /* very deep midnight blue-gray */
+  --bg-phone: oklch(0.15 0.018 240); /* slightly lighter midnight for the mockup body */
+  --card: oklch(0.2 0.02 245 / 0.7); /* glassmorphic card: translucent oklch */
+  --card-border: oklch(0.28 0.025 245 / 0.4);
+  --hairline: oklch(0.28 0.02 245 / 0.6);
+
+  /* brand - glowing neon colors */
+  --accent: oklch(0.68 0.18 320); /* glowing bright purple/violet */
+  --accent-deep: oklch(0.62 0.18 320); /* glowing deeper purple */
+  --accent-tint: oklch(0.26 0.08 320 / 0.4);
+  --accent-tint2: oklch(0.28 0.08 320 / 0.65);
+
+  /* status colours - neon overrides */
+  --heat: oklch(0.7 0.18 40); /* glowing hot orange-red */
+  --ok: oklch(0.72 0.15 150); /* glowing bright green */
+  --ok-bg: oklch(0.25 0.07 150 / 0.3);
+  --ok-fg: oklch(0.72 0.15 150);
+  --warn: oklch(0.74 0.16 55); /* glowing bright gold/warn */
+  --warn-bg: oklch(0.27 0.07 55 / 0.3);
+  --warn-fg: oklch(0.74 0.16 55);
+
+  /* ink + text - high contrast and soft glow readability */
+  --ink: oklch(0.96 0.01 240); /* clear glowing white */
+  --ink-card: oklch(0.94 0.01 240);
+  --ink-section: oklch(0.92 0.015 240);
+  --text: oklch(0.82 0.015 240);
+  --muted: oklch(0.65 0.015 240);
+  --muted2: oklch(0.63 0.015 240);
+  --muted3: oklch(0.58 0.015 240);
+
+  /* neutrals */
+  --tile-neutral: oklch(0.26 0.02 245 / 0.6);
+  --tile-mute: oklch(0.28 0.02 245 / 0.45);
+  --track: oklch(0.28 0.02 245 / 0.7);
+  --track2: oklch(0.3 0.02 245 / 0.75);
+  --track-off: oklch(0.22 0.015 245 / 0.8);
+
+  /* shape shadow modifications for dark mode (favouring glowing shadows) */
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 1px oklch(0.4 0.05 245 / 0.25);
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-accent: 0 4px 14px oklch(0.68 0.18 320 / 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light-mode) {
+    /* Apply dark mode variables dynamically if system preference is dark and light mode is not forced */
+    --bg-page: oklch(0.12 0.015 240);
+    --bg-phone: oklch(0.15 0.018 240);
+    --card: oklch(0.2 0.02 245 / 0.7);
+    --card-border: oklch(0.28 0.025 245 / 0.4);
+    --hairline: oklch(0.28 0.02 245 / 0.6);
+    --accent: oklch(0.68 0.18 320);
+    --accent-deep: oklch(0.62 0.18 320);
+    --accent-tint: oklch(0.26 0.08 320 / 0.4);
+    --accent-tint2: oklch(0.28 0.08 320 / 0.65);
+    --heat: oklch(0.7 0.18 40);
+    --ok: oklch(0.72 0.15 150);
+    --ok-bg: oklch(0.25 0.07 150 / 0.3);
+    --ok-fg: oklch(0.72 0.15 150);
+    --warn: oklch(0.74 0.16 55);
+    --warn-bg: oklch(0.27 0.07 55 / 0.3);
+    --warn-fg: oklch(0.74 0.16 55);
+    --ink: oklch(0.96 0.01 240);
+    --ink-card: oklch(0.94 0.01 240);
+    --ink-section: oklch(0.92 0.015 240);
+    --text: oklch(0.82 0.015 240);
+    --muted: oklch(0.65 0.015 240);
+    --muted2: oklch(0.63 0.015 240);
+    --muted3: oklch(0.58 0.015 240);
+    --tile-neutral: oklch(0.26 0.02 245 / 0.6);
+    --tile-mute: oklch(0.28 0.02 245 / 0.45);
+    --track: oklch(0.28 0.02 245 / 0.7);
+    --track2: oklch(0.3 0.02 245 / 0.75);
+    --track-off: oklch(0.22 0.015 245 / 0.8);
+    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 1px oklch(0.4 0.05 245 / 0.25);
+    --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --shadow-accent: 0 4px 14px oklch(0.68 0.18 320 / 0.25);
+  }
+}
+
+/* Structural changes applied when body has .dark-mode */
+body.dark-mode {
+  background: var(--bg-page);
+  color: var(--text);
+}
+body.dark-mode .phone {
+  border-color: oklch(0.25 0.02 245) !important;
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 2px oklch(0.32 0.02 245) !important;
+}
+body.dark-mode .card,
+body.dark-mode .prow,
+body.dark-mode .devrow,
+body.dark-mode .listrow,
+body.dark-mode .roomcard,
+body.dark-mode .climate-card,
+body.dark-mode .bottomnav,
+body.dark-mode .subpage {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: var(--card) !important;
+  border-color: var(--card-border) !important;
+}
+body.dark-mode .bottomnav {
+  background: oklch(0.18 0.015 240 / 0.8) !important;
+}
+body.dark-mode .switch.on {
+  box-shadow: 0 0 10px var(--accent-deep);
+}
+body.dark-mode .statusdot.on {
+  box-shadow: 0 0 8px var(--accent);
+}
+body.dark-mode .chip.active {
+  box-shadow: 0 0 12px var(--accent-deep);
+}
+body.dark-mode .tile {
+  background: var(--card) !important;
+  border: 1px solid var(--card-border) !important;
+}
+body.dark-mode .ic.on {
+  background: var(--accent-tint2) !important;
+  color: var(--accent) !important;
+  box-shadow: 0 0 10px var(--accent-deep);
+}
+body.dark-mode .brightness-slider .fill,
+body.dark-mode .trackhit .fill {
+  background: linear-gradient(90deg, var(--accent), oklch(0.78 0.13 325)) !important;
+  box-shadow: 0 0 8px var(--accent);
+}
+body.dark-mode .color-picker-drawer {
+  background: oklch(0.24 0.06 320 / 0.25) !important;
+  border-color: oklch(0.26 0.06 320 / 0.4) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+body.dark-mode .dial .face,
+body.dark-mode .thermo-dial .dial-face {
+  background: oklch(0.16 0.015 240) !important;
+  box-shadow:
+    inset 0 0 0 1px oklch(0.24 0.02 245),
+    0 4px 10px rgba(0, 0, 0, 0.4) !important;
+}
+body.dark-mode .dial .face .mi {
+  color: var(--accent) !important;
+}
+body.dark-mode .thermo-dial .dial-handle {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 4px var(--accent-deep));
+}
+body.dark-mode .tl-rail .line {
+  background: oklch(0.24 0.02 245) !important;
+}
+
+/* System preference matches dark and user has not forced light mode */
+@media (prefers-color-scheme: dark) {
+  body:not(.light-mode) {
+    background: var(--bg-page);
+    color: var(--text);
+  }
+  body:not(.light-mode) .phone {
+    border-color: oklch(0.25 0.02 245) !important;
+    box-shadow:
+      0 30px 70px rgba(0, 0, 0, 0.6),
+      inset 0 0 0 2px oklch(0.32 0.02 245) !important;
+  }
+  body:not(.light-mode) .card,
+  body:not(.light-mode) .prow,
+  body:not(.light-mode) .devrow,
+  body:not(.light-mode) .listrow,
+  body:not(.light-mode) .roomcard,
+  body:not(.light-mode) .climate-card,
+  body:not(.light-mode) .bottomnav,
+  body:not(.light-mode) .subpage {
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    background: var(--card) !important;
+    border-color: var(--card-border) !important;
+  }
+  body:not(.light-mode) .bottomnav {
+    background: oklch(0.18 0.015 240 / 0.8) !important;
+  }
+  body:not(.light-mode) .switch.on {
+    box-shadow: 0 0 10px var(--accent-deep);
+  }
+  body:not(.light-mode) .statusdot.on {
+    box-shadow: 0 0 8px var(--accent);
+  }
+  body:not(.light-mode) .chip.active {
+    box-shadow: 0 0 12px var(--accent-deep);
+  }
+  body:not(.light-mode) .tile {
+    background: var(--card) !important;
+    border: 1px solid var(--card-border) !important;
+  }
+  body:not(.light-mode) .ic.on {
+    background: var(--accent-tint2) !important;
+    color: var(--accent) !important;
+    box-shadow: 0 0 10px var(--accent-deep);
+  }
+  body:not(.light-mode) .brightness-slider .fill,
+  body:not(.light-mode) .trackhit .fill {
+    background: linear-gradient(90deg, var(--accent), oklch(0.78 0.13 325)) !important;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  body:not(.light-mode) .color-picker-drawer {
+    background: oklch(0.24 0.06 320 / 0.25) !important;
+    border-color: oklch(0.26 0.06 320 / 0.4) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  body:not(.light-mode) .dial .face,
+  body:not(.light-mode) .thermo-dial .dial-face {
+    background: oklch(0.16 0.015 240) !important;
+    box-shadow:
+      inset 0 0 0 1px oklch(0.24 0.02 245),
+      0 4px 10px rgba(0, 0, 0, 0.4) !important;
+  }
+  body:not(.light-mode) .dial .face .mi {
+    color: var(--accent) !important;
+  }
+  body:not(.light-mode) .thermo-dial .dial-handle {
+    stroke: var(--accent);
+    filter: drop-shadow(0 0 4px var(--accent-deep));
+  }
+  body:not(.light-mode) .tl-rail .line {
+    background: oklch(0.24 0.02 245) !important;
+  }
+}
+
+/* Direct Action Overlays on Camera Viewer */
+.cv-actions {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  z-index: 70;
+  pointer-events: auto;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 10px 16px;
+  border-radius: 24px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cv-action-error {
+  width: 100%;
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+
+.cv-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.cv-action-btn:active {
+  transform: scale(0.95);
+}
+
+.cv-action-btn.active-lock {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: oklch(0.85 0.12 150);
+}
+
+.cv-action-btn.active-light {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: oklch(0.85 0.12 70);
+}
+
+.cv-action-btn .mi {
+  font-size: 18px;
 }

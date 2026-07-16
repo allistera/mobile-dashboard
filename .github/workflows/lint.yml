@@ -11,26 +11,34 @@ permissions:
 
 jobs:
   ci:
-    name: Lint, format & build
+    name: Check & build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      # Vite+ manages the Node.js + npm versions itself (devEngines in
+      # package.json), so no actions/setup-node step is needed.
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
-          node-version: 22
-          cache: npm
+          node-version: "24"
+          cache: true
 
       - name: Install dependencies
-        run: npm ci
+        run: vp install
 
-      - name: Lint (oxlint)
-        run: npm run lint
+      - name: Check (format, lint, types)
+        run: vp check
 
-      - name: Check formatting (oxfmt)
-        run: npm run format:check
+      - name: Unit tests
+        run: vp test
 
-      - name: Build (Vite)
-        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke tests
+        run: vp run test:e2e
+
+      - name: Build
+        run: vp build

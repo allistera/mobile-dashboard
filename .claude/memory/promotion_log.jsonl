@@ -1,0 +1,4 @@
+
+{"area": "tooling", "category": "decisions", "note": ".claude/notes/decisions/tooling/fable-harness-install.md", "timestamp": "2026-07-09T09:54:43.426745+00:00", "topic": "fable-harness-install", "trace": ".claude/decision-traces/2026-07-09-105356-install-fable-harness.md"}
+{"area": "architecture", "category": "decisions", "note": ".claude/notes/decisions/architecture/yaml-runtime-security.md", "timestamp": "2026-07-10T11:11:48.503969+00:00", "topic": "yaml-runtime-security", "trace": ".claude/decision-traces/2026-07-10-114904-yaml-runtime-security.md"}
+{"area": "quality", "category": "decisions", "note": ".claude/notes/decisions/quality/dashboard-quality-gates.md", "timestamp": "2026-07-10T11:56:56.679996+00:00", "topic": "dashboard-quality-gates", "trace": ".claude/decision-traces/2026-07-10-123937-outstanding-dashboard-quality.md"}

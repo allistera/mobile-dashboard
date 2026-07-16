@@ -2,9 +2,18 @@ page: Connected hubs
 route: /hubs
 component: src/views/HubsView.jsx
 description: >-
-  Home Assistant connection form (URL + long-lived token). This page configures
-  the HA connection rather than displaying device state, so it has no
-  state-backed elements. The only HA call is a one-off connectivity check.
+  Home Assistant connection form. Credentials are session-only by default;
+  users can explicitly keep them on the device and can disconnect at any time.
+  The page verifies the exact Home Assistant API response before saving.
+
+connection:
+  allowed_protocols:
+    - "https:"
+    - "http:"
+  request_timeout_ms: 15000
+  expected_api_message: API running.
+  default_credential_storage: session
+  allow_persistent_credentials: true
 
 elements: []
 
@@ -16,11 +25,12 @@ connection_check:
     endpoint: GET /api/
     expects: 'HTTP 200 with body {"message": "API running."}'
     notes: >-
-      Already implemented in HubsView.jsx onSubmit — pings the REST API root
-      with the bearer token to confirm URL + token before persisting. Not a
-      displayed value; a candidate future "connection status" indicator could
-      reuse this, plus GET /api/config for the instance name/version.
+      HubsView delegates to the Home Assistant connection module, which permits
+      only the protocols above, applies the configured timeout, and verifies
+      the JSON message before storing credentials.
 
 not_state_backed:
-  - URL + API token inputs — configuration, stored in localStorage.
+  - URL + API token inputs — configuration, stored in sessionStorage by default.
+  - '"Keep me connected" — explicit opt-in to persistent localStorage.'
+  - Disconnect — clears both session and persistent credentials.
   - Verifying / saved / error notices — local form UI state.
