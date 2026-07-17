@@ -243,9 +243,10 @@ export default defineComponent({
         .join(" ");
     };
 
-    // Read-only quick-stat tile: icon, big value + unit, label — over the
-    // sensor's recent history drawn as a filled line graph across the
-    // bottom of the tile (hidden from screen readers; the value is the data).
+    // Read-only quick-stat tile: icon top-left, big value + unit and the
+    // label stacked in the top-right corner, so the sensor's history line
+    // graph across the bottom of the tile stays clear of the text (the SVG is
+    // hidden from screen readers; the value is the data).
     const renderStat = (stat) => {
       const points = sparkPoints(stat.history);
       return (
@@ -260,13 +261,13 @@ export default defineComponent({
             <div class="ic on">
               <Icon name={stat.icon} fill={stat.fill} />
             </div>
-          </div>
-          <div>
-            <div class="val">
-              {stat.value == null ? "—" : Number(stat.value).toFixed(stat.decimals)}
-              {stat.unit && <span class="unit">{stat.unit}</span>}
+            <div class="statmeta">
+              <div class="val">
+                {stat.value == null ? "—" : Number(stat.value).toFixed(stat.decimals)}
+                {stat.unit && <span class="unit">{stat.unit}</span>}
+              </div>
+              <div class="name">{stat.name}</div>
             </div>
-            <div class="name">{stat.name}</div>
           </div>
         </div>
       );

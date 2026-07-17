@@ -697,8 +697,15 @@ body {
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 58%;
+  height: 44%;
   pointer-events: none;
+}
+/* Text lives in the top-right corner, clear of the graph along the bottom. */
+.stat-tile .row-between {
+  align-items: flex-start;
+}
+.stat-tile .statmeta {
+  text-align: right;
 }
 .stat-tile .spark .area {
   fill: var(--accent);
