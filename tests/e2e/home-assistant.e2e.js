@@ -67,6 +67,55 @@ test("pauses polling while hidden and refreshes immediately on return", async ({
   await expect.poll(() => statesRequests).toBe(3); // immediate catch-up refresh
 });
 
+test("renders Quick stats values with sparkline history graphs", async ({ page }) => {
+  await seedConnection(page);
+
+  await page.route(`${HA_URL}/api/states`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: [
+        { entity_id: "sensor.speedtest_download", state: "118.47", attributes: {} },
+        { entity_id: "sensor.speedtest_upload", state: "19.27", attributes: {} },
+        { entity_id: "sensor.speedtest_ping", state: "95", attributes: {} },
+      ],
+    });
+  });
+
+  const series = (entityId, values) =>
+    values.map((state, index) => ({
+      ...(index === 0 ? { entity_id: entityId } : {}),
+      state: String(state),
+      last_changed: new Date(Date.now() - (values.length - index) * 3600_000).toISOString(),
+    }));
+  let historyQuery = "";
+  await page.route(`${HA_URL}/api/history/period/**`, async (route) => {
+    historyQuery = new URL(route.request().url()).searchParams.get("filter_entity_id") ?? "";
+    await route.fulfill({
+      status: 200,
+      json: [
+        series("sensor.speedtest_download", [92.1, 110.4, 87.9, 121.6, 118.47]),
+        series("sensor.speedtest_upload", [18.2, 19.9, 17.5, 19.27]),
+        series("sensor.speedtest_ping", [101, 88, 97, 95]),
+      ],
+    });
+  });
+
+  await page.goto("/");
+
+  await expect(page.getByText("Quick stats")).toBeVisible();
+  const statTiles = page.locator(".stat-tile");
+  await expect(statTiles).toHaveCount(3);
+  await expect(statTiles.nth(0)).toContainText("Internet Speed");
+  await expect(statTiles.nth(0).locator(".val")).toHaveText("118Mbps"); // 118.47 → 0 decimals
+  await expect(statTiles.nth(1).locator(".val")).toHaveText("19.3Mbps"); // 19.27 → 1 decimal
+  await expect(statTiles.nth(2).locator(".val")).toHaveText("95ms");
+  // every tile draws its history line graph once the history fetch lands
+  await expect(statTiles.locator("svg.spark polyline")).toHaveCount(3);
+  expect(historyQuery).toBe(
+    "sensor.speedtest_download,sensor.speedtest_upload,sensor.speedtest_ping",
+  );
+});
+
 test("rolls back a failed device command and shows the error banner", async ({ page }) => {
   await seedConnection(page);
   let commandBody;

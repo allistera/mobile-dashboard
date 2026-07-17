@@ -680,6 +680,53 @@ body {
   color: var(--text);
 }
 
+/* ---- quick stats tiles (home) ---------------------------------------- */
+/* Same card look as .tile; the sparkline is an absolutely-positioned SVG
+   across the bottom of the tile, behind the content (which gets z-index:1). */
+.tile.stat-tile {
+  position: relative;
+  overflow: hidden;
+}
+.stat-tile > :not(.spark) {
+  position: relative;
+  z-index: 1;
+}
+.stat-tile .spark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 58%;
+  pointer-events: none;
+}
+.stat-tile .spark .area {
+  fill: var(--accent);
+  opacity: 0.09;
+}
+.stat-tile .spark .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.45;
+  /* the viewBox is stretched to the tile; keep the stroke width uniform */
+  vector-effect: non-scaling-stroke;
+}
+.stat-tile .val {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--ink-card);
+}
+.stat-tile .val .unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted2);
+  margin-left: 4px;
+}
+
 /* ---- toggle switch -------------------------------------------------- */
 .switch {
   width: 46px;

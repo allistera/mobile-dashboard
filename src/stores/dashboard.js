@@ -12,7 +12,7 @@ import { onLiveConnect, onStateChange } from "../services/haLive.js";
 import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
 import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notificationPrefs.js";
 
-import { homeDisplay, homeRuntime, homeTiles, homeChips } from "../data/homeSpec.js";
+import { homeDisplay, homeRuntime, homeTiles, homeChips, homeStats } from "../data/homeSpec.js";
 import { securityAlarm, securityCameras, securityZones } from "../data/securitySpec.js";
 
 /* Resolve several independent YAML mappings without assuming they share an
@@ -107,6 +107,22 @@ const tileEditedAt = {}; // tile id → timestamp of the last local edit
 const tileCommandIds = {}; // tile id → latest optimistic write
 const brightnessPreviews = {}; // tile id → state before the current drag
 
+/* Quick-stat tiles (homeStats / home.yaml `stat_*` elements) are read-only
+   sensor values with a sparkline of recent history behind them. The history
+   endpoint is heavier than /api/states, so it refreshes on its own slower
+   cadence (HomeView polls refreshStatsHistory every STATS_HISTORY_POLL_MS)
+   while the value itself rides the normal 30s states poll + live push. */
+const SPARKLINE_POINTS = 48; // max points kept per stat's history series
+let statsHistoryBusy = false; // skip a poll if the previous fetch is slow
+
+/* Thin a numeric series to at most `limit` points, evenly spaced, always
+   keeping the newest point so the sparkline's right edge is current. */
+function downsample(values, limit) {
+  if (values.length <= limit) return values;
+  const step = (values.length - 1) / (limit - 1);
+  return Array.from({ length: limit }, (_, i) => values[Math.round(i * step)]);
+}
+
 // Default selected chip = the first scene-type chip (script chips only light up
 // while running, so they can't be the default selection).
 const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
@@ -143,6 +159,10 @@ export const useDashboardStore = defineStore("dashboard", {
     // Quick-control tiles, built from the YAML spec (homeTiles). Each gets the
     // runtime fields the UI toggles: `on` and (for brightness lights) `pct`.
     tiles: homeTiles.map((tile) => ({ ...tile, on: false, pct: 0 })),
+    // Quick-stat tiles, built from the YAML spec (homeStats). Each gets the
+    // runtime fields the polls update: the current `value` (starts on the
+    // YAML fallback) and the sparkline `history` series (empty until fetched).
+    stats: homeStats.map((stat) => ({ ...stat, value: stat.fallback, history: [] })),
     // Security zone cards, built from the YAML spec (securityZones). Each gets
     // the runtime fields the poll updates: `open` and its `status` label.
     zones: securityZones.map((zone) => ({ ...zone, open: false, status: zone.statOff })),
@@ -263,6 +283,65 @@ export const useDashboardStore = defineStore("dashboard", {
         }
       } catch {
         // not connected / offline — keep current values
+      }
+    },
+    /* Refresh every quick-stat value from HA (called on mount + poll). */
+    refreshStats(map) {
+      for (const stat of this.stats) {
+        if (stat.entity) this.fetchStat(stat.id, map);
+      }
+    },
+    /* Pull one quick-stat's current sensor value from HA. Keeps the existing
+       value (YAML fallback at first) when HA is unreachable or the state
+       isn't numeric (e.g. "unavailable" mid-speedtest). */
+    async fetchStat(id, map) {
+      const stat = this.stats.find((s) => s.id === id);
+      if (!stat || !stat.entity) return;
+      try {
+        const state = await stateOf(stat.entity, map);
+        const value = Number(readValue(state, stat.valuePath));
+        if (Number.isFinite(value)) stat.value = value;
+      } catch {
+        // not connected / offline — keep the current value
+      }
+    },
+    /* Rebuild every quick-stat's sparkline series from HA history: one
+       /api/history call for all stat entities over the widest configured
+       window, then each stat keeps the numeric points inside its own
+       `history_hours`, thinned to the sparkline's point budget. */
+    async refreshStatsHistory() {
+      const entities = [...new Set(this.stats.map((stat) => stat.entity).filter(Boolean))];
+      if (!entities.length || statsHistoryBusy) return; // nothing wired / fetch in flight
+      statsHistoryBusy = true;
+      try {
+        const now = Date.now();
+        const windowMs = Math.max(...this.stats.map((stat) => stat.hours)) * 3600 * 1000;
+        const history = await fetchHistory(entities, new Date(now - windowMs).toISOString());
+        const seriesByEntity = {};
+        for (const series of history) {
+          const entityId = series[0]?.entity_id;
+          if (entityId) seriesByEntity[entityId] = series;
+        }
+        for (const stat of this.stats) {
+          const series = seriesByEntity[stat.entity];
+          if (!series) continue;
+          const startMs = now - stat.hours * 3600 * 1000;
+          const values = [];
+          for (const point of series) {
+            const value = Number(point.state);
+            if (!Number.isFinite(value)) continue; // unavailable/unknown gaps
+            const when = new Date(point.last_changed ?? point.last_updated).getTime();
+            // keep the state-at-window-start point (anchors the left edge) but
+            // drop anything genuinely older that a wider sibling window pulled in
+            if (Number.isNaN(when) || (when < startMs && values.length > 0)) continue;
+            values.push(value);
+          }
+          stat.history = downsample(values, SPARKLINE_POINTS);
+        }
+      } catch {
+        // not connected / offline — keep the current series
+      } finally {
+        statsHistoryBusy = false;
       }
     },
     /* Move the brightness bar while dragging — visual only, no HA write yet. */
@@ -618,6 +697,7 @@ export const useDashboardStore = defineStore("dashboard", {
         this.fetchClimateStatus(map);
         this.fetchMedia(map);
         this.refreshTiles(map);
+        this.refreshStats(map);
         this.fetchSceneStates(map);
         this.fetchAlarm(map);
         this.refreshZones(map);
@@ -653,6 +733,11 @@ export const useDashboardStore = defineStore("dashboard", {
       if (MEDIA_ENTITIES.has(entityId)) return this.fetchMedia(mini);
       const tile = this.tiles.find((t) => t.entity === entityId);
       if (tile) return this.fetchTile(tile.id, mini);
+      const stats = this.stats.filter((s) => s.entity === entityId);
+      if (stats.length) {
+        for (const stat of stats) this.fetchStat(stat.id, mini);
+        return;
+      }
       const chip = homeChips.find((c) => c.domain === "script" && c.entity === entityId);
       if (chip) {
         this.runningScenes[chip.id] = state.state === "on";

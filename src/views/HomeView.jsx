@@ -36,6 +36,7 @@ export default defineComponent({
       mediaState,
       display,
       tiles,
+      stats,
     } = storeToRefs(store);
     const chiprow = useDragScroll();
     const {
@@ -116,8 +117,13 @@ export default defineComponent({
       store.fetchClimateStatus(map);
       store.fetchMedia(map);
       store.refreshTiles(map);
+      store.refreshStats(map);
       store.fetchSceneStates(map);
     }, 30000);
+
+    // The quick-stat sparklines read /api/history, which is heavier than the
+    // shared states dump, so they refresh on their own slower cadence.
+    usePollWhileVisible(() => store.refreshStatsHistory(), 300000);
 
     // Drag/click the brightness bar to set the light's level. Pointer capture
     // keeps tracking the drag even if it leaves the bar; HA is written on
@@ -222,6 +228,49 @@ export default defineComponent({
           </div>
         </div>
       );
+
+    // The sparkline behind a quick-stat tile: the history series normalised
+    // into a 100×30 viewBox (preserveAspectRatio=none stretches it to the
+    // tile), with a little headroom/footroom so the line never kisses the
+    // tile edges. Needs at least two points to draw a line.
+    const sparkPoints = (history) => {
+      if (!Array.isArray(history) || history.length < 2) return null;
+      const min = Math.min(...history);
+      const span = Math.max(...history) - min || 1;
+      const stepX = 100 / (history.length - 1);
+      return history
+        .map((v, i) => `${(i * stepX).toFixed(2)},${(27 - ((v - min) / span) * 24).toFixed(2)}`)
+        .join(" ");
+    };
+
+    // Read-only quick-stat tile: icon, big value + unit, label — over the
+    // sensor's recent history drawn as a filled line graph across the
+    // bottom of the tile (hidden from screen readers; the value is the data).
+    const renderStat = (stat) => {
+      const points = sparkPoints(stat.history);
+      return (
+        <div class="tile stat-tile" key={stat.id}>
+          {points && (
+            <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+              <polygon class="area" points={`0,30 ${points} 100,30`} />
+              <polyline class="line" points={points} vector-effect="non-scaling-stroke" />
+            </svg>
+          )}
+          <div class="row-between">
+            <div class="ic on">
+              <Icon name={stat.icon} fill={stat.fill} />
+            </div>
+          </div>
+          <div>
+            <div class="val">
+              {stat.value == null ? "—" : Number(stat.value).toFixed(stat.decimals)}
+              {stat.unit && <span class="unit">{stat.unit}</span>}
+            </div>
+            <div class="name">{stat.name}</div>
+          </div>
+        </div>
+      );
+    };
 
     return () => (
       <section class="screen" id="screen-home">
@@ -369,6 +418,16 @@ export default defineComponent({
           <span class="section-link accent">All devices</span>
         </div>
         <div class="tiles">{tiles.value.map(renderTile)}</div>
+
+        {/* quick stats */}
+        {stats.value.length > 0 && (
+          <>
+            <div class="row-between" style="margin-top:2px">
+              <span class="section-head">Quick stats</span>
+            </div>
+            <div class="tiles">{stats.value.map(renderStat)}</div>
+          </>
+        )}
       </section>
     );
   },

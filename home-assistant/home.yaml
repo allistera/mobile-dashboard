@@ -209,6 +209,53 @@ elements:
     value: attributes.brightness
     brightness: true
 
+  # --- quick stats tiles --------------------------------------------------
+  # The "Quick stats" grid (under Quick controls) is built entirely from the
+  # `stat_*` elements below (in this order). Each tile shows a read-only sensor
+  # value with a line graph of its recent history drawn behind it. To add a
+  # stat, add another `stat_*` element here — no code changes needed.
+  #
+  # Render fields: `name` (display label), `icon` (Material Symbol), `entity`
+  # (a sensor entity), `unit` (suffix shown after the value), optional
+  # `decimals` (default 0) to round the display value, optional
+  # `history_hours` (default 24) for the graph window, and optional
+  # `fallback` shown while Home Assistant is disconnected.
+  - id: stat_internet_speed
+    label: Internet download speed stat (line graph background)
+    location: quick stats grid · "Internet Speed"
+    name: Internet Speed
+    icon: speed
+    domain: sensor
+    entity: sensor.speedtest_download
+    value: state
+    unit: Mbps
+    decimals: 0
+    fallback: 118
+
+  - id: stat_internet_upload
+    label: Internet upload speed stat (line graph background)
+    location: quick stats grid · "Upload"
+    name: Upload
+    icon: upload
+    domain: sensor
+    entity: sensor.speedtest_upload
+    value: state
+    unit: Mbps
+    decimals: 1
+    fallback: 19
+
+  - id: stat_ping
+    label: Internet latency stat (line graph background)
+    location: quick stats grid · "Ping"
+    name: Ping
+    icon: network_check
+    domain: sensor
+    entity: sensor.speedtest_ping
+    value: state
+    unit: ms
+    decimals: 0
+    fallback: 95
+
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:
   - Greeting eyebrow ("Good evening") — derive from local time of day.

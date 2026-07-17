@@ -61,6 +61,29 @@ describe("Home Assistant YAML validation", () => {
     );
   });
 
+  it("requires stat_* elements to be numeric sensor stats", () => {
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "light", entity: "light.nope" }] },
+      "elements[0].domain",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "sensor", entity: "light.nope" }] },
+      "elements[0].entity",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", decimals: -1 }] },
+      "elements[0].decimals",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", history_hours: 0 }] },
+      "elements[0].history_hours",
+    );
+  });
+
   it("requires coherent numeric min, max, and step constraints", () => {
     expectInvalid(
       "home.yaml",

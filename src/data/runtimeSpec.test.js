@@ -58,6 +58,47 @@ describe("YAML runtime configuration", () => {
     });
   });
 
+  it("builds the Quick stats tiles from the stat_* elements in home.yaml", () => {
+    expect(home.homeStats).toEqual([
+      {
+        id: "stat_internet_speed",
+        name: "Internet Speed",
+        icon: "speed",
+        fill: true,
+        entity: "sensor.speedtest_download",
+        valuePath: "state",
+        unit: "Mbps",
+        decimals: 0,
+        hours: 24,
+        fallback: 118,
+      },
+      {
+        id: "stat_internet_upload",
+        name: "Upload",
+        icon: "upload",
+        fill: true,
+        entity: "sensor.speedtest_upload",
+        valuePath: "state",
+        unit: "Mbps",
+        decimals: 1,
+        hours: 24,
+        fallback: 19,
+      },
+      {
+        id: "stat_ping",
+        name: "Ping",
+        icon: "network_check",
+        fill: true,
+        entity: "sensor.speedtest_ping",
+        valuePath: "state",
+        unit: "ms",
+        decimals: 0,
+        hours: 24,
+        fallback: 95,
+      },
+    ]);
+  });
+
   it("drives alarm modes, confirmations, audit retention, and camera actions", () => {
     expect(security.securityAlarm.entity).toBe("alarm_control_panel.alarmo");
     expect(security.securityAlarm.initialMode).toBe("Away");

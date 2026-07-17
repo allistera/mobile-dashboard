@@ -379,12 +379,27 @@ function validateHomeActions(spec, filename) {
     validateEntityId(chip.entity, filename, `${path}.entity`, chip.domain);
   });
   (spec.elements ?? []).forEach((element, index) => {
-    if (!element.id.startsWith("tile_")) return;
     const path = `elements[${index}]`;
-    if (!new Set(["light", "switch"]).has(element.domain)) {
-      fail(filename, `${path}.domain`, "must be light or switch for a tile_* element");
+    if (element.id.startsWith("tile_")) {
+      if (!new Set(["light", "switch"]).has(element.domain)) {
+        fail(filename, `${path}.domain`, "must be light or switch for a tile_* element");
+      }
+      validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
+    } else if (element.id.startsWith("stat_")) {
+      if (element.domain !== "sensor") {
+        fail(filename, `${path}.domain`, "must be sensor for a stat_* element");
+      }
+      validateEntityId(element.entity, filename, `${path}.entity`, "sensor");
+      if ("decimals" in element && (!Number.isInteger(element.decimals) || element.decimals < 0)) {
+        fail(filename, `${path}.decimals`, "must be a non-negative integer");
+      }
+      if (
+        "history_hours" in element &&
+        (typeof element.history_hours !== "number" || element.history_hours <= 0)
+      ) {
+        fail(filename, `${path}.history_hours`, "must be a positive number");
+      }
     }
-    validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
   });
 }
 
