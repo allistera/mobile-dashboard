@@ -3,13 +3,20 @@ import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
 import { fetchStatesMap } from "../services/homeAssistant.js";
+import { getStoredTheme, resolveTheme, setTheme } from "../services/theme.js";
+
+const THEME_SEGMENTS = [
+  { id: "light", label: "Light", icon: "light_mode" },
+  { id: "dark", label: "Dark", icon: "dark_mode" },
+  { id: "system", label: "System", icon: "contrast" },
+];
 
 const sections = [
   {
     id: "general",
     label: "General",
     rows: [
-      { id: "dark_mode", icon: "dark_mode", label: "Dark mode" },
+      { id: "appearance", icon: "contrast", label: "Appearance" },
       { id: "notifications", icon: "notifications", label: "Notifications", to: "/notifications" },
     ],
   },
@@ -24,23 +31,21 @@ const sections = [
   },
 ];
 
+function appearanceIcon(preference) {
+  if (preference === "light") return "light_mode";
+  if (preference === "dark") return "dark_mode";
+  return "contrast";
+}
+
 export default defineComponent({
   name: "ProfileView",
   setup() {
     const router = useRouter();
 
-    const isDark = ref(document.body.classList.contains("dark-mode"));
-    const toggleDarkMode = () => {
-      isDark.value = !isDark.value;
-      if (isDark.value) {
-        document.body.classList.add("dark-mode");
-        document.body.classList.remove("light-mode");
-        localStorage.setItem("theme", "dark");
-      } else {
-        document.body.classList.remove("dark-mode");
-        document.body.classList.add("light-mode");
-        localStorage.setItem("theme", "light");
-      }
+    const themePreference = ref(getStoredTheme());
+    const chooseTheme = (preference) => {
+      const result = setTheme(preference);
+      themePreference.value = result.preference;
     };
 
     const isHubConnected = ref(null);
@@ -60,35 +65,33 @@ export default defineComponent({
     });
 
     const renderRow = (row) => {
-      if (row.id === "dark_mode") {
+      if (row.id === "appearance") {
+        const preference = themePreference.value;
+        const resolved = resolveTheme(preference);
         return (
-          <div
-            class="prow"
-            key={row.id}
-            role="button"
-            tabindex={0}
-            onClick={toggleDarkMode}
-            onKeydown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                toggleDarkMode();
-              }
-            }}
-          >
-            <div class="ic">
-              <Icon name="dark_mode" fill={isDark.value} />
+          <div class="prow theme-row" key={row.id}>
+            <div class="theme-row-head">
+              <div class="ic">
+                <Icon name={appearanceIcon(preference)} fill={resolved === "dark"} />
+              </div>
+              <div class="lbl">{row.label}</div>
             </div>
-            <div class="lbl">{row.label}</div>
-            <button
-              type="button"
-              class={["switch", { on: isDark.value }]}
-              role="switch"
-              aria-checked={isDark.value ? "true" : "false"}
-              aria-label="Toggle dark mode"
-              style="margin-left: auto;"
-            >
-              <span class="knob"></span>
-            </button>
+            <div class="segmented theme-segmented" role="radiogroup" aria-label="Appearance">
+              {THEME_SEGMENTS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  class={["seg", { active: preference === option.id }]}
+                  role="radio"
+                  aria-checked={preference === option.id ? "true" : "false"}
+                  aria-label={option.label}
+                  onClick={() => chooseTheme(option.id)}
+                >
+                  <Icon name={option.icon} fill={preference === option.id} />
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
         );
       }

@@ -4,6 +4,7 @@ import router from "./router/index.js";
 import App from "./App.jsx";
 import "./assets/styles.css";
 import { registerSW } from "virtual:pwa-register";
+import { initTheme } from "./services/theme.js";
 
 // Register Service Worker for PWA
 registerSW({ immediate: true });
@@ -14,14 +15,7 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
 }
 
-// Apply persisted theme preference before mounting
-const theme = localStorage.getItem("theme");
-if (theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-  document.body.classList.add("dark-mode");
-  document.body.classList.remove("light-mode");
-} else {
-  document.body.classList.remove("dark-mode");
-  document.body.classList.add("light-mode");
-}
+// Apply persisted appearance preference (light | dark | system) before mounting
+initTheme();
 
 createApp(App).use(createPinia()).use(router).mount("#app");
