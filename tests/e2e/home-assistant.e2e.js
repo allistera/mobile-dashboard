@@ -111,6 +111,15 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
   await expect(statTiles.nth(2).locator(".val")).toHaveText("95ms");
   // every tile draws its history line graph once the history fetch lands
   await expect(statTiles.locator("svg.spark polyline")).toHaveCount(3);
+  // the text sits in the top-right corner, fully clear of the graph below it
+  for (let i = 0; i < 3; i += 1) {
+    const tile = statTiles.nth(i);
+    const meta = await tile.locator(".statmeta").boundingBox();
+    const spark = await tile.locator("svg.spark").boundingBox();
+    expect(meta.y + meta.height).toBeLessThanOrEqual(spark.y);
+    const tileBox = await tile.boundingBox();
+    expect(meta.x + meta.width).toBeGreaterThan(tileBox.x + tileBox.width / 2); // right-aligned
+  }
   expect(historyQuery).toBe(
     "sensor.speedtest_download,sensor.speedtest_upload,sensor.speedtest_ping",
   );
