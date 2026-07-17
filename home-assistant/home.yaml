@@ -179,6 +179,16 @@ elements:
     entity: switch.fan
     value: state
 
+  - id: tile_nanoleaf_lights
+    label: Nanoleaf lights tile (brightness % + fill bar)
+    location: tiles grid · "Nanoleaf"
+    name: Nanoleaf
+    icon: lightbulb
+    domain: light
+    entity: light.livingroom_hue_floor_lights
+    value: attributes.brightness
+    brightness: true
+
   - id: tile_kitchen
     label: Kitchen Lights tile (brightness % + fill bar)
     location: tiles grid · "Kitchen"
@@ -196,16 +206,6 @@ elements:
     icon: lightbulb
     domain: light
     entity: light.hallway_lights
-    value: attributes.brightness
-    brightness: true
-
-  - id: tile_bedroom
-    label: Bedroom Light tile (brightness % + fill bar)
-    location: tiles grid · "Bedroom"
-    name: Bedroom
-    icon: bed
-    domain: light
-    entity: light.bedroom_light
     value: attributes.brightness
     brightness: true
 
@@ -232,29 +232,29 @@ elements:
     decimals: 0
     fallback: 118
 
-  - id: stat_internet_upload
-    label: Internet upload speed stat (line graph background)
-    location: quick stats grid · "Upload"
-    name: Upload
-    icon: upload
+  - id: stat_average_heating
+    label: Average heating stat (line graph background)
+    location: quick stats grid · "Average Heating"
+    name: Avg Temp
+    icon: device_thermostat
     domain: sensor
-    entity: sensor.speedtest_upload
+    entity: sensor.average_temperature
     value: state
-    unit: Mbps
+    unit: "°C"
     decimals: 1
     fallback: 19
 
-  - id: stat_ping
-    label: Internet latency stat (line graph background)
-    location: quick stats grid · "Ping"
-    name: Ping
-    icon: network_check
+  - id: stat_disk_app_usage
+    label: UnRAID Disk Usage stat (line graph background)
+    location: quick stats grid · "Disk Usage"
+    name: Disk Usage
+    icon: hard_drive
     domain: sensor
-    entity: sensor.speedtest_ping
+    entity: sensor.tower_disk_apps_usage
     value: state
-    unit: ms
+    unit: "%"
     decimals: 0
-    fallback: 95
+    fallback: 55
 
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:

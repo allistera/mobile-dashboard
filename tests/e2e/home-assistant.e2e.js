@@ -75,8 +75,8 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
       status: 200,
       json: [
         { entity_id: "sensor.speedtest_download", state: "118.47", attributes: {} },
-        { entity_id: "sensor.speedtest_upload", state: "19.27", attributes: {} },
-        { entity_id: "sensor.speedtest_ping", state: "95", attributes: {} },
+        { entity_id: "sensor.average_temperature", state: "24.16", attributes: {} },
+        { entity_id: "sensor.tower_disk_apps_usage", state: "54.783745967484", attributes: {} },
       ],
     });
   });
@@ -94,8 +94,8 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
       status: 200,
       json: [
         series("sensor.speedtest_download", [92.1, 110.4, 87.9, 121.6, 118.47]),
-        series("sensor.speedtest_upload", [18.2, 19.9, 17.5, 19.27]),
-        series("sensor.speedtest_ping", [101, 88, 97, 95]),
+        series("sensor.average_temperature", [22.8, 23.5, 24.9, 24.16]),
+        series("sensor.tower_disk_apps_usage", [52.1, 53.4, 54.2, 54.78]),
       ],
     });
   });
@@ -107,8 +107,8 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
   await expect(statTiles).toHaveCount(3);
   await expect(statTiles.nth(0)).toContainText("Internet Speed");
   await expect(statTiles.nth(0).locator(".val")).toHaveText("118Mbps"); // 118.47 → 0 decimals
-  await expect(statTiles.nth(1).locator(".val")).toHaveText("19.3Mbps"); // 19.27 → 1 decimal
-  await expect(statTiles.nth(2).locator(".val")).toHaveText("95ms");
+  await expect(statTiles.nth(1).locator(".val")).toHaveText("24.2°C"); // 24.16 → 1 decimal
+  await expect(statTiles.nth(2).locator(".val")).toHaveText("55%"); // 54.78… → 0 decimals
   // every tile draws its history line graph once the history fetch lands
   await expect(statTiles.locator("svg.spark polyline")).toHaveCount(3);
   // the text sits in the top-right corner, fully clear of the graph below it
@@ -121,7 +121,7 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     expect(meta.x + meta.width).toBeGreaterThan(tileBox.x + tileBox.width / 2); // right-aligned
   }
   expect(historyQuery).toBe(
-    "sensor.speedtest_download,sensor.speedtest_upload,sensor.speedtest_ping",
+    "sensor.speedtest_download,sensor.average_temperature,sensor.tower_disk_apps_usage",
   );
 });
 
