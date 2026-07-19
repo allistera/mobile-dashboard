@@ -20,7 +20,7 @@ describe("initSentry", () => {
     vi.unstubAllEnvs();
   });
 
-  it("in production, enables replay + logs with fractional trace/session sampling", () => {
+  it("in production, enables replay + logs + full tracing with light replay sampling", () => {
     vi.stubEnv("PROD", true);
     vi.stubEnv("MODE", "production");
     const app = {};
@@ -39,7 +39,7 @@ describe("initSentry", () => {
       integrations: ["browser-tracing", "replay", "console-logging"],
       replaysOnErrorSampleRate: 1,
       replaysSessionSampleRate: 0.1,
-      tracesSampleRate: 0.1,
+      tracesSampleRate: 1,
     });
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
     expect(sentry.replayIntegration).toHaveBeenCalledWith();

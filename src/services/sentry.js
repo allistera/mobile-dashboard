@@ -23,15 +23,20 @@ export function initSentry(app, router) {
     release: import.meta.env.VITE_COMMIT_SHA || undefined,
     // Session replay and log capture are quota-heavy; keep them to production.
     enableLogs: isProd,
+    // Metrics aggregation (on by default; set explicitly to make intent clear).
     enableMetrics: true,
     integrations: [
+      // Performance tracing: instruments page loads, route navigations, and
+      // Web Vitals. Paired with tracesSampleRate below to actually emit spans.
       Sentry.browserTracingIntegration({ router }),
       ...(isProd ? [Sentry.replayIntegration()] : []),
       Sentry.consoleLoggingIntegration(),
     ],
     replaysOnErrorSampleRate: 1,
-    // Sample a fraction of traffic in production; capture everything locally.
+    // Replay is quota-heavy — sample lightly in production, off locally.
     replaysSessionSampleRate: isProd ? 0.1 : 0,
-    tracesSampleRate: isProd ? 0.1 : 1,
+    // Capture every trace. Volume is trivial for a single-user dashboard, and
+    // sampling below 100% would leave traces near-invisible at this traffic.
+    tracesSampleRate: 1,
   });
 }
