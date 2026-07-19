@@ -56,15 +56,24 @@ export function restartLive() {
 function start() {
   if (started) return;
   started = true;
-  // when the PWA comes back to the foreground, reconnect right away instead
-  // of waiting out the current backoff
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !live && started) {
-      reconnectDelay = RECONNECT_MIN_MS;
-      teardown();
-      connect();
-    }
-  });
+  document.addEventListener("visibilitychange", handleVisibility);
+  // Only open the stream in the foreground. If the app starts hidden, wait for
+  // it to become visible (handleVisibility) before connecting.
+  if (document.visibilityState !== "hidden") connect();
+}
+
+/* Foreground-gate the stream. Home Assistant pushes every state_changed event,
+   so holding the socket (and its 30s pings) open while the app is backgrounded
+   is work nobody is watching. Drop it when hidden; on return, reconnect from
+   scratch — the onLiveConnect handlers do a full refresh to catch the gap. */
+function handleVisibility() {
+  if (!started) return;
+  if (document.visibilityState === "hidden") {
+    teardown(); // stop streaming while nobody is looking
+    return;
+  }
+  reconnectDelay = RECONNECT_MIN_MS;
+  teardown();
   connect();
 }
 
@@ -92,6 +101,9 @@ function scheduleReconnect() {
 }
 
 function connect() {
+  // Foreground-only: a reconnect timer that fires after the app was hidden
+  // must not reopen the socket.
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
   const config = getConfig();
   if (!config) {
     // not configured yet — check again later (the Hubs screen may save one)
