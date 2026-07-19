@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
+
+const vercelConfig = JSON.parse(
+  readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"),
+);
+
+/** The Content-Security-Policy string applied to every document response. */
+function contentSecurityPolicy() {
+  const catchAll = vercelConfig.headers.find((rule) => rule.source === "/(.*)");
+  const csp = catchAll?.headers.find((h) => h.key === "Content-Security-Policy");
+  return csp?.value ?? "";
+}
+
+/** Parse a CSP string into { directive: [sources] }. */
+function parseCsp(csp) {
+  return Object.fromEntries(
+    csp
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [directive, ...sources] = part.split(/\s+/);
+        return [directive, sources];
+      }),
+  );
+}
+
+describe("Content-Security-Policy", () => {
+  it("allows same-origin blob workers (hls.js transmuxer + Sentry Replay)", () => {
+    const directives = parseCsp(contentSecurityPolicy());
+    // worker-src must be set explicitly — otherwise it falls back to
+    // script-src 'self', which blocks the blob: workers these libraries spawn.
+    expect(directives["worker-src"]).toBeDefined();
+    expect(directives["worker-src"]).toContain("'self'");
+    expect(directives["worker-src"]).toContain("blob:");
+  });
+
+  it("keeps script-src locked to same-origin (no blob: escape hatch there)", () => {
+    const directives = parseCsp(contentSecurityPolicy());
+    expect(directives["script-src"]).toEqual(["'self'"]);
+  });
+});
