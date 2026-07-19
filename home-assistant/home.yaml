@@ -180,9 +180,9 @@ elements:
     value: state
 
   - id: tile_nanoleaf_lights
-    label: Nanoleaf lights tile (brightness % + fill bar)
-    location: tiles grid · "Nanoleaf"
-    name: Nanoleaf
+    label: Hue Play lights tile (brightness % + fill bar)
+    location: tiles grid · "Hue Play"
+    name: Hue Play
     icon: lightbulb
     domain: light
     entity: light.livingroom_hue_floor_lights
