@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const sentry = vi.hoisted(() => ({
   browserTracingIntegration: vi.fn(() => "browser-tracing"),
@@ -16,7 +16,12 @@ describe("initSentry", () => {
     vi.clearAllMocks();
   });
 
-  it("enables Vue errors, tracing, logs, metrics, and replay", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("in production, enables replay + logs with fractional trace/session sampling", () => {
+    vi.stubEnv("PROD", true);
     const app = {};
     const router = {};
     const client = {};
@@ -30,11 +35,34 @@ describe("initSentry", () => {
       enableMetrics: true,
       integrations: ["browser-tracing", "replay", "console-logging"],
       replaysOnErrorSampleRate: 1,
-      replaysSessionSampleRate: 1,
-      tracesSampleRate: 1,
+      replaysSessionSampleRate: 0.1,
+      tracesSampleRate: 0.1,
     });
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
     expect(sentry.replayIntegration).toHaveBeenCalledWith();
+    expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
+  });
+
+  it("outside production, keeps full trace sampling and omits replay + logs", () => {
+    vi.stubEnv("PROD", false);
+    const app = {};
+    const router = {};
+    const client = {};
+    sentry.init.mockReturnValue(client);
+
+    expect(initSentry(app, router)).toBe(client);
+    expect(sentry.init).toHaveBeenCalledWith({
+      app,
+      dsn: SENTRY_DSN,
+      enableLogs: false,
+      enableMetrics: true,
+      integrations: ["browser-tracing", "console-logging"],
+      replaysOnErrorSampleRate: 1,
+      replaysSessionSampleRate: 0,
+      tracesSampleRate: 1,
+    });
+    expect(sentry.replayIntegration).not.toHaveBeenCalled();
+    expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
     expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
   });
 });

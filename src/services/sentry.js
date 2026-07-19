@@ -1,22 +1,30 @@
 import * as Sentry from "@sentry/vue";
 
+// DSNs are not secret, but reading from the environment lets each deployment
+// target its own Sentry project. Falls back to the shared project so the app
+// still reports out of the box when VITE_SENTRY_DSN is unset.
 export const SENTRY_DSN =
+  import.meta.env.VITE_SENTRY_DSN ??
   "https://506a1da43099948d399abbf4e4369fb4@o4510748410576896.ingest.de.sentry.io/4511757864337488";
 
 /** Start browser observability before the Vue app mounts. */
 export function initSentry(app, router) {
+  const isProd = import.meta.env.PROD;
+
   return Sentry.init({
     app,
     dsn: SENTRY_DSN,
-    enableLogs: true,
+    // Session replay and log capture are quota-heavy; keep them to production.
+    enableLogs: isProd,
     enableMetrics: true,
     integrations: [
       Sentry.browserTracingIntegration({ router }),
-      Sentry.replayIntegration(),
+      ...(isProd ? [Sentry.replayIntegration()] : []),
       Sentry.consoleLoggingIntegration(),
     ],
     replaysOnErrorSampleRate: 1,
-    replaysSessionSampleRate: 1,
-    tracesSampleRate: 1,
+    // Sample a fraction of traffic in production; capture everything locally.
+    replaysSessionSampleRate: isProd ? 0.1 : 0,
+    tracesSampleRate: isProd ? 0.1 : 1,
   });
 }
