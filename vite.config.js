@@ -30,6 +30,15 @@ const yamlImport = () => ({
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Expose the deploy's git SHA to client code as import.meta.env.VITE_COMMIT_SHA
+  // so Sentry can tag each error with its release. Vercel sets
+  // VERCEL_GIT_COMMIT_SHA at build time; it is not VITE_-prefixed, so it needs
+  // to be injected explicitly. Empty string when building outside Vercel.
+  define: {
+    "import.meta.env.VITE_COMMIT_SHA": JSON.stringify(
+      process.env.VITE_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "",
+    ),
+  },
   staged: {
     "*": "vp check --fix",
   },

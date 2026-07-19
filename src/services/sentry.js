@@ -14,6 +14,13 @@ export function initSentry(app, router) {
   return Sentry.init({
     app,
     dsn: SENTRY_DSN,
+    // Distinguish prod from local errors in the Sentry UI ("production" vs
+    // "development"); MODE needs no build plumbing.
+    environment: import.meta.env.MODE,
+    // Tie each error to a deploy. The commit SHA is injected from Vercel's
+    // VERCEL_GIT_COMMIT_SHA at build time (see vite.config.js). Omit when unset
+    // so Sentry doesn't record an empty release.
+    release: import.meta.env.VITE_COMMIT_SHA || undefined,
     // Session replay and log capture are quota-heavy; keep them to production.
     enableLogs: isProd,
     enableMetrics: true,

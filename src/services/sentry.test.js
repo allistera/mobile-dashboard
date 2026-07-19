@@ -22,6 +22,7 @@ describe("initSentry", () => {
 
   it("in production, enables replay + logs with fractional trace/session sampling", () => {
     vi.stubEnv("PROD", true);
+    vi.stubEnv("MODE", "production");
     const app = {};
     const router = {};
     const client = {};
@@ -31,6 +32,8 @@ describe("initSentry", () => {
     expect(sentry.init).toHaveBeenCalledWith({
       app,
       dsn: SENTRY_DSN,
+      environment: "production",
+      release: undefined,
       enableLogs: true,
       enableMetrics: true,
       integrations: ["browser-tracing", "replay", "console-logging"],
@@ -45,6 +48,7 @@ describe("initSentry", () => {
 
   it("outside production, keeps full trace sampling and omits replay + logs", () => {
     vi.stubEnv("PROD", false);
+    vi.stubEnv("MODE", "development");
     const app = {};
     const router = {};
     const client = {};
@@ -54,6 +58,8 @@ describe("initSentry", () => {
     expect(sentry.init).toHaveBeenCalledWith({
       app,
       dsn: SENTRY_DSN,
+      environment: "development",
+      release: undefined,
       enableLogs: false,
       enableMetrics: true,
       integrations: ["browser-tracing", "console-logging"],
@@ -64,5 +70,11 @@ describe("initSentry", () => {
     expect(sentry.replayIntegration).not.toHaveBeenCalled();
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
     expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
+  });
+
+  it("tags the release with the injected commit SHA when present", () => {
+    vi.stubEnv("VITE_COMMIT_SHA", "abc1234");
+    initSentry({}, {});
+    expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({ release: "abc1234" }));
   });
 });
