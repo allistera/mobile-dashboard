@@ -3,4 +3,5 @@
 node_modules/
 dist/
 *.local
+.env.sentry-build-plugin
 .DS_Store

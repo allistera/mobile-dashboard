@@ -8,6 +8,7 @@
    "unreachable HA never breaks the UI" rule. */
 
 import { getConfig } from "./homeAssistant.js";
+import { recordLiveConnection } from "./telemetry.js";
 
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
@@ -93,7 +94,8 @@ function teardown() {
   }
 }
 
-function scheduleReconnect() {
+function scheduleReconnect(recordMetric = true) {
+  if (recordMetric) recordLiveConnection({ outcome: "reconnecting" });
   teardown();
   clearTimeout(reconnectTimer);
   reconnectTimer = setTimeout(connect, reconnectDelay);
@@ -107,7 +109,7 @@ function connect() {
   const config = getConfig();
   if (!config) {
     // not configured yet — check again later (the Hubs screen may save one)
-    scheduleReconnect();
+    scheduleReconnect(false);
     return;
   }
   try {
@@ -117,6 +119,7 @@ function connect() {
     return;
   }
   const ws = socket;
+  const startedAt = performance.now();
   nextId = 1;
   let subscribeId = null;
 
@@ -134,6 +137,7 @@ function connect() {
     } else if (msg.type === "auth_invalid") {
       // a bad token won't fix itself — stop hammering HA; restartLive() (from
       // the Hubs screen saving a new token) starts over
+      recordLiveConnection({ outcome: "auth_failed" });
       teardown();
     } else if (msg.type === "auth_ok") {
       subscribeId = nextId++;
@@ -143,6 +147,10 @@ function connect() {
     } else if (msg.type === "result" && msg.id === subscribeId) {
       if (!msg.success) return scheduleReconnect();
       live = true;
+      recordLiveConnection({
+        outcome: "connected",
+        durationMs: performance.now() - startedAt,
+      });
       reconnectDelay = RECONNECT_MIN_MS;
       clearInterval(pingTimer);
       pingTimer = setInterval(() => {

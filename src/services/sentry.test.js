@@ -34,6 +34,8 @@ describe("initSentry", () => {
       dsn: SENTRY_DSN,
       environment: "production",
       release: undefined,
+      sendDefaultPii: false,
+      attachStacktrace: true,
       enableLogs: true,
       enableMetrics: true,
       integrations: ["browser-tracing", "replay", "console-logging"],
@@ -60,6 +62,8 @@ describe("initSentry", () => {
       dsn: SENTRY_DSN,
       environment: "development",
       release: undefined,
+      sendDefaultPii: false,
+      attachStacktrace: true,
       enableLogs: false,
       enableMetrics: true,
       integrations: ["browser-tracing", "console-logging"],
@@ -73,7 +77,7 @@ describe("initSentry", () => {
   });
 
   it("tags the release with the injected commit SHA when present", () => {
-    vi.stubEnv("VITE_COMMIT_SHA", "abc1234");
+    vi.stubEnv("VITE_SENTRY_RELEASE", "abc1234");
     initSentry({}, {});
     expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({ release: "abc1234" }));
   });
