@@ -4,7 +4,6 @@ const sentry = vi.hoisted(() => ({
   browserTracingIntegration: vi.fn(() => "browser-tracing"),
   consoleLoggingIntegration: vi.fn(() => "console-logging"),
   init: vi.fn(),
-  replayIntegration: vi.fn(() => "replay"),
 }));
 
 vi.mock("@sentry/vue", () => sentry);
@@ -20,7 +19,7 @@ describe("initSentry", () => {
     vi.unstubAllEnvs();
   });
 
-  it("in production, enables replay + logs + full tracing with light replay sampling", () => {
+  it("in production, enables logs and full tracing without session replay", () => {
     vi.stubEnv("PROD", true);
     vi.stubEnv("MODE", "production");
     const app = {};
@@ -38,17 +37,14 @@ describe("initSentry", () => {
       attachStacktrace: true,
       enableLogs: true,
       enableMetrics: true,
-      integrations: ["browser-tracing", "replay", "console-logging"],
-      replaysOnErrorSampleRate: 1,
-      replaysSessionSampleRate: 0.1,
+      integrations: ["browser-tracing", "console-logging"],
       tracesSampleRate: 1,
     });
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
-    expect(sentry.replayIntegration).toHaveBeenCalledWith();
     expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
   });
 
-  it("outside production, keeps full trace sampling and omits replay + logs", () => {
+  it("outside production, keeps full trace sampling and omits logs", () => {
     vi.stubEnv("PROD", false);
     vi.stubEnv("MODE", "development");
     const app = {};
@@ -67,11 +63,8 @@ describe("initSentry", () => {
       enableLogs: false,
       enableMetrics: true,
       integrations: ["browser-tracing", "console-logging"],
-      replaysOnErrorSampleRate: 1,
-      replaysSessionSampleRate: 0,
       tracesSampleRate: 1,
     });
-    expect(sentry.replayIntegration).not.toHaveBeenCalled();
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
     expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
   });

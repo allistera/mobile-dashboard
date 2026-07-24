@@ -12,8 +12,7 @@ a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
   (Vite/Rolldown), linting (Oxlint), formatting (Oxfmt), and Node/npm version management
 - **[Vue Router](https://router.vuejs.org/)** — one route per screen, with slide/fade transitions
 - **[Pinia](https://pinia.vuejs.org/)** — shared interactive state (`src/stores/dashboard.js`)
-- **[Sentry](https://sentry.io/)** — errors, route performance, Web Vitals, logs, metrics, and
-  production session replay
+- **[Sentry](https://sentry.io/)** — errors, route performance, Web Vitals, logs, and metrics
 
 ## Screens
 
@@ -133,8 +132,8 @@ device mockup. Deployed as a Vite SPA on Vercel (see `vercel.json`).
 
 Browser observability starts before Vue mounts. The checked-in public DSN reports to the shared
 dashboard project by default; set `VITE_SENTRY_DSN` to target another project. Development events
-are labelled `development`; replay and log capture run only in production. Default PII collection
-is disabled.
+are labelled `development`; log capture runs only in production. Session Replay is disabled and
+default PII collection is disabled.
 
 For readable production stack traces, configure these server-side environment variables in
 Vercel (never expose them with a `VITE_` prefix):
