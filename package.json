@@ -46,7 +46,7 @@
     "packageManager": {
       "name": "npm",
       "version": "11.19.0",
-      "onFail": "download"
+      "onFail": "warn"
     }
   }
 }
