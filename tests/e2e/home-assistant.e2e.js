@@ -82,11 +82,14 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
   });
 
   const series = (entityId, values) =>
-    values.map((state, index) => ({
-      ...(index === 0 ? { entity_id: entityId } : {}),
-      state: String(state),
-      last_changed: new Date(Date.now() - (values.length - index) * 3600_000).toISOString(),
-    }));
+    values.map((state, index) => {
+      const sample = {
+        state: String(state),
+        last_changed: new Date(Date.now() - (values.length - index) * 3600_000).toISOString(),
+      };
+      if (index === 0) sample.entity_id = entityId;
+      return sample;
+    });
   let historyQuery = "";
   await page.route(`${HA_URL}/api/history/period/**`, async (route) => {
     historyQuery = new URL(route.request().url()).searchParams.get("filter_entity_id") ?? "";

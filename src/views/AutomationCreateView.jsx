@@ -57,8 +57,10 @@ export default defineComponent({
       error.value = "";
       try {
         const map = await fetchStatesMap();
-        const nameOf = (id) =>
-          typeof id === "string" ? (map[id]?.attributes?.friendly_name ?? id) : String(id);
+        const nameOf = (id) => {
+          const entityId = String(id);
+          return map[entityId]?.attributes?.friendly_name ?? entityId;
+        };
         const reply = await converse(
           "You design Home Assistant automations. Reply with ONLY a valid JSON object — no " +
             "markdown fences, no commentary — for an automation config with keys: alias, " +

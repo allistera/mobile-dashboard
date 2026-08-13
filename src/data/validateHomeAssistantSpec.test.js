@@ -39,6 +39,7 @@ describe("Home Assistant YAML validation", () => {
 
   it("rejects malformed IDs, entity IDs, and fully-qualified services", () => {
     expectInvalid("home.yaml", { elements: [{ id: "Bad ID" }] }, "elements[0].id");
+    expectInvalid("home.yaml", { elements: [{ id: { toString: null } }] }, "elements[0].id");
     expectInvalid(
       "home.yaml",
       { elements: [{ id: "valid_id", entity: "light/nope" }] },

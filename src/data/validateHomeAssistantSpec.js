@@ -10,17 +10,28 @@ function fail(filename, path, message) {
 }
 
 function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  if (value == null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isString(value) {
+  try {
+    String.prototype.valueOf.call(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function requireNonemptyString(value, filename, path) {
-  if (typeof value !== "string" || value.trim() === "") {
+  if (!isString(value) || value.trim() === "") {
     fail(filename, path, "must be a nonempty string");
   }
 }
 
 function validateId(value, filename, path) {
-  if (typeof value !== "string" || !ID_PATTERN.test(value)) {
+  if (!isString(value) || !ID_PATTERN.test(value)) {
     fail(filename, path, "must start with a lowercase letter and contain only a-z, 0-9, _ or -");
   }
 }
@@ -44,7 +55,7 @@ function isDocumentationReference(value) {
 }
 
 function validateEntityId(value, filename, path, expectedDomain) {
-  if (typeof value !== "string" || value.trim() === "") {
+  if (!isString(value) || value.trim() === "") {
     fail(filename, path, "must be a nonempty Home Assistant entity_id");
   }
   if (isDocumentationReference(value)) return;
@@ -95,7 +106,7 @@ function validateNumericRanges(value, filename, path = "") {
   const hasRange = ["min", "max", "step"].some((key) => key in value);
   if (hasRange) {
     for (const key of ["min", "max", "step"]) {
-      if (typeof value[key] !== "number" || !Number.isFinite(value[key])) {
+      if (!Number.isFinite(value[key])) {
         fail(
           filename,
           path ? `${path}.${key}` : key,
@@ -360,7 +371,7 @@ function validateRooms(spec, filename) {
     if (!new Set(["upstairs", "downstairs"]).has(room.floor)) {
       fail(filename, `${path}.floor`, "must be upstairs or downstairs");
     }
-    if (typeof room.hue !== "number" || room.hue < 0 || room.hue > 360) {
+    if (!Number.isFinite(room.hue) || room.hue < 0 || room.hue > 360) {
       fail(filename, `${path}.hue`, "must be a number from 0 to 360");
     }
     const secondaryLights = room.secondary_lights ?? [];
@@ -395,7 +406,7 @@ function validateHomeActions(spec, filename) {
       }
       if (
         "history_hours" in element &&
-        (typeof element.history_hours !== "number" || element.history_hours <= 0)
+        (!Number.isFinite(element.history_hours) || element.history_hours <= 0)
       ) {
         fail(filename, `${path}.history_hours`, "must be a positive number");
       }

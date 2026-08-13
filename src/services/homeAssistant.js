@@ -144,7 +144,7 @@ export async function executeCommand({ domain, service, data = {}, label, confir
 
   if (confirmation) {
     const accepted =
-      typeof globalThis.confirm === "function" ? globalThis.confirm(confirmation) : false;
+      globalThis.confirm instanceof Function ? globalThis.confirm(confirmation) : false;
     if (!accepted) {
       entry.completedAt = new Date().toISOString();
       entry.status = "cancelled";

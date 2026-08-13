@@ -41,7 +41,6 @@ describe("normalizePrefs", () => {
 
 describe("background notification automations", () => {
   it("builds stable alarm and zone automations from YAML and user preferences", () => {
-    expect(typeof notificationPrefs.buildBackgroundNotificationAutomations).toBe("function");
     const automations = notificationPrefs.buildBackgroundNotificationAutomations(
       normalizePrefs({
         notifyService: "notify.mobile_app_phone",
@@ -94,7 +93,6 @@ describe("background notification automations", () => {
   });
 
   it("plans deletion of background automations no longer produced by YAML", () => {
-    expect(typeof notificationPrefs.planBackgroundNotificationSync).toBe("function");
     const plan = notificationPrefs.planBackgroundNotificationSync(
       normalizePrefs({ notifyService: "notify.mobile_app_phone" }),
       ["mobile_dashboard_alarm", "mobile_dashboard_removed_zone", "../../unsafe"],
@@ -104,7 +102,6 @@ describe("background notification automations", () => {
   });
 
   it("discovers dashboard-owned automations from live Home Assistant state", () => {
-    expect(typeof notificationPrefs.discoverBackgroundNotificationAutomationIds).toBe("function");
     const ids = notificationPrefs.discoverBackgroundNotificationAutomationIds({
       "automation.old_zone": {
         entity_id: "automation.old_zone",

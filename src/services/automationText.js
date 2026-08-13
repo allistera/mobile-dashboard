@@ -10,7 +10,16 @@ import { h } from "vue";
 
 const asArray = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
 
-const toItem = (value) => (typeof value === "string" ? { text: value } : value);
+function isString(value) {
+  try {
+    String.prototype.valueOf.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const toItem = (value) => (isString(value) ? { text: value } : value);
 
 export function formatRelativeTime(when, now = new Date()) {
   const elapsedMs = Math.max(0, now.getTime() - when.getTime());
@@ -24,12 +33,14 @@ export function formatRelativeTime(when, now = new Date()) {
 }
 
 function isPlainObject(value) {
-  return value != null && typeof value === "object" && !Array.isArray(value);
+  if (value == null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 function validateNoTemplates(value) {
   if (automationPolicy.allowTemplates) return;
-  if (typeof value === "string" && (/{{/.test(value) || /{%/.test(value))) {
+  if (isString(value) && (/{{/.test(value) || /{%/.test(value))) {
     throw new Error("Templates are disabled by profile.yaml.");
   }
   if (Array.isArray(value)) {
@@ -42,7 +53,10 @@ function validateNoTemplates(value) {
 function validateEntities(value, knownEntities, key = "") {
   if (key === "entity_id" || key === "zone") {
     for (const entityId of asArray(value)) {
-      if (typeof entityId !== "string" || !knownEntities.has(entityId)) {
+      if (!isString(entityId)) {
+        throw new Error("Every automation entity id must be a string.");
+      }
+      if (!knownEntities.has(entityId)) {
         throw new Error(`Entity ${entityId} is not available in Home Assistant.`);
       }
       const domain = entityId.split(".")[0];
@@ -85,7 +99,7 @@ function validateActions(actions, warnings) {
   for (const action of asArray(actions)) {
     if (!isPlainObject(action)) throw new Error("Every automation action must be an object.");
     const service = action.action ?? action.service;
-    if (typeof service === "string") {
+    if (isString(service)) {
       if (!automationPolicy.allowedServices.includes(service)) {
         throw new Error(`Service ${service} is not allowed by profile.yaml.`);
       }
@@ -150,7 +164,7 @@ function validateActions(actions, warnings) {
 
 export function validateAutomationConfig(config, entityIds) {
   if (!isPlainObject(config)) throw new Error("The conversation agent did not return an object.");
-  if (typeof config.alias !== "string" || !config.alias.trim()) {
+  if (!isString(config.alias) || !config.alias.trim()) {
     throw new Error("The automation needs a name.");
   }
   for (const key of ["triggers", "conditions", "actions"]) {
@@ -212,8 +226,8 @@ function truncate(text, max = 80) {
 /* "00:05:00", {minutes: 5}, or 300 (seconds) → "5 min" style text. */
 function duration(value) {
   if (value == null) return "";
-  if (typeof value === "number") return `${value} s`;
-  if (typeof value === "string") {
+  if (Number.isFinite(value)) return `${value} s`;
+  if (isString(value)) {
     const parts = value.split(":").map(Number);
     if (parts.length === 3 && parts.every(Number.isFinite)) {
       const [h, m, s] = parts;
@@ -241,7 +255,12 @@ function targetNames(step, nameOf) {
     ...asArray(step.target?.area_id).map((area) => `the ${area} area`),
     ...asArray(step.target?.device_id).map(() => "a device"),
   ];
-  return ids.map((id) => (typeof id === "string" && id.includes(".") ? nameOf(id) : id)).join(", ");
+  return ids
+    .map((id) => {
+      const target = String(id);
+      return target.includes(".") ? nameOf(target) : target;
+    })
+    .join(", ");
 }
 
 /* Pull the human-interesting bits out of a service call's data. */
@@ -318,7 +337,7 @@ export function describeTrigger(t, nameOf) {
 }
 
 export function describeCondition(c, nameOf) {
-  if (typeof c === "string") return { text: `template ${truncate(c)} is true` };
+  if (isString(c)) return { text: `template ${truncate(c)} is true` };
   const kind = c.condition;
   const ent = asArray(c.entity_id).map(nameOf).join(", ");
   switch (kind) {
@@ -372,11 +391,11 @@ export function describeCondition(c, nameOf) {
 }
 
 export function describeAction(a, nameOf) {
-  if (typeof a === "string") return { text: truncate(a, 100) };
+  if (isString(a)) return { text: truncate(a, 100) };
 
   // service call (modern `action:` or legacy `service:` key)
   const service = a.action ?? a.service;
-  if (typeof service === "string" && service.includes(".")) {
+  if (isString(service) && service.includes(".")) {
     const targets = targetNames(a, nameOf);
     const [domain, name] = service.split(".");
     let text;

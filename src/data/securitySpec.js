@@ -64,7 +64,7 @@ export const backgroundNotifications = {
    entity_picture still and the LIVE badge while streaming/recording; without
    one the tile keeps its decorative placeholder gradient (from `hue`). */
 export const securityCameras = (securitySpec.elements ?? [])
-  .filter((element) => typeof element.id === "string" && element.id.startsWith("cameras_"))
+  .filter((element) => element.id.startsWith("cameras_"))
   .map((element) => {
     const hue = element.hue ?? 265;
     return {
@@ -78,7 +78,7 @@ export const securityCameras = (securitySpec.elements ?? [])
   });
 
 export const securityZones = (securitySpec.elements ?? [])
-  .filter((element) => typeof element.id === "string" && element.id.startsWith("zones_"))
+  .filter((element) => element.id.startsWith("zones_"))
   .map((element) => ({
     id: element.id,
     name: element.label ?? element.id,

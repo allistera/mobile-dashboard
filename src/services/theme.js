@@ -24,10 +24,9 @@ export function getStoredTheme() {
 }
 
 export function prefersDarkScheme() {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia(DARK_QUERY).matches;
+  const browserWindow = globalThis.window;
+  if (!(browserWindow?.matchMedia instanceof Function)) return false;
+  return browserWindow.matchMedia(DARK_QUERY).matches;
 }
 
 /** Resolve preference to the effective visual mode: "light" | "dark". */
@@ -40,7 +39,7 @@ export function resolveTheme(preference = getStoredTheme()) {
 }
 
 export function applyResolvedTheme(resolved) {
-  if (typeof document === "undefined") return resolved;
+  if (!globalThis.document) return resolved;
   const mode = resolved === "dark" ? "dark" : "light";
   document.body.classList.toggle("dark-mode", mode === "dark");
   document.body.classList.toggle("light-mode", mode === "light");
@@ -49,9 +48,9 @@ export function applyResolvedTheme(resolved) {
 
 function detachSystemListener() {
   if (!mediaQuery || !mediaListener) return;
-  if (typeof mediaQuery.removeEventListener === "function") {
+  if (mediaQuery.removeEventListener instanceof Function) {
     mediaQuery.removeEventListener("change", mediaListener);
-  } else if (typeof mediaQuery.removeListener === "function") {
+  } else if (mediaQuery.removeListener instanceof Function) {
     // Safari < 14
     mediaQuery.removeListener(mediaListener);
   }
@@ -60,9 +59,10 @@ function detachSystemListener() {
 }
 
 function attachSystemListener() {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+  const browserWindow = globalThis.window;
+  if (!(browserWindow?.matchMedia instanceof Function)) return;
 
-  const next = window.matchMedia(DARK_QUERY);
+  const next = browserWindow.matchMedia(DARK_QUERY);
   if (mediaQuery === next && mediaListener) return;
 
   detachSystemListener();
@@ -73,9 +73,9 @@ function attachSystemListener() {
     }
   };
 
-  if (typeof mediaQuery.addEventListener === "function") {
+  if (mediaQuery.addEventListener instanceof Function) {
     mediaQuery.addEventListener("change", mediaListener);
-  } else if (typeof mediaQuery.addListener === "function") {
+  } else if (mediaQuery.addListener instanceof Function) {
     // Safari < 14
     mediaQuery.addListener(mediaListener);
   }

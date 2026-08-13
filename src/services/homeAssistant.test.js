@@ -37,7 +37,6 @@ describe("Home Assistant connection lifecycle", () => {
   });
 
   it("accepts only configured HTTP protocols and normalizes trailing slashes", () => {
-    expect(typeof homeAssistant.normalizeHomeAssistantUrl).toBe("function");
     expect(homeAssistant.normalizeHomeAssistantUrl(" https://ha.example/// ")).toBe(
       "https://ha.example",
     );
@@ -47,7 +46,6 @@ describe("Home Assistant connection lifecycle", () => {
   });
 
   it("verifies the Home Assistant API response body before accepting credentials", async () => {
-    expect(typeof homeAssistant.verifyConnection).toBe("function");
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -82,7 +80,6 @@ describe("Home Assistant connection lifecycle", () => {
   });
 
   it("stores credentials for the session by default and persists only by opt-in", () => {
-    expect(typeof homeAssistant.saveConfig).toBe("function");
     homeAssistant.saveConfig({ url: "https://ha.example", token: "session-token" });
     expect(sessionStorage.getItem("homeAssistant")).toContain("session-token");
     expect(localStorage.getItem("homeAssistant")).toBeNull();
@@ -102,7 +99,6 @@ describe("Home Assistant connection lifecycle", () => {
   });
 
   it("disconnects by clearing both credential stores", () => {
-    expect(typeof homeAssistant.clearConfig).toBe("function");
     sessionStorage.setItem("homeAssistant", '{"url":"https://one","token":"a"}');
     localStorage.setItem("homeAssistant", '{"url":"https://two","token":"b"}');
     homeAssistant.clearConfig();
@@ -124,7 +120,6 @@ describe("audited Home Assistant commands", () => {
   });
 
   it("cancels a YAML-confirmed dangerous command before sending it", async () => {
-    expect(typeof homeAssistant.executeCommand).toBe("function");
     vi.stubGlobal("confirm", () => false);
     vi.stubGlobal("fetch", async () => {
       throw new Error("A cancelled command must not reach Home Assistant.");
@@ -206,7 +201,6 @@ describe("audited Home Assistant commands", () => {
   });
 
   it("clears the command audit trail", async () => {
-    expect(typeof homeAssistant.clearCommandAudit).toBe("function");
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -235,7 +229,6 @@ describe("automation configuration lifecycle", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("deletes a stale automation through an encoded config path", async () => {
-    expect(typeof homeAssistant.deleteAutomationConfig).toBe("function");
     const fetchMock = vi.fn(
       async () =>
         new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }),

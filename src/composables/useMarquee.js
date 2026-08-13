@@ -34,8 +34,9 @@ export function useMarquee(text) {
     // Re-measure once web fonts settle (their metrics change text width).
     document.fonts?.ready?.then(measure);
     // ...and whenever the container is resized (rotation, layout changes).
-    if (typeof ResizeObserver !== "undefined" && container.value) {
-      observer = new ResizeObserver(measure);
+    const Observer = globalThis.ResizeObserver;
+    if (Observer instanceof Function && container.value) {
+      observer = new Observer(measure);
       observer.observe(container.value);
     }
   });

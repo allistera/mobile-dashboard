@@ -88,8 +88,7 @@ function mockMatchMedia(matches) {
   const matchMedia = vi.fn(() => mql);
   vi.stubGlobal("matchMedia", matchMedia);
   // theme.js reads window.matchMedia
-  const existingWindow = typeof window === "undefined" ? {} : window;
-  vi.stubGlobal("window", { ...existingWindow, matchMedia });
+  vi.stubGlobal("window", { matchMedia });
   return mql;
 }
 

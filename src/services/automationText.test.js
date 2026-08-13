@@ -20,7 +20,6 @@ const validConfig = {
 
 describe("automation policy validation", () => {
   it("accepts a YAML-allowlisted config that references known entities", () => {
-    expect(typeof automationText.validateAutomationConfig).toBe("function");
     expect(automationText.validateAutomationConfig(validConfig, entities)).toEqual({
       config: validConfig,
       warnings: [],
@@ -35,6 +34,25 @@ describe("automation policy validation", () => {
     expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
       "Service shell_command.run is not allowed by profile.yaml.",
     );
+  });
+
+  it("rejects non-string names and entity ids at the agent response boundary", () => {
+    expect(() =>
+      automationText.validateAutomationConfig(
+        { ...validConfig, alias: { toString: null } },
+        entities,
+      ),
+    ).toThrow("The automation needs a name.");
+
+    expect(() =>
+      automationText.validateAutomationConfig(
+        {
+          ...validConfig,
+          actions: [{ action: "light.turn_on", target: { entity_id: { toString: null } } }],
+        },
+        entities,
+      ),
+    ).toThrow("Every automation entity id must be a string.");
   });
 
   it("rejects entity ids that were not in the live Home Assistant index", () => {
@@ -117,7 +135,6 @@ describe("automation policy validation", () => {
 
 describe("automation section presentation", () => {
   it("includes the Then/actions section in the shared section list", () => {
-    expect(typeof automationText.automationSectionList).toBe("function");
     const sections = automationText.describeAutomation(validConfig, (id) => id);
     expect(automationText.automationSectionList(sections).map((section) => section.title)).toEqual([
       "When",
@@ -126,7 +143,6 @@ describe("automation section presentation", () => {
   });
 
   it("renders nested automation steps through one shared renderer", () => {
-    expect(typeof automationText.renderAutomationSteps).toBe("function");
     const nodes = automationText.renderAutomationSteps([
       { text: "turn on kitchen", children: [{ text: "wait 5 min" }] },
     ]);
@@ -138,7 +154,6 @@ describe("automation section presentation", () => {
 
 describe("shared UI text", () => {
   it("formats relative time without rounding into the next unit early", () => {
-    expect(typeof automationText.formatRelativeTime).toBe("function");
     const now = new Date("2026-07-10T12:00:00Z");
     expect(automationText.formatRelativeTime(new Date("2026-07-10T11:59:30Z"), now)).toBe(
       "just now",

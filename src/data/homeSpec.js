@@ -62,7 +62,7 @@ export const homeDisplay = Object.fromEntries(
    Adding a `tile_*` element to home.yaml is all it takes to add a quick control;
    nothing here or in the store is hard-coded per tile. */
 export const homeTiles = (homeSpec.elements ?? [])
-  .filter((element) => typeof element.id === "string" && element.id.startsWith("tile_"))
+  .filter((element) => element.id.startsWith("tile_"))
   .map((element) => ({
     id: element.id,
     name: element.name ?? element.label ?? element.id,
@@ -83,7 +83,7 @@ export const homeTiles = (homeSpec.elements ?? [])
    drawn over a line graph of the sensor's last `history_hours` of history.
    Adding a `stat_*` element to home.yaml is all it takes to add a stat. */
 export const homeStats = (homeSpec.elements ?? [])
-  .filter((element) => typeof element.id === "string" && element.id.startsWith("stat_"))
+  .filter((element) => element.id.startsWith("stat_"))
   .map((element) => ({
     id: element.id,
     name: element.name ?? element.label ?? element.id,

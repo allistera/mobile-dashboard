@@ -78,7 +78,10 @@ export default defineComponent({
         for (const state of Object.values(states)) {
           names[state.entity_id] = state.attributes?.friendly_name ?? state.entity_id;
         }
-        const nameOf = (id) => (typeof id === "string" ? (names[id] ?? id) : String(id));
+        const nameOf = (id) => {
+          const entityId = String(id);
+          return names[entityId] ?? entityId;
+        };
 
         const me = states[`automation.${String(route.params.id)}`];
         if (!me) throw new Error("Automation not found.");

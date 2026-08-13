@@ -7,7 +7,7 @@
 const VIBRATE_PATTERN = [200, 100, 200];
 
 function canNotify() {
-  return typeof window !== "undefined" && "Notification" in window;
+  return globalThis.window != null && "Notification" in globalThis.window;
 }
 
 /* Ask for notification permission if it hasn't been decided yet. Call from a

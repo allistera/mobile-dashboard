@@ -44,9 +44,7 @@ export default defineComponent({
     };
 
     // Browser permission for showing notifications (vibration needs none).
-    const permission = ref(
-      typeof Notification === "undefined" ? "unsupported" : Notification.permission,
-    );
+    const permission = ref(globalThis.Notification?.permission ?? "unsupported");
     const requestPermission = () => {
       if (permission.value !== "default") return;
       Notification.requestPermission()

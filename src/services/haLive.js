@@ -105,7 +105,7 @@ function scheduleReconnect(recordMetric = true) {
 function connect() {
   // Foreground-only: a reconnect timer that fires after the app was hidden
   // must not reopen the socket.
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  if (globalThis.document?.visibilityState === "hidden") return;
   const config = getConfig();
   if (!config) {
     // not configured yet — check again later (the Hubs screen may save one)
