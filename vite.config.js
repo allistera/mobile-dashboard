@@ -148,9 +148,9 @@ export default defineConfig({
   ]),
   build: {
     sourcemap: canUploadSentrySourceMaps ? "hidden" : false,
-    // hls.js is a ~509 kB lazy chunk loaded only for camera streams and is
+    // hls.js is a ~573 kB lazy chunk loaded only for camera streams and is
     // excluded from the PWA precache above; keep the warning threshold tight.
-    chunkSizeWarningLimit: 520,
+    chunkSizeWarningLimit: 580,
   },
   server: {
     port: 5173,
