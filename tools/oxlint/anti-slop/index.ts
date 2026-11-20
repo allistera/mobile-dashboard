@@ -1,4 +1,4 @@
-import { definePlugin } from "@oxlint/plugins";
+import { definePlugin } from "vite-plus/lint/plugins";
 
 import { noChainedTypeAssertionsRule } from "./rules/no-chained-type-assertions.ts";
 import { noConditionalEmptyObjectSpreadRule } from "./rules/no-conditional-empty-object-spread.ts";
