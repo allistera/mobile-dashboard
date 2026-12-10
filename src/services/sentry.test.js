@@ -19,7 +19,7 @@ describe("initSentry", () => {
     vi.unstubAllEnvs();
   });
 
-  it("in production, enables logs and full tracing without session replay", () => {
+  it("in production, enables console logs and full tracing without collecting PII", () => {
     vi.stubEnv("PROD", true);
     vi.stubEnv("MODE", "production");
     const app = {};
@@ -33,10 +33,13 @@ describe("initSentry", () => {
       dsn: SENTRY_DSN,
       environment: "production",
       release: undefined,
-      sendDefaultPii: false,
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+      },
       attachStacktrace: true,
-      enableLogs: true,
-      enableMetrics: true,
       integrations: ["browser-tracing", "console-logging"],
       tracesSampleRate: 1,
     });
@@ -44,7 +47,7 @@ describe("initSentry", () => {
     expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
   });
 
-  it("outside production, keeps full trace sampling and omits logs", () => {
+  it("outside production, keeps full trace sampling and omits console logs", () => {
     vi.stubEnv("PROD", false);
     vi.stubEnv("MODE", "development");
     const app = {};
@@ -58,15 +61,18 @@ describe("initSentry", () => {
       dsn: SENTRY_DSN,
       environment: "development",
       release: undefined,
-      sendDefaultPii: false,
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+      },
       attachStacktrace: true,
-      enableLogs: false,
-      enableMetrics: true,
-      integrations: ["browser-tracing", "console-logging"],
+      integrations: ["browser-tracing"],
       tracesSampleRate: 1,
     });
     expect(sentry.browserTracingIntegration).toHaveBeenCalledWith({ router });
-    expect(sentry.consoleLoggingIntegration).toHaveBeenCalledWith();
+    expect(sentry.consoleLoggingIntegration).not.toHaveBeenCalled();
   });
 
   it("tags the release with the injected commit SHA when present", () => {

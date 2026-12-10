@@ -19,17 +19,22 @@ export function initSentry(app, router) {
     environment: import.meta.env.MODE,
     // Tie each error to the same release used for source-map uploads.
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
-    sendDefaultPii: false,
+    // SDK v11 collects user info, cookies, headers and bodies by default; keep
+    // the previous no-PII behaviour.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+    },
     attachStacktrace: true,
-    // Log capture is quota-heavy; keep it to production.
-    enableLogs: isProd,
-    // Metrics aggregation (on by default; set explicitly to make intent clear).
-    enableMetrics: true,
     integrations: [
       // Performance tracing: instruments page loads, route navigations, and
       // Web Vitals. Paired with tracesSampleRate below to actually emit spans.
       Sentry.browserTracingIntegration({ router }),
-      Sentry.consoleLoggingIntegration(),
+      // Log capture is quota-heavy; keep it to production. Since SDK v11 the
+      // integration alone enables log capture.
+      ...(isProd ? [Sentry.consoleLoggingIntegration()] : []),
     ],
     // Capture every trace. Volume is trivial for a single-user dashboard, and
     // sampling below 100% would leave traces near-invisible at this traffic.

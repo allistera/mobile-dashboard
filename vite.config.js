@@ -140,7 +140,7 @@ export default defineConfig({
             org: process.env.SENTRY_ORG,
             project: process.env.SENTRY_PROJECT,
             release: sentryRelease ? { name: sentryRelease } : undefined,
-            sourcemaps: { filesToDeleteAfterUpload: "./dist/**/*.map" },
+            sourcemaps: { delete: true },
             telemetry: false,
           }),
         ]
