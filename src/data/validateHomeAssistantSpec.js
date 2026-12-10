@@ -402,6 +402,7 @@ const ROOM_ENTITY_DOMAINS = {
   media_player: "media_player",
   climate: "climate",
   presence_sensor: "binary_sensor",
+  scene_select: "select",
 };
 
 function validateRooms(spec, filename) {
@@ -459,6 +460,38 @@ function validateHomeActions(spec, filename) {
   });
 }
 
+const MOOD_IDS = ["relax", "focus", "movie", "bright"];
+const WARMTH_OPTIONS = ["Warm", "Neutral", "Cool"];
+
+function validateRoomDetail(spec, filename) {
+  const elements = spec.elements ?? [];
+  const warmthIndex = elements.findIndex(({ id }) => id === "room_color_warmth");
+  const warmth = elements[warmthIndex];
+  if (!isObject(warmth?.kelvin)) {
+    fail(filename, `elements[${warmthIndex}].kelvin`, "must map Warm/Neutral/Cool to kelvin");
+  }
+  for (const option of WARMTH_OPTIONS) {
+    const value = warmth.kelvin[option];
+    if (!Number.isInteger(value) || value < 1000 || value > 12000) {
+      fail(filename, `elements[${warmthIndex}].kelvin.${option}`, "must be a kelvin value");
+    }
+  }
+  const moodIndex = elements.findIndex(({ id }) => id === "room_active_mood");
+  const scenes = elements[moodIndex]?.scenes;
+  if (!isObject(scenes)) {
+    fail(filename, `elements[${moodIndex}].scenes`, "must map each mood to scene names");
+  }
+  for (const mood of MOOD_IDS) {
+    const path = `elements[${moodIndex}].scenes.${mood}`;
+    if (!Array.isArray(scenes[mood]) || scenes[mood].length === 0) {
+      fail(filename, path, "must be a nonempty list of scene names");
+    }
+    scenes[mood].forEach((name, index) =>
+      requireNonemptyString(name, filename, `${path}[${index}]`),
+    );
+  }
+}
+
 export function validateHomeAssistantSpec(spec, filename) {
   const displayName = String(filename).split(/[\\/]/).pop() || String(filename);
   if (!isObject(spec)) fail(displayName, "$", "must parse to an object");
@@ -474,6 +507,7 @@ export function validateHomeAssistantSpec(spec, filename) {
   if (displayName === "profile.yaml") validateAutomationPolicy(spec, displayName);
   if (displayName === "security.yaml") validateSecurity(spec, displayName);
   if (displayName === "rooms.yaml") validateRooms(spec, displayName);
+  if (displayName === "room-detail.yaml") validateRoomDetail(spec, displayName);
 
   return spec;
 }

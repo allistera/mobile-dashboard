@@ -5,6 +5,7 @@ import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { usePointerDrag } from "../composables/usePointerDrag.js";
+import { useRoomAmbience } from "../composables/useRoomAmbience.js";
 import { useRoomLights } from "../composables/useRoomLights.js";
 import {
   ACTIVE_STATES,
@@ -21,7 +22,7 @@ import RoomMediaCard from "../components/RoomMediaCard.jsx";
 import RoomLightsGroup from "../components/RoomLightsGroup.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
-const warmths = ["Warm", "Neutral", "Cool"];
+const warmths = ["Warm", "Neutral", "Cool"]; // kelvin per option: room-detail.yaml
 
 /* Dial geometry: the conic gradient's coloured arc starts at 218° (from the
    top, clockwise) and sweeps 252°, so 0% brightness = 218° and 100% = 110°. */
@@ -78,8 +79,9 @@ export default defineComponent({
     }
 
     const room = computed(() => findRoom(roomId));
-    const warmth = ref("Warm");
-    const mood = ref("relax");
+    // Warmth + Moods: primary light colour temperature and the Hue scene select
+    const { warmth, warmthSupported, setWarmth, mood, moodAvailable, setMood, refreshAmbience } =
+      useRoomAmbience({ room, runOptimisticCommand, guardMs: DIAL_GUARD_MS });
 
     const close = () => router.push("/rooms");
     useEscape(close);
@@ -133,6 +135,7 @@ export default defineComponent({
         refreshSecondary(map);
         refreshMedia(map);
         refreshPresence(map);
+        refreshAmbience(map);
       },
       DIAL_POLL_MS,
       { liveMs: LIVE_RECONCILE_MS },
@@ -147,6 +150,7 @@ export default defineComponent({
         refreshSecondary(mini);
         refreshMedia(mini);
         refreshPresence(mini);
+        refreshAmbience(mini);
       });
       onUnmounted(() => unsubscribe());
     });
@@ -366,7 +370,9 @@ export default defineComponent({
                   key={option}
                   type="button"
                   class={["seg", { active: warmth.value === option }]}
-                  onClick={() => (warmth.value = option)}
+                  disabled={!warmthSupported.value}
+                  aria-pressed={warmth.value === option ? "true" : "false"}
+                  onClick={() => setWarmth(option)}
                 >
                   {option === "Warm" && <span class="swatch"></span>}
                   {option}
@@ -378,7 +384,6 @@ export default defineComponent({
             <div>
               <div class="row-between" style="margin-bottom:10px">
                 <span class="section-head">Moods</span>
-                <span class="section-link">Edit</span>
               </div>
               <div class="moods">
                 {moods.map((item) => (
@@ -387,7 +392,9 @@ export default defineComponent({
                     type="button"
                     class={["mood", { light: item.light, active: mood.value === item.id }]}
                     style={item.style}
-                    onClick={() => (mood.value = item.id)}
+                    disabled={!moodAvailable(item.id)}
+                    aria-pressed={mood.value === item.id ? "true" : "false"}
+                    onClick={() => setMood(item.id)}
                   >
                     <span>{item.label}</span>
                     <div class="check">

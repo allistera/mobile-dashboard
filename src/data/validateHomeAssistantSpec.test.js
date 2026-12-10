@@ -62,6 +62,27 @@ describe("Home Assistant YAML validation", () => {
     );
   });
 
+  it("requires room-detail warmth kelvin and mood scene lists", () => {
+    const withElement = (id, patch) => ({
+      ...roomDetailSpec,
+      elements: roomDetailSpec.elements.map((element) =>
+        element.id === id ? { ...element, ...patch } : element,
+      ),
+    });
+    const moodIndex = roomDetailSpec.elements.findIndex(({ id }) => id === "room_active_mood");
+    const warmthIndex = roomDetailSpec.elements.findIndex(({ id }) => id === "room_color_warmth");
+    expectInvalid(
+      "room-detail.yaml",
+      withElement("room_active_mood", { scenes: { relax: ["Relax"] } }),
+      `elements[${moodIndex}].scenes.focus`,
+    );
+    expectInvalid(
+      "room-detail.yaml",
+      withElement("room_color_warmth", { kelvin: { Warm: 2700, Neutral: "4000", Cool: 5500 } }),
+      `elements[${warmthIndex}].kelvin.Neutral`,
+    );
+  });
+
   it("requires stat_* elements to be numeric sensor stats", () => {
     expectInvalid(
       "home.yaml",

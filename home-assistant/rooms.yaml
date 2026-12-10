@@ -20,6 +20,8 @@ description: >-
 #                      primary light's brightness when absent)
 #   media_player     – optional; the room's media player
 #   climate          – optional; the room's climate entity
+#   scene_select     – optional; the room's Hue "<room> Scene" select, which
+#                      backs the room-detail Moods (see room-detail.yaml)
 rooms:
   - id: living-room
     label: Living Room
@@ -28,6 +30,7 @@ rooms:
     hue: 60
     active: true
     primary_light: light.living_room_living_room
+    scene_select: select.living_room_living_room_scene
     secondary_lights:
       - light.living_room_livingroom_light
       - light.living_room_livingroom_light_2 # Dining Room
@@ -44,6 +47,7 @@ rooms:
     icon: countertops
     hue: 45
     primary_light: light.kitchen_kitchen_light
+    scene_select: select.kitchen_kitchen_scene
     temp_sensor: sensor.kitchen_temperature_temperature
     presence_sensor: binary_sensor.kitchen_motion_occupancy
 
@@ -54,6 +58,7 @@ rooms:
     hue: 150
     active: true
     primary_light: light.downstairs_hallway_downstairs_hallway_light
+    scene_select: select.downstairs_hallway_hallway_scene
     temp_sensor: sensor.hallway_temperature_temperature
     presence_sensor: binary_sensor.hallway_motion_occupancy
 
@@ -63,6 +68,7 @@ rooms:
     icon: wc
     hue: 190
     primary_light: light.toilet_toilet_light
+    scene_select: select.toilet_toilet_scene
     temp_sensor: sensor.toilet_temperature_temperature
     presence_sensor: binary_sensor.toilet_motion_occupancy
 
@@ -79,6 +85,7 @@ rooms:
     hue: 330
     active: true
     temp_sensor: sensor.bedroom_temperature_temperature
+    scene_select: select.main_bedroom_bedroom_scene
 
   - id: jaicobs-room
     label: Jaicob's Room
@@ -86,6 +93,7 @@ rooms:
     icon: child_care
     hue: 265
     temp_sensor: sensor.jaicob_s_room_temperature
+    scene_select: select.jaicobs_room_jaicobs_bedroom_scene
 
   - id: elsies-room
     label: Elsie's Room
@@ -94,6 +102,7 @@ rooms:
     hue: 15
     active: true
     primary_light: light.elsies_bedroom_elsies_light
+    scene_select: select.elsies_room_elsies_bedroom_scene
     temp_sensor: sensor.elsie_s_temperature_temperature
 
 elements:

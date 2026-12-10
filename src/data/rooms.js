@@ -85,6 +85,7 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     mediaPlayer: room.media_player ?? null,
     climate: room.climate ?? null,
     presenceSensor: room.presence_sensor ?? null,
+    sceneSelect: room.scene_select ?? null, // Hue scene select backing the Moods
     // lit rooms get the deep-accent icon; quiet rooms use the neutral text colour
     iconColor: on ? "var(--accent-deep)" : "var(--text)",
   };

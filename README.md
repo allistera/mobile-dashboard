@@ -18,12 +18,14 @@ a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
 Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 
 - **Home** (`/`) — greeting + avatar, scene chips (Home / Night / Movie / Away), a heating
-  climate hero with a working ± stepper, a "Running now" list (media + front-door lock), and a
+  climate hero with a working ± stepper, a "Running now" list (media + front-door lock, "See
+  all" opens Events), and a
   grid of quick-control tiles with live toggles.
 - **Rooms** (`/rooms`) — room count header, filter chips (All / Active / Favorites), and a
   6-room grid. Tapping a room slides to the room detail.
 - **Room detail** (`/rooms/:id`) — full-bleed hero photo (name/sub from the selected room),
-  ambient brightness dial, warmth segmented control, mood selector, grouped
+  ambient brightness dial, warmth control (primary light colour temperature), moods (the
+  room's Hue scene select, mapped in `room-detail.yaml`), grouped
   light/climate/media/shade controls, and an "All off / Scenes" action bar. Back button,
   action bar, or `Esc` returns.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a

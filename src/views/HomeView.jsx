@@ -1,4 +1,5 @@
 import { computed, defineComponent } from "vue";
+import { RouterLink } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
@@ -269,7 +270,10 @@ export default defineComponent({
         {/* running now */}
         <div class="row-between" style="margin-top:2px">
           <span class="section-head">Running now</span>
-          <span class="section-link">See all</span>
+          {/* the full door/alarm/command history */}
+          <RouterLink to="/events" class="section-link">
+            See all
+          </RouterLink>
         </div>
         <div class="list">
           {(display.value.media_now_playing_art ||

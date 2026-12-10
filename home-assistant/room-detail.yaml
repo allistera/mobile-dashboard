@@ -39,22 +39,36 @@ elements:
     label: Warmth selection (Warm / Neutral / Cool)
     location: '".segmented" active ".seg"'
     domain: light
-    entity: light.<area>_main
+    entity: <room's primary_light from rooms.yaml>
     value: attributes.color_temp_kelvin
+    kelvin:
+      Warm: 2700
+      Neutral: 4000
+      Cool: 5500
     notes: >-
-      Map color_temp_kelvin into the three buckets (warm ≈ 2700K, neutral ≈
-      4000K, cool ≈ 5500K) to pick the active segment.
+      Wired in useRoomAmbience: tapping a segment sends light.turn_on with
+      color_temp_kelvin (clamped to the light's min/max); the active segment is
+      the bucket nearest the light's current color_temp_kelvin. Disabled for
+      primary lights without the color_temp colour mode (e.g. on/off only).
 
   # --- moods ------------------------------------------------------------
   - id: room_active_mood
     label: Active mood highlight (Relax / Focus / Movie / Bright)
     location: '".moods" active ".mood"'
-    domain: input_select # or scene activation tracked by a helper
-    entity: input_select.<area>_mood
+    domain: select
+    entity: <room's scene_select from rooms.yaml>
     value: state
+    # Each mood runs the first of these Hue scenes that the room's scene
+    # select offers (select.select_option); a mood with none is disabled.
+    scenes:
+      relax: [Relax]
+      focus: [Concentrate, Read]
+      movie: [TV Lights, Dimmed, Nightlight]
+      bright: [Bright, Energise]
     notes: >-
-      Like Home scenes, HA scenes are stateless; track the active mood with an
-      input_select (or template sensor) to drive the highlight.
+      Wired in useRoomAmbience. Hue scene selects report "unknown" rather than
+      the active scene, so the highlight follows the last mood chosen here (or
+      the select's state when it does match one of the mood's scenes).
 
   # --- lights group -----------------------------------------------------
   - id: room_lights_group
