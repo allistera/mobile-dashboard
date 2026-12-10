@@ -192,4 +192,50 @@ describe("Home Assistant YAML validation", () => {
       "rooms[0].hue",
     );
   });
+
+  it("requires room entities to use the domain each control calls into", () => {
+    const room = { id: "kitchen", floor: "downstairs", hue: 45 };
+    expectInvalid(
+      "rooms.yaml",
+      { rooms: [{ ...room, primary_light: "switch.porch" }] },
+      "rooms[0].primary_light",
+    );
+    expectInvalid(
+      "rooms.yaml",
+      { rooms: [{ ...room, secondary_lights: ["light.lamp", "switch.fan"] }] },
+      "rooms[0].secondary_lights[1]",
+    );
+    expectInvalid(
+      "rooms.yaml",
+      { rooms: [{ ...room, presence_sensor: "sensor.motion" }] },
+      "rooms[0].presence_sensor",
+    );
+  });
+
+  it("rejects placeholder entity ids where a concrete domain is required", () => {
+    const spec = structuredClone(homeSpec);
+    const tile = spec.elements.findIndex(({ id }) => id.startsWith("tile_"));
+    spec.elements[tile].entity = "light.<kitchen>";
+    expectInvalid("home.yaml", spec, `elements[${tile}].entity`);
+  });
+
+  it("validates the command policy, per-zone active states, and camera entities", () => {
+    const badLimit = structuredClone(securitySpec);
+    badLimit.command_policy.audit_limit = 0;
+    expectInvalid("security.yaml", badLimit, "command_policy.audit_limit");
+
+    const badConfirmation = structuredClone(securitySpec);
+    badConfirmation.command_policy.confirmations["not a service"] = "Sure?";
+    expectInvalid("security.yaml", badConfirmation, "command_policy.confirmations.not a service");
+
+    const zoneStates = structuredClone(securitySpec);
+    const zone = zoneStates.elements.findIndex(({ id }) => id.startsWith("zones_"));
+    zoneStates.elements[zone].active_states = "on";
+    expectInvalid("security.yaml", zoneStates, `elements[${zone}].active_states`);
+
+    const cameraDomain = structuredClone(securitySpec);
+    const camera = cameraDomain.elements.findIndex(({ id }) => id.startsWith("cameras_"));
+    cameraDomain.elements[camera].entity = "sensor.front_door";
+    expectInvalid("security.yaml", cameraDomain, `elements[${camera}].entity`);
+  });
 });

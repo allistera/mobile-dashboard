@@ -58,7 +58,10 @@ function validateEntityId(value, filename, path, expectedDomain) {
   if (!isString(value) || value.trim() === "") {
     fail(filename, path, "must be a nonempty Home Assistant entity_id");
   }
-  if (isDocumentationReference(value)) return;
+  // Documentation placeholders ("<room's primary_light>", "/api/...") are only
+  // allowed where no concrete domain is required; data-driven elements that
+  // the app calls into must name a real entity.
+  if (!expectedDomain && isDocumentationReference(value)) return;
   if (!ENTITY_ID_PATTERN.test(value))
     fail(filename, path, "must be a valid domain.object_id entity_id");
   if (expectedDomain && value.split(".", 1)[0] !== expectedDomain) {
@@ -325,6 +328,34 @@ function validateSecurity(spec, filename) {
     }
     seenActiveStates.add(state);
   });
+  const policy = spec.command_policy;
+  if (!isObject(policy)) fail(filename, "command_policy", "must be an object");
+  if (!Number.isInteger(policy.audit_limit) || policy.audit_limit <= 0) {
+    fail(filename, "command_policy.audit_limit", "must be a positive integer");
+  }
+  for (const [service, message] of Object.entries(policy.confirmations ?? {})) {
+    const path = `command_policy.confirmations.${service}`;
+    if (!SERVICE_PATTERN.test(service)) fail(filename, path, "must be a domain.service name");
+    requireNonemptyString(message, filename, path);
+  }
+
+  elements.forEach((element, index) => {
+    const path = `elements[${index}]`;
+    if (element.id.startsWith("cameras_") && element.entity != null) {
+      validateEntityId(element.entity, filename, `${path}.entity`, "camera");
+    }
+    if (element.id.startsWith("zones_") && "active_states" in element) {
+      if (!Array.isArray(element.active_states) || element.active_states.length === 0) {
+        fail(filename, `${path}.active_states`, "must be a nonempty array");
+      }
+      element.active_states.forEach((state, stateIndex) => {
+        if (!STATE_PATTERN.test(state)) {
+          fail(filename, `${path}.active_states[${stateIndex}]`, "must be a valid state name");
+        }
+      });
+    }
+  });
+
   const cameraIds = new Set(
     elements.filter(({ id }) => id.startsWith("cameras_")).map(({ id }) => id),
   );
@@ -365,6 +396,14 @@ function validateSecurity(spec, filename) {
   }
 }
 
+const ROOM_ENTITY_DOMAINS = {
+  primary_light: "light",
+  temp_sensor: "sensor",
+  media_player: "media_player",
+  climate: "climate",
+  presence_sensor: "binary_sensor",
+};
+
 function validateRooms(spec, filename) {
   (spec.rooms ?? []).forEach((room, index) => {
     const path = `rooms[${index}]`;
@@ -374,6 +413,12 @@ function validateRooms(spec, filename) {
     if (!Number.isFinite(room.hue) || room.hue < 0 || room.hue > 360) {
       fail(filename, `${path}.hue`, "must be a number from 0 to 360");
     }
+    for (const [field, domain] of Object.entries(ROOM_ENTITY_DOMAINS)) {
+      if (room[field] != null) validateEntityId(room[field], filename, `${path}.${field}`, domain);
+    }
+    (room.secondary_lights ?? []).forEach((entity, lightIndex) =>
+      validateEntityId(entity, filename, `${path}.secondary_lights[${lightIndex}]`, "light"),
+    );
     const secondaryLights = room.secondary_lights ?? [];
     if (new Set(secondaryLights).size !== secondaryLights.length) {
       fail(filename, `${path}.secondary_lights`, "must not contain duplicate entities");

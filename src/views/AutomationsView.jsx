@@ -1,7 +1,8 @@
-import { defineComponent, onMounted, onUnmounted, ref } from "vue";
+import { defineComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useEscape } from "../composables/useEscape.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { executeCommand, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
 import { formatRelativeTime } from "../services/automationText.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
@@ -54,46 +55,43 @@ export default defineComponent({
 
     // Pull every automation.* entity from HA: friendly name, enabled state,
     // and when it last ran. Skips entities toggled in the last few seconds so
-    // a poll can't visibly revert an in-flight enable/disable.
-    onMounted(() => {
-      const refresh = async () => {
-        try {
-          const states = await fetchStatesMap();
-          const list = Object.values(states)
-            .filter((state) => state.entity_id.startsWith("automation."))
-            .map((state) => {
-              const last = state.attributes?.last_triggered;
-              return {
-                id: state.entity_id,
-                name: state.attributes?.friendly_name ?? state.entity_id,
-                on: state.state === "on",
-                lastTriggered: last ? new Date(last) : null,
-              };
-            })
-            .sort((a, b) => a.name.localeCompare(b.name));
-          const now = Date.now();
-          automations.value = list.map((item) => {
-            const guarded = now - (toggledAt[item.id] ?? 0) < GUARD_MS;
-            const current = automations.value.find((a) => a.id === item.id);
-            return guarded && current ? { ...item, on: current.on } : item;
-          });
-          error.value = "";
-        } catch (err) {
-          error.value = err.message;
-        } finally {
-          loaded.value = true;
-        }
-      };
-      const tick = () =>
-        refresh().then(() => {
-          if (!categoriesLoaded && automations.value.length) {
-            loadCategories(automations.value.map((item) => item.id));
-          }
+    // a poll can't visibly revert an in-flight enable/disable. Paused while
+    // the page is hidden.
+    const refresh = async () => {
+      try {
+        const states = await fetchStatesMap();
+        const list = Object.values(states)
+          .filter((state) => state.entity_id.startsWith("automation."))
+          .map((state) => {
+            const last = state.attributes?.last_triggered;
+            return {
+              id: state.entity_id,
+              name: state.attributes?.friendly_name ?? state.entity_id,
+              on: state.state === "on",
+              lastTriggered: last ? new Date(last) : null,
+            };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+        const now = Date.now();
+        automations.value = list.map((item) => {
+          const guarded = now - (toggledAt[item.id] ?? 0) < GUARD_MS;
+          const current = automations.value.find((a) => a.id === item.id);
+          return guarded && current ? { ...item, on: current.on } : item;
         });
-      tick();
-      const timer = setInterval(tick, POLL_MS);
-      onUnmounted(() => clearInterval(timer));
-    });
+        error.value = "";
+      } catch (err) {
+        error.value = err.message;
+      } finally {
+        loaded.value = true;
+      }
+    };
+    const tick = () =>
+      refresh().then(() => {
+        if (!categoriesLoaded && automations.value.length) {
+          loadCategories(automations.value.map((item) => item.id));
+        }
+      });
+    usePollWhileVisible(tick, POLL_MS);
 
     // Bucket the automations by category name (A→Z); anything without a
     // category lands in "Other" — or one unlabelled group when no categories

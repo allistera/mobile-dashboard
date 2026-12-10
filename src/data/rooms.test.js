@@ -22,9 +22,9 @@ describe("rooms loader", () => {
     }
   });
 
-  it("findRoom returns the matching room, or the first as fallback", () => {
+  it("findRoom returns the matching room, or null for an unknown id", () => {
     const [first] = rooms;
     expect(findRoom(first.id)).toBe(first);
-    expect(findRoom("definitely-not-a-room")).toBe(first);
+    expect(findRoom("definitely-not-a-room")).toBeNull();
   });
 });

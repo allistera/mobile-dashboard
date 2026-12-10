@@ -9,18 +9,24 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR supersedes an in-flight run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     name: Check & build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       # Vite+ manages the Node.js + npm versions itself (devEngines in
       # package.json), so no actions/setup-node step is needed.
       - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@v1
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
           node-version: "24"
           cache: true
@@ -34,11 +40,11 @@ jobs:
       - name: Unit tests
         run: vp test
 
+      - name: Build
+        run: vp build
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
       - name: Browser smoke tests
         run: vp run test:e2e
-
-      - name: Build
-        run: vp build

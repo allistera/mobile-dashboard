@@ -95,6 +95,8 @@ function validateTriggers(triggers) {
   }
 }
 
+const NON_ENTITY_TARGET_KEYS = ["area_id", "device_id", "floor_id", "label_id"];
+
 function validateActions(actions, warnings) {
   for (const action of asArray(actions)) {
     if (!isPlainObject(action)) throw new Error("Every automation action must be an object.");
@@ -106,15 +108,21 @@ function validateActions(actions, warnings) {
       if (automationPolicy.dangerousServices.includes(service)) {
         warnings.push(`${service} can change physical security.`);
       }
+      // HA resolves targets from the action itself, `target`, and `data`, so
+      // area/device/floor/label selectors in any of them would reach entities
+      // the allowlist never saw.
       if (
-        action.area_id != null ||
-        action.device_id != null ||
-        action.target?.area_id != null ||
-        action.target?.device_id != null
+        [action, action.target, action.data].some((scope) =>
+          NON_ENTITY_TARGET_KEYS.some((key) => scope?.[key] != null),
+        )
       ) {
         throw new Error("Automation actions may target only allowlisted entity ids.");
       }
-      const targets = [...asArray(action.entity_id), ...asArray(action.target?.entity_id)];
+      const targets = [
+        ...asArray(action.entity_id),
+        ...asArray(action.target?.entity_id),
+        ...asArray(action.data?.entity_id),
+      ];
       if (!targets.length) {
         throw new Error(`Service ${service} must target at least one known entity.`);
       }

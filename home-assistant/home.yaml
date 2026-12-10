@@ -2,7 +2,7 @@ page: Home
 route: /
 component: src/views/HomeView.jsx
 description: >-
-  Lan3333ding dashboard. Climate hero, "Running now" media + door activity, and the "Quick controls" tile grid all reflect live device state.
+  Landing dashboard. Climate hero, "Running now" media + door activity, and the "Quick controls" tile grid all reflect live device state.
 
 # --- scenes / chip row --------------------------------------------------
 # The top chip row, rendered dynamically from this list (add/remove/reorder

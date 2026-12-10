@@ -1,6 +1,7 @@
 import { defineComponent, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useEscape } from "../composables/useEscape.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import {
   clearCommandAudit,
   COMMAND_AUDIT_EVENT,
@@ -95,54 +96,56 @@ export default defineComponent({
 
     // Poll the HA logbook for every individual event in the window — state
     // changes, automation triggers, script runs — exactly what the logbook
-    // panel in Home Assistant shows.
+    // panel in Home Assistant shows. Paused while the page is hidden.
+    const refresh = async () => {
+      try {
+        const start = new Date(Date.now() - WINDOW_MS).toISOString();
+        const entries = await fetchLogbook(start);
+        const seenIds = new Map(); // base id → times seen, for collision suffixes
+        homeAssistantEvents = entries
+          .filter((entry) => entry.name && (entry.state != null || entry.message))
+          .map((entry) => {
+            const when = new Date(entry.when);
+            const domain = entry.domain ?? entry.entity_id?.split(".")[0] ?? "";
+            const state = entry.state != null ? String(entry.state) : "";
+            // stable across polls so rows aren't re-created as the window
+            // slides; a suffix only when one entity logs twice in one instant
+            const baseId = `${entry.entity_id ?? entry.name}-${entry.when}`;
+            const count = seenIds.get(baseId) ?? 0;
+            seenIds.set(baseId, count + 1);
+            return {
+              id: count ? `${baseId}-${count}` : baseId,
+              when,
+              name: entry.name,
+              // state changes read "→ On"; automation/script entries carry a
+              // message ("has been triggered") shown as "→ Triggered"
+              label: state
+                ? domain === "binary_sensor"
+                  ? binaryLabel(entry.entity_id ?? "", state)
+                  : humanState(state)
+                : /triggered/i.test(entry.message ?? "")
+                  ? "Triggered"
+                  : humanState(entry.message ?? ""),
+              sub: entry.entity_id ?? domain,
+              active: state ? ACTIVE_STATES.has(state) : true,
+            };
+          })
+          .reverse();
+        refreshCombinedEvents();
+        error.value = "";
+      } catch (err) {
+        error.value = err.message;
+      } finally {
+        loaded.value = true;
+      }
+    };
+    usePollWhileVisible(refresh, POLL_MS);
+
     onMounted(() => {
       refreshCombinedEvents();
-      const refresh = async () => {
-        try {
-          const start = new Date(Date.now() - WINDOW_MS).toISOString();
-          const entries = await fetchLogbook(start);
-          homeAssistantEvents = entries
-            .filter((entry) => entry.name && (entry.state != null || entry.message))
-            .map((entry, index) => {
-              const when = new Date(entry.when);
-              const domain = entry.domain ?? entry.entity_id?.split(".")[0] ?? "";
-              const state = entry.state != null ? String(entry.state) : "";
-              return {
-                // index keeps keys unique when one entity logs twice in a second
-                id: `${entry.entity_id ?? entry.name}-${entry.when}-${index}`,
-                when,
-                name: entry.name,
-                // state changes read "→ On"; automation/script entries carry a
-                // message ("has been triggered") shown as "→ Triggered"
-                label: state
-                  ? domain === "binary_sensor"
-                    ? binaryLabel(entry.entity_id ?? "", state)
-                    : humanState(state)
-                  : /triggered/i.test(entry.message ?? "")
-                    ? "Triggered"
-                    : humanState(entry.message ?? ""),
-                sub: entry.entity_id ?? domain,
-                active: state ? ACTIVE_STATES.has(state) : true,
-              };
-            })
-            .reverse();
-          refreshCombinedEvents();
-          error.value = "";
-        } catch (err) {
-          error.value = err.message;
-        } finally {
-          loaded.value = true;
-        }
-      };
-      refresh();
-      const timer = setInterval(refresh, POLL_MS);
       const onAudit = () => refreshCombinedEvents();
       window.addEventListener(COMMAND_AUDIT_EVENT, onAudit);
-      onUnmounted(() => {
-        clearInterval(timer);
-        window.removeEventListener(COMMAND_AUDIT_EVENT, onAudit);
-      });
+      onUnmounted(() => window.removeEventListener(COMMAND_AUDIT_EVENT, onAudit));
     });
 
     // Group the feed by day, each group a security-style timeline: coloured

@@ -2298,6 +2298,12 @@ textarea.input {
   opacity: 0;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .swatch-particles {
+    display: none;
+  }
+}
+
 @keyframes float-particle {
   0% {
     transform: translateY(110px) translateX(0) scale(0.7);

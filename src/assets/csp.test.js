@@ -36,6 +36,19 @@ describe("Content-Security-Policy", () => {
     expect(directives["worker-src"]).toContain("blob:");
   });
 
+  it("allows blob: media so hls.js can attach its MediaSource to <video>", () => {
+    const directives = parseCsp(contentSecurityPolicy());
+    expect(directives["media-src"]).toContain("blob:");
+  });
+
+  it("does not allow plaintext http: or ws: from the https site", () => {
+    const directives = parseCsp(contentSecurityPolicy());
+    for (const directive of ["img-src", "media-src", "connect-src"]) {
+      expect(directives[directive]).not.toContain("http:");
+      expect(directives[directive]).not.toContain("ws:");
+    }
+  });
+
   it("keeps script-src locked to same-origin (no blob: escape hatch there)", () => {
     const directives = parseCsp(contentSecurityPolicy());
     expect(directives["script-src"]).toEqual(["'self'"]);

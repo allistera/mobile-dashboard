@@ -108,6 +108,64 @@ describe("Home Assistant connection lifecycle", () => {
   });
 });
 
+describe("shared states map", () => {
+  beforeEach(() => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const statesResponse = (states) =>
+    new Response(JSON.stringify(states), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("does not serve the previous hub's cached states after switching hubs", async () => {
+    homeAssistant.saveConfig({ url: "https://one.example", token: "a" });
+    const fetchMock = vi.fn(async (url) =>
+      statesResponse([{ entity_id: url.startsWith("https://one") ? "light.one" : "light.two" }]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(Object.keys(await homeAssistant.fetchStatesMap())).toEqual(["light.one"]);
+    homeAssistant.saveConfig({ url: "https://two.example", token: "b" });
+    expect(Object.keys(await homeAssistant.fetchStatesMap())).toEqual(["light.two"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips per-entity fallbacks while the latest states refresh has failed", async () => {
+    homeAssistant.saveConfig({ url: "https://ha.example", token: "token" });
+    const fetchMock = vi.fn(async () => new Response("", { status: 502 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(homeAssistant.fetchStatesMap()).rejects.toThrow();
+    await expect(homeAssistant.stateOf("light.kitchen", null)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // a single-entity map (live push) is still served
+    const pushed = { state: "on" };
+    await expect(homeAssistant.stateOf("light.kitchen", { "light.kitchen": pushed })).resolves.toBe(
+      pushed,
+    );
+
+    // once a refresh succeeds the per-entity fallback works again
+    fetchMock.mockImplementation(async (url) =>
+      url.endsWith("/api/states")
+        ? statesResponse([])
+        : statesResponse({ entity_id: "light.kitchen", state: "off" }),
+    );
+    await homeAssistant.fetchStatesMap();
+    await expect(homeAssistant.stateOf("light.kitchen", null)).resolves.toEqual({
+      entity_id: "light.kitchen",
+      state: "off",
+    });
+  });
+});
+
 describe("audited Home Assistant commands", () => {
   beforeEach(() => {
     vi.stubGlobal("sessionStorage", memoryStorage());

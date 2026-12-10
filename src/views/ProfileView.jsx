@@ -1,8 +1,10 @@
-import { defineComponent, onMounted, onUnmounted, ref } from "vue";
+import { defineComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
 import { fetchStatesMap } from "../services/homeAssistant.js";
+import { isLive } from "../services/haLive.js";
+import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { getStoredTheme, resolveTheme, setTheme } from "../services/theme.js";
 
 const THEME_SEGMENTS = [
@@ -48,8 +50,15 @@ export default defineComponent({
       themePreference.value = result.preference;
     };
 
+    // Status dot for the hub row. An open live-push socket already proves HA
+    // is reachable, so only fall back to the (shared, briefly cached) states
+    // dump while the socket is down — and only while the page is visible.
     const isHubConnected = ref(null);
     const checkConnection = async () => {
+      if (isLive()) {
+        isHubConnected.value = true;
+        return;
+      }
       try {
         await fetchStatesMap();
         isHubConnected.value = true;
@@ -57,12 +66,7 @@ export default defineComponent({
         isHubConnected.value = false;
       }
     };
-
-    onMounted(() => {
-      checkConnection();
-      const timer = setInterval(checkConnection, 10000);
-      onUnmounted(() => clearInterval(timer));
-    });
+    usePollWhileVisible(checkConnection, 10000);
 
     const renderRow = (row) => {
       if (row.id === "appearance") {

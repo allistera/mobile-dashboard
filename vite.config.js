@@ -87,7 +87,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,ico}"],
+        globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico}"],
         // hls.js is lazy-loaded only when a camera stream opens, and streams
         // need the network anyway — don't make every install pre-download it
         globIgnores: ["**/hls*.js"],

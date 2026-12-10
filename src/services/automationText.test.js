@@ -92,6 +92,52 @@ describe("automation policy validation", () => {
     );
   });
 
+  it("rejects floor, label, area, and device selectors in target, data, or the action", () => {
+    const bypasses = [
+      { action: "light.turn_on", target: { entity_id: "light.kitchen", floor_id: "upstairs" } },
+      { action: "light.turn_on", target: { entity_id: "light.kitchen", label_id: "all" } },
+      { action: "light.turn_on", target: { entity_id: "light.kitchen" }, data: { area_id: "x" } },
+      { action: "light.turn_on", target: { entity_id: "light.kitchen" }, data: { device_id: "x" } },
+      { action: "light.turn_on", target: { entity_id: "light.kitchen" }, data: { floor_id: "x" } },
+      { action: "light.turn_on", target: { entity_id: "light.kitchen" }, data: { label_id: "x" } },
+      { action: "light.turn_on", entity_id: "light.kitchen", floor_id: "upstairs" },
+      { action: "light.turn_on", entity_id: "light.kitchen", label_id: "all" },
+    ];
+    for (const action of bypasses) {
+      expect(() =>
+        automationText.validateAutomationConfig({ ...validConfig, actions: [action] }, entities),
+      ).toThrow("Automation actions may target only allowlisted entity ids.");
+    }
+  });
+
+  it("checks data.entity_id targets against the service domain", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "lock.unlock", data: { entity_id: "light.kitchen" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Service lock.unlock cannot target light.kitchen.",
+    );
+  });
+
+  it("checks data.entity_id targets against the live entity index", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "lock.unlock", data: { entity_id: "lock.anything" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Entity lock.anything is not available in Home Assistant.",
+    );
+  });
+
+  it("accepts a data.entity_id target that matches the service domain", () => {
+    const config = {
+      ...validConfig,
+      actions: [{ action: "light.turn_on", data: { entity_id: "light.kitchen" } }],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).not.toThrow();
+  });
+
   it("rejects service calls without an explicit entity target", () => {
     const config = {
       ...validConfig,

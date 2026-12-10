@@ -1,7 +1,7 @@
 import { defineComponent, ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
-import { findRoom, rooms } from "../data/rooms.js";
+import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import {
@@ -16,6 +16,7 @@ import { createOptimisticCommandRunner } from "../services/uiCommandReliability.
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
 import RoomMediaCard from "../components/RoomMediaCard.jsx";
+import ThermostatDial from "../components/ThermostatDial.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
 
@@ -78,17 +79,20 @@ export default defineComponent({
       store.lastCommandError = message;
     });
 
+    // An unknown /rooms/:id (stale bookmark, mistyped link) has no room to
+    // drive: send it back to the grid and render nothing meanwhile, so no
+    // poll or control can touch another room's devices.
+    if (!findRoom(route.params.id)) {
+      router.replace("/rooms");
+      return () => null;
+    }
+
     const room = computed(() => findRoom(route.params.id));
     const warmth = ref("Warm");
     const mood = ref("relax");
 
     const close = () => router.push("/rooms");
     useEscape(close);
-
-    // A mistyped /rooms/:id would otherwise silently render the first room.
-    if (!rooms.some((entry) => entry.id === route.params.id)) {
-      router.replace("/rooms");
-    }
 
     /* --- dial: primary-light brightness + room temperature ------------- */
     const dialEl = ref(null);
@@ -127,60 +131,6 @@ export default defineComponent({
           // not connected / offline — keep current value
         }
       }
-    };
-
-    // Thermostat dial calculations
-    const thermostatDialPct = computed(() => {
-      const min = store.setTempMin || 15;
-      const max = store.setTempMax || 25;
-      return Math.min(1, Math.max(0, (store.setTemp - min) / (max - min)));
-    });
-
-    const thermostatDialHandleCoords = computed(() => {
-      const angleRad = (225 + thermostatDialPct.value * 270) * (Math.PI / 180);
-      const cx = 50 + 40 * Math.cos(angleRad);
-      const cy = 50 + 40 * Math.sin(angleRad);
-      return { cx, cy };
-    });
-
-    const onThermostatPointer = (event) => {
-      const el = event.currentTarget;
-      const rect = el.getBoundingClientRect();
-      const min = store.setTempMin || 15;
-      const max = store.setTempMax || 25;
-
-      const apply = (clientX, clientY) => {
-        const x = clientX - (rect.left + rect.width / 2);
-        const y = clientY - (rect.top + rect.height / 2);
-
-        let angle = Math.atan2(y, x) * (180 / Math.PI);
-        angle = (angle + 90 + 360) % 360;
-
-        let angleFromStart = (angle - 225 + 360) % 360;
-        let percentage = 0;
-        if (angleFromStart <= 270) {
-          percentage = angleFromStart / 270;
-        } else {
-          percentage = angleFromStart < 315 ? 1 : 0;
-        }
-
-        const temp = min + percentage * (max - min);
-        store.setClimateTemp(temp);
-      };
-
-      el.setPointerCapture?.(event.pointerId);
-      apply(event.clientX, event.clientY);
-
-      const move = (e) => apply(e.clientX, e.clientY);
-      const end = () => {
-        el.removeEventListener("pointermove", move);
-        el.removeEventListener("pointerup", end);
-        el.removeEventListener("pointercancel", end);
-      };
-
-      el.addEventListener("pointermove", move);
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
     };
 
     usePollWhileVisible(async () => {
@@ -295,11 +245,11 @@ export default defineComponent({
       const [h, s] = light.hsColor;
       const angle = h - 90;
       const angleRad = angle * (Math.PI / 180);
-      const radius = 55; // 110px diameter, 55px radius
-      const distance = (s / 100) * radius;
-      const x = 55 + distance * Math.cos(angleRad);
-      const y = 55 + distance * Math.sin(angleRad);
-      return { left: `${x}px`, top: `${y}px` };
+      // percentages of the wheel, so the handle tracks whatever size CSS gives it
+      const distance = (s / 100) * 50;
+      const x = 50 + distance * Math.cos(angleRad);
+      const y = 50 + distance * Math.sin(angleRad);
+      return { left: `${x}%`, top: `${y}%` };
     };
 
     const onColorWheelPointer = (light, event) => {
@@ -777,6 +727,7 @@ export default defineComponent({
                               key={preset.name}
                               type="button"
                               class="color-preset"
+                              aria-label={preset.name}
                               style={{
                                 background: `hsl(${preset.hs[0]}, ${preset.hs[1]}%, 60%)`,
                               }}
@@ -801,51 +752,7 @@ export default defineComponent({
                 HEATING · {room.value.name}
               </div>
 
-              <div class="thermo-dial large" onPointerdown={onThermostatPointer}>
-                <svg viewBox="0 0 100 100">
-                  <defs>
-                    <linearGradient
-                      id="thermostat-gradient-large"
-                      x1="0%"
-                      y1="100%"
-                      x2="100%"
-                      y2="0%"
-                    >
-                      <stop offset="0%" stop-color="oklch(0.7 0.09 230)" />
-                      <stop offset="60%" stop-color="oklch(0.82 0.1 90)" />
-                      <stop offset="100%" stop-color="oklch(0.65 0.15 40)" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    class="dial-track-bg"
-                    d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
-                    fill="none"
-                    stroke-width="5.5"
-                    stroke-linecap="round"
-                  />
-                  <path
-                    class="dial-track-active"
-                    d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
-                    fill="none"
-                    stroke-width="5.5"
-                    stroke-linecap="round"
-                    style={{
-                      strokeDashoffset: 188.5 * (1 - thermostatDialPct.value),
-                      stroke: "url(#thermostat-gradient-large)",
-                    }}
-                  />
-                  <circle
-                    class="dial-handle"
-                    cx={thermostatDialHandleCoords.value.cx}
-                    cy={thermostatDialHandleCoords.value.cy}
-                    r="4.5"
-                  />
-                </svg>
-                <div class="dial-face">
-                  <span class="target-val">{store.setTemp}°</span>
-                  <span class="status-lbl">Heating</span>
-                </div>
-              </div>
+              <ThermostatDial large statusLabel="Heating" />
 
               <div class="subtle" style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;">
                 Indoor temperature is{" "}

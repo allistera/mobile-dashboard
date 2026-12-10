@@ -90,6 +90,8 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
   };
 });
 
+/* The room with this id, or null for an unknown id — callers must handle the
+   miss rather than silently controlling a different room's devices. */
 export function findRoom(id) {
-  return rooms.find((room) => room.id === id) ?? rooms[0];
+  return rooms.find((room) => room.id === id) ?? null;
 }

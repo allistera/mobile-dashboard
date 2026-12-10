@@ -8,6 +8,7 @@ import { useMarquee } from "../composables/useMarquee.js";
 import { homeChips } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
+import ThermostatDial from "../components/ThermostatDial.jsx";
 
 // Climate hero label + icon per hvac_action (or hvac_mode fallback).
 const hvacLabels = {
@@ -26,7 +27,6 @@ export default defineComponent({
     const {
       scene,
       runningScenes,
-      setTemp,
       currentTemp,
       climateAction,
       climateArea,
@@ -52,59 +52,6 @@ export default defineComponent({
           icon: "thermostat",
         },
     );
-
-    const dialPct = computed(() => {
-      const min = store.setTempMin || 15;
-      const max = store.setTempMax || 25;
-      return Math.min(1, Math.max(0, (setTemp.value - min) / (max - min)));
-    });
-
-    const dialHandleCoords = computed(() => {
-      const angleRad = (225 + dialPct.value * 270) * (Math.PI / 180);
-      const cx = 50 + 40 * Math.cos(angleRad);
-      const cy = 50 + 40 * Math.sin(angleRad);
-      return { cx, cy };
-    });
-
-    const onThermostatPointer = (event) => {
-      const el = event.currentTarget;
-      const rect = el.getBoundingClientRect();
-      const min = store.setTempMin || 15;
-      const max = store.setTempMax || 25;
-
-      const apply = (clientX, clientY) => {
-        const x = clientX - (rect.left + rect.width / 2);
-        const y = clientY - (rect.top + rect.height / 2);
-
-        let angle = Math.atan2(y, x) * (180 / Math.PI);
-        angle = (angle + 90 + 360) % 360;
-
-        let angleFromStart = (angle - 225 + 360) % 360;
-        let percentage = 0;
-        if (angleFromStart <= 270) {
-          percentage = angleFromStart / 270;
-        } else {
-          percentage = angleFromStart < 315 ? 1 : 0;
-        }
-
-        const temp = min + percentage * (max - min);
-        store.setClimateTemp(temp);
-      };
-
-      el.setPointerCapture?.(event.pointerId);
-      apply(event.clientX, event.clientY);
-
-      const move = (e) => apply(e.clientX, e.clientY);
-      const end = () => {
-        el.removeEventListener("pointermove", move);
-        el.removeEventListener("pointerup", end);
-        el.removeEventListener("pointercancel", end);
-      };
-
-      el.addEventListener("pointermove", move);
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
-    };
 
     // Pull the live home values from Home Assistant, then refresh them
     // periodically so the hero + running-now rows track real device state.
@@ -310,42 +257,7 @@ export default defineComponent({
             <div class="temp">{currentTemp.value}°</div>
             <div class="sub">Indoor temp · {climateArea.value}</div>
           </div>
-          <div class="thermo-dial" onPointerdown={onThermostatPointer}>
-            <svg viewBox="0 0 100 100">
-              <defs>
-                <linearGradient id="thermostat-gradient" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="oklch(0.7 0.09 230)" />
-                  <stop offset="60%" stop-color="oklch(0.82 0.1 90)" />
-                  <stop offset="100%" stop-color="oklch(0.65 0.15 40)" />
-                </linearGradient>
-              </defs>
-              <path
-                class="dial-track-bg"
-                d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
-                fill="none"
-                stroke-width="6.5"
-                stroke-linecap="round"
-              />
-              <path
-                class="dial-track-active"
-                d="M 21.72 78.28 A 40 40 0 1 1 78.28 78.28"
-                fill="none"
-                stroke-width="6.5"
-                stroke-linecap="round"
-                style={{ strokeDashoffset: 188.5 * (1 - dialPct.value) }}
-              />
-              <circle
-                class="dial-handle"
-                cx={dialHandleCoords.value.cx}
-                cy={dialHandleCoords.value.cy}
-                r="5"
-              />
-            </svg>
-            <div class="dial-face">
-              <span class="target-val">{setTemp.value}°</span>
-              <span class="status-lbl">{hvac.value.text}</span>
-            </div>
-          </div>
+          <ThermostatDial statusLabel={hvac.value.text} />
         </div>
 
         {/* running now */}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import { saveConfig } from "../services/homeAssistant.js";
+import { getCommandAudit, saveConfig } from "../services/homeAssistant.js";
+import { homeRuntime } from "../data/homeSpec.js";
 import { useDashboardStore } from "./dashboard.js";
 
 function memoryStorage() {
@@ -19,13 +20,65 @@ function memoryStorage() {
 
 describe("setClimateTemp", () => {
   let store;
+  const yamlEntity = homeRuntime.targetTemperature.entity;
+  const setValueCommands = () =>
+    getCommandAudit().filter((entry) => entry.command === "input_number.set_value");
+
   beforeEach(() => {
+    // home.yaml leaves climate_set_temp unwired; wire a helper for these tests
+    homeRuntime.targetTemperature.entity = "input_number.test_heating_target";
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
     setActivePinia(createPinia());
     store = useDashboardStore();
     // the input_number helper's real config, as fetchSetTemp would apply it
     store.setTempMin = 15;
     store.setTempMax = 25;
     store.setTempStep = 0.5;
+  });
+
+  afterEach(() => {
+    homeRuntime.targetTemperature.entity = yamlEntity;
+    vi.unstubAllGlobals();
+  });
+
+  it("previews a dial drag locally without sending a command", () => {
+    store.setTemp = 20;
+    store.previewClimateTemp(21.3);
+    store.previewClimateTemp(22.6);
+    expect(store.setTemp).toBe(22.5);
+    expect(setValueCommands()).toHaveLength(0);
+    store.setClimateTemp(20); // release back at the start: still nothing to send
+    expect(setValueCommands()).toHaveLength(0);
+  });
+
+  it("commits a dial drag with a single command", async () => {
+    store.setTemp = 20;
+    store.previewClimateTemp(21.3);
+    store.previewClimateTemp(22.6);
+    await store.setClimateTemp(22.6);
+    expect(setValueCommands()).toHaveLength(1);
+    expect(setValueCommands()[0].entityId).toBe("input_number.test_heating_target");
+  });
+
+  it("sends nothing when the snapped value is unchanged", async () => {
+    store.setTemp = 23;
+    await store.setClimateTemp(23.1);
+    store.previewClimateTemp(24);
+    await store.setClimateTemp(23); // dragged away and back
+    expect(store.setTemp).toBe(23);
+    expect(setValueCommands()).toHaveLength(0);
+  });
+
+  it("is a no-op when the target entity is not configured", async () => {
+    homeRuntime.targetTemperature.entity = null;
+    store.setTemp = 23;
+    store.previewClimateTemp(20);
+    await store.setClimateTemp(24);
+    store.nudgeTemp(1);
+    expect(store.setTemp).toBe(23);
+    expect(store.lastCommandError).toBe("");
+    expect(setValueCommands()).toHaveLength(0);
   });
 
   it("snaps to the step grid without float drift", () => {
@@ -166,5 +219,123 @@ describe("activateScene", () => {
     await store.activateScene("scene_home");
     expect(store.runningScenes.scene_home).toBe(false);
     expect(store.lastCommandError).toBe("Home Assistant is not connected.");
+  });
+});
+
+/* Live push routing + versioned rollback. HA is configured against a stubbed
+   fetch so any REST fallback would be observable. */
+describe("live push routing", () => {
+  let store;
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    store = useDashboardStore();
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+    saveConfig({ url: "https://ha.example", token: "token" });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("updates every element backed by the pushed entity", async () => {
+    const { homeRuntime } = await import("../data/homeSpec.js");
+    const entity = homeRuntime.currentTemperature.entity;
+    const stat = store.stats.find((item) => item.entity === entity);
+    expect(stat).toBeDefined();
+
+    store.applyStateChange(entity, { entity_id: entity, state: "19.4", attributes: {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(store.currentTemp).toBe(19);
+    expect(stat.value).toBe(19.4);
+  });
+
+  it("re-evaluates a zone from known sensor states and coalesces timeline refreshes", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(() => Promise.reject(new Error("offline")));
+    vi.stubGlobal("fetch", fetchMock);
+    const fetchActivity = vi.spyOn(store, "fetchActivity").mockImplementation(() => {});
+    const zone = store.zones.find((item) => item.sensors.length);
+    const active = zone.activeStates[0];
+    const sensor = zone.sensors[0];
+
+    store.refreshZones(Object.fromEntries(zone.sensors.map((s) => [s, { state: "off" }])));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(zone.open).toBe(false);
+
+    store.applyStateChange(sensor, { entity_id: sensor, state: active });
+    store.applyStateChange(sensor, { entity_id: sensor, state: "off" });
+    store.applyStateChange(sensor, { entity_id: sensor, state: active });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(zone.open).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchActivity).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(fetchActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears media artwork when the player reports none, keeps it for other pushes", async () => {
+    const { homeRuntime } = await import("../data/homeSpec.js");
+    const entity = homeRuntime.mediaPlayer.art.entity;
+    store.mediaArt = "https://img.example/cover.jpg";
+
+    await store.fetchMedia({ "sensor.unrelated": { state: "1", attributes: {} } });
+    expect(store.mediaArt).toBe("https://img.example/cover.jpg");
+
+    await store.fetchMedia({ [entity]: { entity_id: entity, state: "idle", attributes: {} } });
+    expect(store.mediaArt).toBe("");
+  });
+});
+
+describe("versioned rollback", () => {
+  let store;
+  let responders;
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    store = useDashboardStore();
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal("confirm", () => true);
+    saveConfig({ url: "https://ha.example", token: "token" });
+    responders = [];
+    vi.stubGlobal(
+      "fetch",
+      () => new Promise((resolve, reject) => responders.push({ resolve, reject })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps a newer alarm mode when an older command fails", async () => {
+    store.securityMode = "Off";
+    store.securityState = "disarmed";
+
+    const first = store.setSecurityMode("Home");
+    const second = store.setSecurityMode("Away");
+    responders[1].resolve(new Response("[]", { status: 200 }));
+    await second;
+    responders[0].reject(new Error("boom"));
+    await first;
+
+    expect(store.securityMode).toBe("Away");
+    expect(store.lastCommandError).toBe("");
+    expect(store.pendingCommand).toBe("");
+  });
+
+  it("keeps a newer script chip intent when an older command fails", async () => {
+    store.runningScenes.scene_home = false;
+
+    const first = store.activateScene("scene_home"); // run
+    store.activateScene("scene_home"); // stop
+    const third = store.activateScene("scene_home"); // run again
+    responders[2].resolve(new Response("[]", { status: 200 }));
+    await third;
+    responders[0].reject(new Error("boom"));
+    await first;
+
+    expect(store.runningScenes.scene_home).toBe(true);
+    expect(store.lastCommandError).toBe("");
   });
 });

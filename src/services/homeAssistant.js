@@ -77,6 +77,8 @@ export function saveConfig(config, options = {}) {
 export function clearConfig() {
   browserStorage("sessionStorage")?.removeItem(STORAGE_KEY);
   browserStorage("localStorage")?.removeItem(STORAGE_KEY);
+  // saveConfig runs through here too: never serve the previous hub's states
+  resetStatesCache();
 }
 
 function auditStorage() {
@@ -254,11 +256,16 @@ export function callService(domain, service, data) {
 /* Read an entity from a pre-fetched states map (fetchStatesMap), falling back
    to a live GET — lets a whole screen refresh from one /api/states call. A map
    that lacks the entity rejects, so callers' catch-and-keep behaviour is the
-   same on both paths. */
+   same on both paths. When the latest /api/states refresh failed, HA is
+   presumed unreachable and the per-entity fallback rejects too, so a failed
+   poll doesn't fan out into one GET per element; callers keep their values. */
 export function stateOf(entityId, map) {
   if (map) {
     const state = map[entityId];
     return state ? Promise.resolve(state) : Promise.reject(new Error(`${entityId} missing`));
+  }
+  if (statesMapFailedAt && Date.now() - statesMapFailedAt < STATES_FAILURE_MS) {
+    return Promise.reject(new Error("Home Assistant states are unavailable."));
   }
   return fetchState(entityId);
 }
@@ -268,7 +275,9 @@ export function stateOf(entityId, map) {
    in-flight request and the result is reused for a few seconds, so the
    screens' per-entity fan-outs collapse into a single dump per poll. */
 const STATES_CACHE_MS = 5000;
+const STATES_FAILURE_MS = 60000; // how long a failed refresh suppresses per-entity GETs
 let statesCache = null; // { at, promise }
+let statesMapFailedAt = 0; // when the latest /api/states refresh failed (0 = it didn't)
 export function fetchStatesMap() {
   const now = Date.now();
   if (statesCache && now - statesCache.at < STATES_CACHE_MS) return statesCache.promise;
@@ -278,10 +287,22 @@ export function fetchStatesMap() {
     return map;
   });
   statesCache = { at: now, promise };
-  promise.catch(() => {
-    if (statesCache?.promise === promise) statesCache = null; // don't cache failures
-  });
+  promise.then(
+    () => {
+      if (statesCache?.promise === promise) statesMapFailedAt = 0;
+    },
+    () => {
+      if (statesCache?.promise !== promise) return; // superseded (e.g. hub switched)
+      statesCache = null; // don't cache failures
+      statesMapFailedAt = Date.now();
+    },
+  );
   return promise;
+}
+
+function resetStatesCache() {
+  statesCache = null;
+  statesMapFailedAt = 0;
 }
 
 /* Run a batch of WebSocket API commands over one short-lived connection and

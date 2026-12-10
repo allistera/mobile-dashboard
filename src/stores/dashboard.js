@@ -17,7 +17,10 @@ import { securityAlarm, securityCameras, securityZones } from "../data/securityS
 
 /* Resolve several independent YAML mappings without assuming they share an
    entity. A tiny per-call promise cache keeps the common same-entity case to
-   one request while allowing each mapping to move independently in YAML. */
+   one request while allowing each mapping to move independently in YAML.
+   A value is `undefined` when its entity couldn't be read (not in the map /
+   offline) and `null` when the entity was read but the value is absent — so
+   callers can tell "keep the last value" from "the attribute went away". */
 async function runtimeValues(specs, map) {
   const states = new Map();
   const values = await Promise.all(
@@ -27,7 +30,9 @@ async function runtimeValues(specs, map) {
       try {
         const state = await states.get(spec.entity);
         const value = readValue(state, spec.value);
-        return [key, value ?? (spec.fallbackValue ? readValue(state, spec.fallbackValue) : value)];
+        const resolved =
+          value ?? (spec.fallbackValue ? readValue(state, spec.fallbackValue) : value);
+        return [key, resolved ?? null];
       } catch {
         return [key, undefined];
       }
@@ -44,11 +49,23 @@ const CURRENT_TEMP_PATH = homeRuntime.currentTemperature.value;
 /* Live HA mapping for the climate hero's target temperature ("Set to 23°").
    Spec: home-assistant/home.yaml → climate_set_temp. The stepper writes back
    via input_number.set_value, so polling must not clobber an edit mid-flight. */
-const SET_TEMP_ENTITY = homeRuntime.targetTemperature.entity;
 const SET_TEMP_PATH = homeRuntime.targetTemperature.value;
 const SET_TEMP_GUARD_MS = 6000; // ignore polled value briefly after a local edit
 let setTempEditedAt = 0;
 let setTempCommandId = 0;
+let setTempPreview = null; // target before the current dial drag (null when idle)
+// Read at call time (not frozen into a const) so the climate actions see the
+// YAML mapping as it is now; home.yaml currently leaves it unset (null).
+const setTempEntity = () => homeRuntime.targetTemperature.entity;
+/* Bounds + step come from the helper: snap to the step grid and trim float
+   drift (e.g. 21 + 0.5 → "21.5"), then re-clamp — a max that's off the step
+   grid must win over the snap. */
+function snapClimateTemp(store, targetValue) {
+  const step = store.setTempStep || 0.5;
+  const next = Math.min(store.setTempMax, Math.max(store.setTempMin, targetValue));
+  const snapped = Number((Math.round(next / step) * step).toFixed(2));
+  return Math.min(store.setTempMax, Math.max(store.setTempMin, snapped));
+}
 
 /* Live HA mappings for the climate hero status + "Running now" media row.
    Spec: home-assistant/home.yaml → climate_action, climate_area_name, media_*. */
@@ -76,6 +93,7 @@ let mediaCommandId = 0;
 const ALARM_ENTITY = securityAlarm.entity;
 const ALARM_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 let alarmEditedAt = 0;
+let alarmCommandId = 0; // latest optimistic arm/disarm
 // HA alarm state → segment label. Transitional states (arming/pending) aren't
 // listed — they resolve through Alarmo's arm_mode attribute instead, so the
 // target segment stays highlighted through the exit delay.
@@ -88,7 +106,11 @@ const ALARM_MODE_TO_SERVICE = Object.fromEntries(
 
 /* Zone cards are data-driven from the `zones:` list in security.yaml (see
    securityZones / src/data/securitySpec.js). Each zone carries the YAML active
-   states used by its card, timeline, browser alert, and HA background sync. */
+   states used by its card, timeline, browser alert, and HA background sync.
+   A pushed sensor change re-evaluates its zone from the last-known state of
+   the zone's other sensors (filled by polls and pushes) instead of a REST
+   round trip per sensor; it only falls back to REST while a sensor is unknown. */
+const zoneSensorStates = new Map(); // sensor entity_id → last-known state object
 
 /* Recent-activity timeline: state changes over the last day for the alarm
    panel + every zone sensor (derived from the YAML, so new zones show up
@@ -96,6 +118,13 @@ const ALARM_MODE_TO_SERVICE = Object.fromEntries(
 const ACTIVITY_WINDOW_MS = 24 * 3600 * 1000;
 const ACTIVITY_LIMIT = 6;
 let activityBusy = false; // skip a poll if the previous history fetch is slow
+/* Pushed alarm/zone changes refresh the timeline through a trailing window:
+   the first push schedules one fetch ACTIVITY_PUSH_DELAY_MS later and later
+   pushes ride along with it, so a busy motion sensor costs at most one 24h
+   history download per window — and the fetch always runs after the newest
+   push, so the latest event is never dropped. */
+const ACTIVITY_PUSH_DELAY_MS = 10000;
+let activityPushTimer = null;
 
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
    home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
@@ -126,6 +155,8 @@ function downsample(values, limit) {
 // Default selected chip = the first scene-type chip (script chips only light up
 // while running, so they can't be the default selection).
 const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
+let sceneCommandId = 0; // latest tap on the scene chip row (one selected scene)
+const scriptCommandIds = {}; // script chip id → latest optimistic run/stop
 
 let liveWired = false; // connectLive() runs once per app load
 
@@ -194,8 +225,9 @@ export const useDashboardStore = defineStore("dashboard", {
        Assistant. Skips overwriting setTemp for a moment after a local edit so a
        poll landing mid-write can't visibly revert the value the user just set. */
     async fetchSetTemp(map) {
+      if (!setTempEntity()) return; // unwired in YAML — keep the fallback
       try {
-        const state = await stateOf(SET_TEMP_ENTITY, map);
+        const state = await stateOf(setTempEntity(), map);
         const min = Number(state.attributes?.min);
         const max = Number(state.attributes?.max);
         const step = Number(state.attributes?.step);
@@ -214,23 +246,31 @@ export const useDashboardStore = defineStore("dashboard", {
     nudgeTemp(direction) {
       this.setClimateTemp(this.setTemp + direction * (this.setTempStep || 0.5));
     },
-    /* Set the target temperature (from the stepper or the radial dial drag),
-       optimistically, then push it to HA. Bounds + step come from the helper:
-       snap to the step grid and trim float drift (e.g. 21 + 0.5 → "21.5"),
-       then re-clamp — a max that's off the step grid must win over the snap. */
-    setClimateTemp(targetValue) {
-      const previous = this.setTemp;
-      const step = this.setTempStep || 0.5;
-      const next = Math.min(this.setTempMax, Math.max(this.setTempMin, targetValue));
-      const snapped = Number((Math.round(next / step) * step).toFixed(2));
-      this.setTemp = Math.min(this.setTempMax, Math.max(this.setTempMin, snapped));
+    /* Move the target while dragging the dial — visual only, no HA write yet.
+       The edit guard keeps a poll from reverting the value mid-drag. An
+       unwired target (no entity in YAML) leaves the dial display-only. */
+    previewClimateTemp(targetValue) {
+      if (!setTempEntity()) return;
+      setTempPreview ??= this.setTemp;
+      this.setTemp = snapClimateTemp(this, targetValue);
       setTempEditedAt = Date.now();
+    },
+    /* Commit the target temperature (stepper, keyboard, or dial release),
+       optimistically, then push it to HA once. No-op when the target isn't
+       wired or the snapped value hasn't changed from before the edit. */
+    setClimateTemp(targetValue) {
+      if (!setTempEntity()) return;
+      const previous = setTempPreview ?? this.setTemp;
+      setTempPreview = null;
+      this.setTemp = snapClimateTemp(this, targetValue);
+      setTempEditedAt = Date.now();
+      if (this.setTemp === previous) return;
       const commandId = ++setTempCommandId;
       this.lastCommandError = "";
       return executeCommand({
         domain: "input_number",
         service: "set_value",
-        data: { entity_id: SET_TEMP_ENTITY, value: this.setTemp },
+        data: { entity_id: setTempEntity(), value: this.setTemp },
         label: "Set heating target",
       }).catch((err) => {
         if (setTempCommandId === commandId) {
@@ -255,6 +295,8 @@ export const useDashboardStore = defineStore("dashboard", {
       const { art, title, source, state } = await runtimeValues(MEDIA_RUNTIME, map);
       if (title != null) this.mediaTitle = String(title);
       if (source != null) this.mediaSource = String(source);
+      // null = player read but no artwork (playback stopped) → placeholder;
+      // undefined = player not in this map → keep the current image
       if (art !== undefined) this.mediaArt = resolveImageUrl(art);
       if (Date.now() - mediaEditedAt < MEDIA_GUARD_MS) return;
       if (state != null) this.mediaState = String(state);
@@ -415,6 +457,8 @@ export const useDashboardStore = defineStore("dashboard", {
       if (action.domain === "script" && action.entity) {
         const wasRunning = Boolean(this.runningScenes[id]);
         this.runningScenes[id] = !wasRunning; // optimistic until HA confirms
+        const scriptCommandId = (scriptCommandIds[id] ?? 0) + 1;
+        scriptCommandIds[id] = scriptCommandId;
         this.lastCommandError = "";
         return executeCommand({
           domain: "script",
@@ -422,13 +466,17 @@ export const useDashboardStore = defineStore("dashboard", {
           data: { entity_id: action.entity },
           label: `${wasRunning ? "Stop" : "Run"} ${action.label}`,
         }).catch((err) => {
-          this.runningScenes[id] = wasRunning; // write failed — put it back
-          this.lastCommandError = err?.message ?? `${action.label} command failed.`;
+          // write failed — put it back, unless a newer tap superseded it
+          if (scriptCommandIds[id] === scriptCommandId) {
+            this.runningScenes[id] = wasRunning;
+            this.lastCommandError = err?.message ?? `${action.label} command failed.`;
+          }
           return { error: err?.message ?? `${action.label} command failed.` };
         });
       }
       const previous = this.scene;
       this.scene = id; // scene chip (or unconfigured) → selected highlight
+      const commandId = ++sceneCommandId;
       if (action.entity) {
         this.lastCommandError = "";
         return executeCommand({
@@ -437,8 +485,11 @@ export const useDashboardStore = defineStore("dashboard", {
           data: { entity_id: action.entity },
           label: `Activate ${action.label}`,
         }).catch((err) => {
-          this.scene = previous;
-          this.lastCommandError = err?.message ?? `${action.label} command failed.`;
+          // only the latest tap on the row may roll the highlight back
+          if (sceneCommandId === commandId) {
+            this.scene = previous;
+            this.lastCommandError = err?.message ?? `${action.label} command failed.`;
+          }
           return { error: err?.message ?? `${action.label} command failed.` };
         });
       }
@@ -571,6 +622,11 @@ export const useDashboardStore = defineStore("dashboard", {
     /* Refresh every zone card from HA (called on mount + poll). */
     refreshZones(map) {
       for (const zone of this.zones) {
+        // a full states map also tells us which sensors HA doesn't have
+        // (null), so pushes for their siblings needn't fall back to REST
+        if (map) {
+          for (const sensor of zone.sensors) zoneSensorStates.set(sensor, map[sensor] ?? null);
+        }
         if (zone.sensors.length) this.fetchZone(zone.id, map);
       }
     },
@@ -585,6 +641,9 @@ export const useDashboardStore = defineStore("dashboard", {
       const zone = this.zones.find((z) => z.id === id);
       if (!zone || !zone.sensors.length) return;
       const results = await Promise.allSettled(zone.sensors.map((sensor) => stateOf(sensor, map)));
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") zoneSensorStates.set(zone.sensors[index], result.value);
+      });
       const states = results
         .filter((result) => result.status === "fulfilled")
         .map((result) => result.value.state)
@@ -610,6 +669,10 @@ export const useDashboardStore = defineStore("dashboard", {
       this.securityMode = mode;
       this.securityState = mode === "Off" ? config.state : "arming";
       alarmEditedAt = Date.now();
+      // only the latest tap may roll back or clear the pending state, so a
+      // stale failure can't overwrite a newer mode the user already chose
+      const commandId = ++alarmCommandId;
+      const isLatest = () => alarmCommandId === commandId;
       try {
         const result = await executeCommand({
           domain: "alarm_control_panel",
@@ -618,18 +681,21 @@ export const useDashboardStore = defineStore("dashboard", {
           label: `${mode === "Off" ? "Disarm" : `Arm ${mode}`} security system`,
           confirmMessage: config?.confirm,
         });
-        if (result?.cancelled) {
+        if (result?.cancelled && isLatest()) {
           this.securityMode = previousMode;
           this.securityState = previousState;
         }
         return result;
       } catch (err) {
-        this.securityMode = previousMode;
-        this.securityState = previousState;
-        this.lastCommandError = err?.message ?? "Security command failed.";
-        return { error: this.lastCommandError };
+        const message = err?.message ?? "Security command failed.";
+        if (isLatest()) {
+          this.securityMode = previousMode;
+          this.securityState = previousState;
+          this.lastCommandError = message;
+        }
+        return { error: message };
       } finally {
-        this.pendingCommand = "";
+        if (isLatest()) this.pendingCommand = "";
       }
     },
     /* Toggle a quick-control tile on/off, optimistically, then tell HA. Writes
@@ -705,46 +771,59 @@ export const useDashboardStore = defineStore("dashboard", {
         this.fetchActivity();
       });
     },
-    /* Route one pushed state change to whatever it feeds. A single-entity map
-       reuses the fetch actions unchanged — entities the action also reads but
-       that aren't in the map just keep their current values (stateOf rejects,
-       the action catches). Zones re-read over REST instead: a zone can watch
-       several sensors and needs all of them to decide open/closed. */
+    /* Refresh the activity timeline after a pushed alarm/zone change, at most
+       once per ACTIVITY_PUSH_DELAY_MS (see activityPushTimer). A fetch still
+       in flight when the window closes would skip this run, so wait it out. */
+    scheduleActivityRefresh() {
+      if (activityPushTimer) return; // the pending run will include this change
+      const run = () => {
+        if (activityBusy) {
+          activityPushTimer = setTimeout(run, ACTIVITY_PUSH_DELAY_MS);
+          return;
+        }
+        activityPushTimer = null;
+        this.fetchActivity();
+      };
+      activityPushTimer = setTimeout(run, ACTIVITY_PUSH_DELAY_MS);
+    },
+    /* Route one pushed state change to every element it feeds — one entity
+       can back several (e.g. the climate hero and a stat tile), so there are
+       no early returns between consumers. A single-entity map reuses the
+       fetch actions unchanged — entities the action also reads but that
+       aren't in the map just keep their current values (stateOf rejects, the
+       action catches). Zones are re-evaluated from the last-known state of
+       all their sensors (no REST unless one is still unknown). */
     applyStateChange(entityId, state) {
       const mini = { [entityId]: state };
-      switch (entityId) {
-        case CURRENT_TEMP_ENTITY:
-          return this.fetchCurrentTemp(mini);
-        case SET_TEMP_ENTITY:
-          return this.fetchSetTemp(mini);
-        case ALARM_ENTITY:
-          if (
-            state.state === securityAlarm.triggeredState &&
-            this.securityState !== securityAlarm.triggeredState &&
-            shouldNotifyAlarm(getPrefs())
-          ) {
-            securityAlert("Alarm triggered", "The security system has been triggered.");
-          }
-          this.fetchAlarm(mini);
-          this.fetchActivity(); // arm/disarm/trigger shows up in the timeline
-          return;
+      if (entityId === CURRENT_TEMP_ENTITY) this.fetchCurrentTemp(mini);
+      if (entityId && entityId === setTempEntity()) this.fetchSetTemp(mini);
+      if (entityId === ALARM_ENTITY) {
+        if (
+          state.state === securityAlarm.triggeredState &&
+          this.securityState !== securityAlarm.triggeredState &&
+          shouldNotifyAlarm(getPrefs())
+        ) {
+          securityAlert("Alarm triggered", "The security system has been triggered.");
+        }
+        this.fetchAlarm(mini);
+        this.scheduleActivityRefresh(); // arm/disarm/trigger shows up in the timeline
       }
-      if (CLIMATE_ENTITIES.has(entityId)) return this.fetchClimateStatus(mini);
-      if (MEDIA_ENTITIES.has(entityId)) return this.fetchMedia(mini);
-      const tile = this.tiles.find((t) => t.entity === entityId);
-      if (tile) return this.fetchTile(tile.id, mini);
-      const stats = this.stats.filter((s) => s.entity === entityId);
-      if (stats.length) {
-        for (const stat of stats) this.fetchStat(stat.id, mini);
-        return;
+      if (CLIMATE_ENTITIES.has(entityId)) this.fetchClimateStatus(mini);
+      if (MEDIA_ENTITIES.has(entityId)) this.fetchMedia(mini);
+      for (const tile of this.tiles) {
+        if (tile.entity === entityId) this.fetchTile(tile.id, mini);
       }
-      const chip = homeChips.find((c) => c.domain === "script" && c.entity === entityId);
-      if (chip) {
-        this.runningScenes[chip.id] = state.state === "on";
-        return;
+      for (const stat of this.stats) {
+        if (stat.entity === entityId) this.fetchStat(stat.id, mini);
       }
-      const zone = this.zones.find((z) => z.sensors.includes(entityId));
-      if (zone) {
+      for (const chip of homeChips) {
+        if (chip.domain === "script" && chip.entity === entityId) {
+          this.runningScenes[chip.id] = state.state === "on";
+        }
+      }
+      const zones = this.zones.filter((z) => z.sensors.includes(entityId));
+      if (zones.length) zoneSensorStates.set(entityId, state);
+      for (const zone of zones) {
         // a zone opening is worth an immediate heads-up when the user's
         // criteria say so (per-zone: off / only while armed / always —
         // set on the Notifications settings screen)
@@ -759,10 +838,16 @@ export const useDashboardStore = defineStore("dashboard", {
             armed ? "The security system is armed." : "Zone activity.",
           );
         }
-        this.fetchZone(zone.id);
-        this.fetchActivity(); // opened/closed shows up in the timeline
-        return;
+        if (zone.sensors.every((sensor) => zoneSensorStates.has(sensor))) {
+          const known = Object.fromEntries(
+            zone.sensors.map((sensor) => [sensor, zoneSensorStates.get(sensor)]),
+          );
+          this.fetchZone(zone.id, known);
+        } else {
+          this.fetchZone(zone.id); // a sibling sensor was never seen — ask REST once
+        }
       }
+      if (zones.length) this.scheduleActivityRefresh(); // opened/closed shows up in the timeline
       if (this.cameras.some((camera) => camera.entity === entityId)) {
         this.fetchCameras(mini);
       }
