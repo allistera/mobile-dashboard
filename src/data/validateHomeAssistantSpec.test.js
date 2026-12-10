@@ -176,7 +176,7 @@ describe("Home Assistant YAML validation", () => {
     expectInvalid("security.yaml", unknownCamera, "camera_actions.cameras_missing");
 
     const mismatchedDomain = structuredClone(securitySpec);
-    mismatchedDomain.camera_actions.cameras_front_door[0].domain = "light";
+    mismatchedDomain.camera_actions.cameras_front_door[0].domain = "lock";
     expectInvalid("security.yaml", mismatchedDomain, "camera_actions.cameras_front_door[0].domain");
   });
 

@@ -8,12 +8,12 @@ describe("YAML runtime configuration", () => {
   it("drives the Home Assistant entities used by the dashboard store", () => {
     expect(home.homeRuntime).toEqual({
       currentTemperature: {
-        entity: "sensor.average_temperature_helper",
+        entity: "sensor.average_indoor_temperature",
         value: "state",
         fallback: 21,
       },
       targetTemperature: {
-        entity: "input_number.heating_target_temperature",
+        entity: null,
         value: "state",
         fallback: 23,
         min: 15,
@@ -22,35 +22,35 @@ describe("YAML runtime configuration", () => {
       },
       climateStatus: {
         action: {
-          entity: "climate.wireless_temperature_sensor_x",
+          entity: null,
           value: "attributes.hvac_action",
           fallbackValue: "state",
           fallback: "heat",
         },
         area: {
-          entity: "climate.wireless_temperature_sensor_x",
+          entity: null,
           value: "attributes.friendly_name",
           fallback: "Living Room",
         },
       },
       mediaPlayer: {
         art: {
-          entity: "media_player.apple_tv",
+          entity: "media_player.living_room_apple_tv",
           value: "attributes.entity_picture",
           fallback: "",
         },
         title: {
-          entity: "media_player.apple_tv",
+          entity: "media_player.living_room_apple_tv",
           value: "attributes.media_title",
           fallback: "Golden Hour",
         },
         source: {
-          entity: "media_player.apple_tv",
+          entity: "media_player.living_room_apple_tv",
           value: "attributes.friendly_name",
           fallback: "Kitchen speakers",
         },
         state: {
-          entity: "media_player.apple_tv",
+          entity: "media_player.living_room_apple_tv",
           value: "state",
           fallback: "playing",
         },
@@ -65,7 +65,7 @@ describe("YAML runtime configuration", () => {
         name: "Internet Speed",
         icon: "speed",
         fill: true,
-        entity: "sensor.speedtest_download",
+        entity: "sensor.downstairs_cupboard_internet_health_speed_test_download",
         valuePath: "state",
         unit: "Mbps",
         decimals: 0,
@@ -77,7 +77,7 @@ describe("YAML runtime configuration", () => {
         name: "Avg Temp",
         icon: "device_thermostat",
         fill: true,
-        entity: "sensor.average_temperature",
+        entity: "sensor.average_indoor_temperature",
         valuePath: "state",
         unit: "°C",
         decimals: 1,
@@ -89,7 +89,7 @@ describe("YAML runtime configuration", () => {
         name: "Disk Usage",
         icon: "hard_drive",
         fill: true,
-        entity: "sensor.tower_disk_apps_usage",
+        entity: "sensor.downstairs_cupboard_tower_disk_apps_usage",
         valuePath: "state",
         unit: "%",
         decimals: 0,
@@ -127,10 +127,10 @@ describe("YAML runtime configuration", () => {
       "occupied",
     ]);
     expect(security.cameraActions.cameras_front_door).toContainEqual({
-      entity: "lock.front_door",
-      name: "Front Door",
-      icon: "lock",
-      domain: "lock",
+      entity: "light.downstairs_hallway_downstairs_hallway_light",
+      name: "Porch Light",
+      icon: "lightbulb",
+      domain: "light",
     });
     expect(security.securityZones[0].activeStates).toEqual(security.securityActiveStates);
     expect(security.commandPolicy.confirmations["lock.unlock"]).toBe("Unlock Front Door?");
