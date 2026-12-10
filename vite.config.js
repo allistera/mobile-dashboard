@@ -87,7 +87,7 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico}"],
+        globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico,woff2}"],
         // hls.js is lazy-loaded only when a camera stream opens, and streams
         // need the network anyway — don't make every install pre-download it
         globIgnores: ["**/hls*.js"],
@@ -100,22 +100,14 @@ export default defineConfig({
         background_color: "#fffdfa",
         display: "standalone",
         orientation: "portrait",
+        // rendered from public/icon.svg / icon-maskable.svg; the maskable
+        // one keeps the artwork inside Android's safe zone, so it is listed
+        // separately rather than as "any maskable"
         icons: [
-          {
-            src: "favicon.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "apple-touch-icon.png",
-            sizes: "180x180",
-            type: "image/png",
-          },
-          {
-            src: "favicon.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
         ],
       },
     }),

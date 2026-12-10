@@ -92,12 +92,27 @@ body {
 }
 
 body {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--bg-page);
   /* keep the dashboard fixed: no double-tap zoom, only scroll/tap gestures */
   touch-action: manipulation;
+}
+
+/* Material Symbols, self-hosted. The FILL + wght build (1.5 MB, opsz
+   fixed at 24, GRAD 0) stays under the 2 MiB service-worker precache limit;
+   the all-axes build is 5.4 MB. Declared here rather than via the package
+   CSS because that uses font-display: swap, which would flash ligature
+   names ("home") as text. The 300-600 weight range matches what Google
+   Fonts served, so icons inside bold text stay clamped at 600. */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: block;
+  src: url("@fontsource-variable/material-symbols-rounded/files/material-symbols-rounded-latin-fill-normal.woff2")
+    format("woff2");
 }
 
 /* Material Symbols helper */
@@ -275,6 +290,9 @@ body {
   font-weight: 600;
   color: var(--muted);
 }
+a.section-link {
+  text-decoration: none;
+}
 .section-link.accent {
   color: var(--accent);
 }
@@ -285,7 +303,7 @@ body {
 }
 
 .h1 {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 25px;
   font-weight: 700;
   color: var(--ink);
@@ -428,7 +446,7 @@ body {
 }
 
 .climate-hero .temp {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 42px;
   font-weight: 700;
   color: var(--ink);
@@ -1013,7 +1031,7 @@ body {
 }
 
 .hero .title .name {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 31px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -1096,7 +1114,7 @@ body {
   color: oklch(0.68 0.14 50);
 }
 .dial .face .val {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 38px;
   font-weight: 700;
   color: var(--ink);
@@ -1169,6 +1187,12 @@ body.dark-mode .segmented .seg.active {
   height: 0;
 }
 
+/* Warmth/Moods the room's light or scene select can't do (see useRoomAmbience) */
+.segmented .seg:disabled,
+.mood:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .mood {
   width: 86px;
   height: 66px;
@@ -1345,7 +1369,7 @@ body.dark-mode .segmented .seg.active {
   margin-top: 3px;
 }
 .climate-card .big {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 30px;
   font-weight: 700;
   color: var(--ink);
@@ -1596,7 +1620,7 @@ body.dark-mode .segmented .seg.active {
 }
 
 .armed-hero .mode {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 23px;
   font-weight: 700;
   line-height: 1.1;
@@ -1738,11 +1762,24 @@ body.dark-mode .segmented .seg.active {
   /* horizontal drags are camera swipes — keep them out of the browser's hands */
   touch-action: pan-y;
 }
-.camviewer .cv-dots {
+/* Bottom bar: camera dots above the action buttons, stacked so a wrapped
+   action row or an error message pushes the dots up instead of covering them. */
+.camviewer .cv-bottom {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.camviewer .cv-bottom > * {
+  pointer-events: auto;
+}
+.camviewer .cv-dots {
   display: flex;
   justify-content: center;
   gap: 8px;
@@ -2065,7 +2102,7 @@ textarea.input {
   font-size: 26px;
 }
 .profile-head .nm {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 22px;
   font-weight: 700;
   color: var(--ink);
@@ -2421,7 +2458,7 @@ textarea.input {
 }
 
 .thermo-dial .dial-face .target-val {
-  font-family: "Bricolage Grotesque", serif;
+  font-family: "Bricolage Grotesque Variable", serif;
   font-size: 19px;
   font-weight: 700;
   color: var(--ink);
@@ -2629,6 +2666,9 @@ body.dark-mode .phone {
     0 30px 70px rgba(0, 0, 0, 0.6),
     inset 0 0 0 2px oklch(0.32 0.02 245) !important;
 }
+/* No backdrop-filter on these: they sit on solid surfaces (the page,
+   the phone frame), where a blur is invisible but still re-samples
+   every scrolled frame. The translucent fill alone gives the same look. */
 body.dark-mode .card,
 body.dark-mode .prow,
 body.dark-mode .devrow,
@@ -2637,10 +2677,13 @@ body.dark-mode .roomcard,
 body.dark-mode .climate-card,
 body.dark-mode .bottomnav,
 body.dark-mode .subpage {
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   background: var(--card) !important;
   border-color: var(--card-border) !important;
+}
+/* Full-screen scroller: opaque equivalent of the 70% card fill over the
+   phone background, so nothing behind it needs compositing. */
+body.dark-mode .subpage {
+  background: #0b131b !important;
 }
 body.dark-mode .bottomnav {
   background: oklch(0.18 0.015 240 / 0.8) !important;
@@ -2671,8 +2714,6 @@ body.dark-mode .trackhit .fill {
 body.dark-mode .color-picker-drawer {
   background: oklch(0.24 0.06 320 / 0.25) !important;
   border-color: oklch(0.26 0.06 320 / 0.4) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 body.dark-mode .dial .face,
 body.dark-mode .thermo-dial .dial-face {
@@ -2704,6 +2745,9 @@ body.dark-mode .tl-rail .line {
       0 30px 70px rgba(0, 0, 0, 0.6),
       inset 0 0 0 2px oklch(0.32 0.02 245) !important;
   }
+  /* No backdrop-filter on these: they sit on solid surfaces (the page,
+     the phone frame), where a blur is invisible but still re-samples
+     every scrolled frame. The translucent fill alone gives the same look. */
   body:not(.light-mode) .card,
   body:not(.light-mode) .prow,
   body:not(.light-mode) .devrow,
@@ -2712,10 +2756,13 @@ body.dark-mode .tl-rail .line {
   body:not(.light-mode) .climate-card,
   body:not(.light-mode) .bottomnav,
   body:not(.light-mode) .subpage {
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     background: var(--card) !important;
     border-color: var(--card-border) !important;
+  }
+  /* Full-screen scroller: opaque equivalent of the 70% card fill over the
+     phone background, so nothing behind it needs compositing. */
+  body:not(.light-mode) .subpage {
+    background: #0b131b !important;
   }
   body:not(.light-mode) .bottomnav {
     background: oklch(0.18 0.015 240 / 0.8) !important;
@@ -2746,8 +2793,6 @@ body.dark-mode .tl-rail .line {
   body:not(.light-mode) .color-picker-drawer {
     background: oklch(0.24 0.06 320 / 0.25) !important;
     border-color: oklch(0.26 0.06 320 / 0.4) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
   body:not(.light-mode) .dial .face,
   body:not(.light-mode) .thermo-dial .dial-face {
@@ -2770,17 +2815,16 @@ body.dark-mode .tl-rail .line {
 
 /* Direct Action Overlays on Camera Viewer */
 .cv-actions {
-  position: absolute;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap; /* an error message takes its own line above the buttons */
+  justify-content: center;
   gap: 14px;
-  z-index: 70;
-  pointer-events: auto;
+  max-width: calc(100% - 32px);
   background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  /* over live video the backdrop changes every frame; 12px still reads as
+     frosted glass at roughly a third of the 20px sampling cost */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 10px 16px;
   border-radius: 24px;
@@ -2830,4 +2874,21 @@ body.dark-mode .tl-rail .line {
 
 .cv-action-btn .mi {
   font-size: 18px;
+}
+
+/* Users who ask for less transparency get solid overlays and no blur on the
+   few small elements that still use it. */
+@media (prefers-reduced-transparency: reduce) {
+  .glassbtn,
+  .cam .live,
+  .cv-actions {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .cam .live {
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .cv-actions {
+    background: rgba(15, 23, 42, 0.9);
+  }
 }

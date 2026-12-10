@@ -49,6 +49,15 @@ describe("Content-Security-Policy", () => {
     }
   });
 
+  it("serves fonts from the app itself, with no Google Fonts origins left", () => {
+    const csp = contentSecurityPolicy();
+    const directives = parseCsp(csp);
+    expect(csp).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(directives["style-src"]).toEqual(["'self'", "'unsafe-inline'"]);
+    // data: covers the tiny font subsets Vite inlines below assetsInlineLimit
+    expect(directives["font-src"]).toEqual(["'self'", "data:"]);
+  });
+
   it("keeps script-src locked to same-origin (no blob: escape hatch there)", () => {
     const directives = parseCsp(contentSecurityPolicy());
     expect(directives["script-src"]).toEqual(["'self'"]);

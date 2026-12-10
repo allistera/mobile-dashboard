@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#fdefd9"/>
+  <!-- artwork scaled to 62% so it stays inside the maskable safe zone (r = 40%) -->
+  <g transform="translate(96.7 96.7) scale(0.62)">
+    <g stroke="#5e3c1c" stroke-linecap="round" stroke-linejoin="round">
+      <!-- house interior -->
+      <path d="M66 195 L252 40 L448 195 V474 Q448 494 428 494 H86 Q66 494 66 474 Z" fill="#fdf4e3" stroke="none"/>
+      <!-- chimney -->
+      <path d="M362 127 V92 H405 V161" fill="#f7e2c5" stroke-width="8"/>
+      <!-- roof and walls -->
+      <path d="M40 215 L252 40 L475 215" fill="none" stroke-width="10"/>
+      <path d="M66 195 V474 Q66 494 86 494 H428 Q448 494 448 474 V195" fill="none" stroke-width="9"/>
+      <!-- wifi -->
+      <g fill="none" stroke="#9c3fa0" stroke-width="10" transform="rotate(8 428 92)">
+        <path d="M412.4 76.4 A22 22 0 0 1 443.6 76.4"/>
+        <path d="M396.9 60.9 A44 44 0 0 1 459.1 60.9"/>
+        <path d="M381.3 45.3 A66 66 0 0 1 474.7 45.3"/>
+      </g>
+      <!-- pendant lamp -->
+      <path d="M130 142 V242" fill="none" stroke-width="5"/>
+      <path d="M124 248 h12" stroke-width="10"/>
+      <path d="M117 286 a13 13 0 0 0 26 0" fill="#ffd98a" stroke-width="5"/>
+      <path d="M97 287 C97 262 111 248 130 248 C149 248 163 262 163 287 Z" fill="#f4b865" stroke-width="6"/>
+      <!-- window -->
+      <g fill="#f6bd6c" stroke="#e3a250" stroke-width="3">
+        <rect x="207" y="178" width="48" height="52" rx="5"/>
+        <rect x="262" y="178" width="48" height="52" rx="5"/>
+        <rect x="207" y="238" width="48" height="52" rx="5"/>
+        <rect x="262" y="238" width="48" height="52" rx="5"/>
+      </g>
+      <!-- armchair -->
+      <g fill="#aba580" stroke-width="7">
+        <path d="M114 458 H134 L130 484 H118 Z" stroke-width="6"/>
+        <path d="M232 458 H252 L248 484 H236 Z" stroke-width="6"/>
+        <path d="M122 410 V372 C122 350 136 340 158 340 H208 C230 340 244 350 244 372 V410 Z"/>
+        <rect x="108" y="436" width="150" height="28" rx="8"/>
+        <rect x="132" y="408" width="102" height="36" rx="10" fill="#a29c78"/>
+        <path d="M96 400 C96 386 106 378 118 378 C130 378 140 386 140 400 V462 H104 C99 462 96 458 96 454 Z"/>
+        <path d="M270 400 C270 386 260 378 248 378 C236 378 226 386 226 400 V462 H262 C267 462 270 458 270 454 Z"/>
+      </g>
+      <!-- plant -->
+      <g fill="#aba580" stroke-width="6">
+        <path d="M374 410 C372 370 376 330 378 300" fill="none" stroke-width="5"/>
+        <path d="M378 260 C402 278 406 322 378 348 C350 322 354 278 378 260 Z"/>
+        <path d="M370 392 C346 398 316 378 314 330 C350 328 372 356 370 392 Z"/>
+        <path d="M380 392 C404 398 434 378 436 330 C400 328 378 356 380 392 Z"/>
+        <path d="M378 285 V335 M366 384 L330 342 M384 384 L420 342" fill="none" stroke-width="3"/>
+        <path d="M334 412 L344 478 Q345 486 353 486 H397 Q405 486 406 478 L416 412 Z" fill="#fcefd9" stroke-width="7"/>
+      </g>
+    </g>
+  </g>
+</svg>

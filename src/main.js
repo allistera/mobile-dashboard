@@ -2,6 +2,11 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import router from "./router/index.js";
 import App from "./App.jsx";
+// Self-hosted text fonts (bundled and precached, so they work offline).
+// Bricolage needs the opsz file for its optical-size axis. The icon font's
+// @font-face lives in styles.css (it needs font-display: block).
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import "./assets/styles.css";
 import { registerSW } from "virtual:pwa-register";
 import { initTheme } from "./services/theme.js";
