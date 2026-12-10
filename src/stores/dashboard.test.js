@@ -53,12 +53,32 @@ describe("setClimateTemp", () => {
   });
 
   it("commits a dial drag with a single command", async () => {
+    saveConfig({ url: "https://ha.example", token: "token" });
+    const fetchMock = vi.fn(async () => new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
     store.setTemp = 20;
     store.previewClimateTemp(21.3);
     store.previewClimateTemp(22.6);
     await store.setClimateTemp(22.6);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      entity_id: "input_number.test_heating_target",
+      value: 22.5,
+    });
+    expect(store.setTemp).toBe(22.5);
+    expect(store.lastCommandError).toBe("");
+  });
+
+  it("cancelling a drag restores the previous target without a command", () => {
+    store.setTemp = 20;
+    store.previewClimateTemp(23);
+    store.cancelClimatePreview();
+    expect(store.setTemp).toBe(20);
+    expect(setValueCommands()).toHaveLength(0);
+    // the abandoned preview no longer counts as "before the edit"
+    store.setTemp = 22; // e.g. HA changed it elsewhere
+    store.setClimateTemp(20);
     expect(setValueCommands()).toHaveLength(1);
-    expect(setValueCommands()[0].entityId).toBe("input_number.test_heating_target");
   });
 
   it("sends nothing when the snapped value is unchanged", async () => {
@@ -277,6 +297,47 @@ describe("live push routing", () => {
     expect(fetchActivity).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a zone push at once even while a sibling sensor is still unknown", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    const zone = store.zones.find((item) => item.sensors.length > 1);
+    expect(zone).toBeDefined();
+    const [sensor] = zone.sensors;
+    zone.open = false;
+
+    store.applyStateChange(sensor, { entity_id: sensor, state: zone.activeStates[0] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(zone.open).toBe(true);
+  });
+
+  it("ignores a poll result older than a push already applied", async () => {
+    const zone = store.zones.find((item) => item.sensors.length > 1);
+    const [sensor, sibling] = zone.sensors;
+    const siblings = Object.fromEntries(zone.sensors.map((s) => [s, { state: "off" }]));
+    store.refreshZones(siblings);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    store.applyStateChange(sensor, {
+      entity_id: sensor,
+      state: zone.activeStates[0],
+      last_updated: "2026-01-01T10:00:05+00:00",
+    });
+    // a poll that started before the push lands afterwards
+    store.refreshZones({
+      ...siblings,
+      [sensor]: { state: "off", last_updated: "2026-01-01T10:00:00+00:00" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // the stale poll result must not have replaced the cached push
+    store.applyStateChange(sibling, {
+      entity_id: sibling,
+      state: "off",
+      last_updated: "2026-01-01T10:00:06+00:00",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(zone.open).toBe(true);
+  });
+
   it("clears media artwork when the player reports none, keeps it for other pushes", async () => {
     const { homeRuntime } = await import("../data/homeSpec.js");
     const entity = homeRuntime.mediaPlayer.art.entity;
@@ -322,6 +383,30 @@ describe("versioned rollback", () => {
     expect(store.securityMode).toBe("Away");
     expect(store.lastCommandError).toBe("");
     expect(store.pendingCommand).toBe("");
+  });
+
+  it("re-reads the real alarm state when a stale optimistic mode would remain", async () => {
+    store.securityMode = "Off";
+    store.securityState = "disarmed";
+    const answers = [true, false];
+    vi.stubGlobal("confirm", () => answers.shift());
+
+    const first = store.setSecurityMode("Home"); // confirmed, in flight
+    await store.setSecurityMode("Away"); // cancelled while Home is in flight
+    expect(store.securityMode).toBe("Home"); // Home is genuinely pending
+
+    responders[0].reject(new Error("boom"));
+    await first;
+    // nothing is in flight now, so the store asks HA what the alarm really is
+    await vi.waitFor(() => expect(responders).toHaveLength(2));
+    responders[1].resolve(
+      new Response(JSON.stringify({ entity_id: "alarm", state: "disarmed", attributes: {} }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await vi.waitFor(() => expect(store.securityMode).toBe("Off"));
+    expect(store.securityState).toBe("disarmed");
   });
 
   it("keeps a newer script chip intent when an older command fails", async () => {

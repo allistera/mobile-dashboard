@@ -5,9 +5,15 @@ import App from "./App.jsx";
 import "./assets/styles.css";
 import { registerSW } from "virtual:pwa-register";
 import { initTheme } from "./services/theme.js";
+import { offerUpdate, scheduleUpdateChecks } from "./services/appUpdate.js";
 
-// Register Service Worker for PWA
-registerSW({ immediate: true });
+// Register the service worker. New deploys are offered through a banner
+// (see services/appUpdate.js) rather than reloading the app mid-task.
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh: () => offerUpdate(() => updateSW(true)),
+  onRegisteredSW: (_url, registration) => scheduleUpdateChecks(registration),
+});
 
 // iOS Safari ignores `user-scalable=no`, so block its pinch-zoom gesture
 // directly. `touch-action: manipulation` (CSS) covers double-tap zoom.

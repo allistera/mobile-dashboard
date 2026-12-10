@@ -2,7 +2,7 @@ import { defineComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
-import { fetchStatesMap } from "../services/homeAssistant.js";
+import { fetchStatesMap, statesRefreshFailing } from "../services/homeAssistant.js";
 import { isLive } from "../services/haLive.js";
 import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { getStoredTheme, resolveTheme, setTheme } from "../services/theme.js";
@@ -50,12 +50,13 @@ export default defineComponent({
       themePreference.value = result.preference;
     };
 
-    // Status dot for the hub row. An open live-push socket already proves HA
-    // is reachable, so only fall back to the (shared, briefly cached) states
-    // dump while the socket is down — and only while the page is visible.
+    // Status dot for the hub row. A live socket plus a REST refresh that
+    // hasn't failed proves HA is reachable without another download; the
+    // socket alone doesn't (CORS blocks REST but not WebSockets), so otherwise
+    // fall back to the shared, briefly cached states dump.
     const isHubConnected = ref(null);
     const checkConnection = async () => {
-      if (isLive()) {
+      if (isLive() && !statesRefreshFailing()) {
         isHubConnected.value = true;
         return;
       }

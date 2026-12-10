@@ -98,3 +98,66 @@ describe("haLive foreground-only streaming", () => {
     expect(sockets.length).toBe(2); // reopened on return to foreground
   });
 });
+
+describe("haLive liveness watchdog", () => {
+  let realWebSocket;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    sockets = [];
+    fakeDocument = { visibilityState: "visible", addEventListener: () => {} };
+    vi.stubGlobal("document", fakeDocument);
+    realWebSocket = globalThis.WebSocket;
+    globalThis.WebSocket = FakeSocket;
+  });
+
+  afterEach(() => {
+    globalThis.WebSocket = realWebSocket;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /* Drive the fake socket through auth + subscribe so the module reports live. */
+  function goLive(socket) {
+    const sent = [];
+    socket.send = (data) => sent.push(JSON.parse(data));
+    const receive = (msg) => socket.onmessage({ data: JSON.stringify(msg) });
+    receive({ type: "auth_required" });
+    receive({ type: "auth_ok" });
+    const subscribe = sent.find((msg) => msg.type === "subscribe_events");
+    receive({ type: "result", id: subscribe.id, success: true });
+    return { sent, receive };
+  }
+
+  it("stays live while pongs keep arriving", async () => {
+    const { onStateChange, isLive } = await loadModule();
+    onStateChange(() => {});
+    const { sent, receive } = goLive(sockets[0]);
+    expect(isLive()).toBe(true);
+
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(30000);
+      const ping = sent.findLast((msg) => msg.type === "ping");
+      receive({ type: "pong", id: ping.id });
+    }
+    expect(isLive()).toBe(true);
+    expect(sockets.length).toBe(1);
+  });
+
+  it("drops a silently dead socket and reconnects", async () => {
+    const { onStateChange, isLive } = await loadModule();
+    onStateChange(() => {});
+    goLive(sockets[0]);
+
+    vi.advanceTimersByTime(30000); // first ping, never answered
+    expect(isLive()).toBe(true);
+    vi.advanceTimersByTime(30000); // 60s of silence > liveness timeout
+    expect(isLive()).toBe(false);
+    expect(sockets[0].closed).toBe(true);
+
+    vi.advanceTimersByTime(1000); // reconnect backoff
+    expect(sockets.length).toBe(2);
+  });
+});

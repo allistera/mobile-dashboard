@@ -164,6 +164,32 @@ describe("shared states map", () => {
       state: "off",
     });
   });
+
+  it("resumes per-entity reads after the window even while the dump keeps failing", async () => {
+    vi.useFakeTimers();
+    try {
+      homeAssistant.saveConfig({ url: "https://ha.example", token: "token" });
+      const fetchMock = vi.fn(async (url) =>
+        url.endsWith("/api/states")
+          ? new Response("", { status: 504 })
+          : statesResponse({ entity_id: "light.kitchen", state: "on" }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(homeAssistant.fetchStatesMap()).rejects.toThrow();
+      expect(homeAssistant.statesRefreshFailing()).toBe(true);
+      vi.advanceTimersByTime(30000);
+      await expect(homeAssistant.fetchStatesMap()).rejects.toThrow(); // a poll 30s later
+      await expect(homeAssistant.stateOf("light.kitchen", null)).rejects.toThrow();
+
+      vi.advanceTimersByTime(31000); // 61s after the first failure
+      await expect(homeAssistant.stateOf("light.kitchen", null)).resolves.toMatchObject({
+        state: "on",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("audited Home Assistant commands", () => {

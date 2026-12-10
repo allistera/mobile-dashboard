@@ -14,10 +14,11 @@ describe("installed PWA viewport sizing", () => {
     expect(stylesheet).toMatch(/height:\s*var\(--app-shell-height\)/);
   });
 
-  it("lets the virtual PWA registration activate updates immediately", () => {
-    expect(viteConfig).toMatch(/registerType:\s*"autoUpdate"/);
+  it("offers new deploys through a prompt instead of reloading mid-task", () => {
+    expect(viteConfig).toMatch(/registerType:\s*"prompt"/);
     expect(viteConfig).not.toMatch(/injectRegister\s*:/);
     expect(appEntrypoint).toMatch(/from\s+"virtual:pwa-register"/);
-    expect(appEntrypoint).toMatch(/registerSW\(\{\s*immediate:\s*true\s*}\)/);
+    expect(appEntrypoint).toMatch(/immediate:\s*true/);
+    expect(appEntrypoint).toMatch(/onNeedRefresh:/);
   });
 });

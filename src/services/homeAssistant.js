@@ -275,9 +275,16 @@ export function stateOf(entityId, map) {
    in-flight request and the result is reused for a few seconds, so the
    screens' per-entity fan-outs collapse into a single dump per poll. */
 const STATES_CACHE_MS = 5000;
-const STATES_FAILURE_MS = 60000; // how long a failed refresh suppresses per-entity GETs
+const STATES_FAILURE_MS = 60000; // how long a failing dump suppresses per-entity GETs
 let statesCache = null; // { at, promise }
 let statesMapFailedAt = 0; // when the latest /api/states refresh failed (0 = it didn't)
+/* Whether the latest /api/states refresh failed. REST can fail while the
+   WebSocket works (CORS only applies to REST), so callers that use the live
+   socket as proof of connectivity check this too. */
+export function statesRefreshFailing() {
+  return statesMapFailedAt !== 0;
+}
+
 export function fetchStatesMap() {
   const now = Date.now();
   if (statesCache && now - statesCache.at < STATES_CACHE_MS) return statesCache.promise;
@@ -294,7 +301,9 @@ export function fetchStatesMap() {
     () => {
       if (statesCache?.promise !== promise) return; // superseded (e.g. hub switched)
       statesCache = null; // don't cache failures
-      statesMapFailedAt = Date.now();
+      // Stamp only the first failure of a run: if the dump keeps failing (e.g.
+      // too large to finish in time) per-entity reads resume after the window.
+      if (!statesMapFailedAt) statesMapFailedAt = Date.now();
     },
   );
   return promise;

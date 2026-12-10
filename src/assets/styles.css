@@ -2261,14 +2261,46 @@ textarea.input {
   flex-shrink: 0;
 }
 
-.command-banner {
+/* Error and update banners stack at the top instead of overlapping. */
+.banner-stack {
   position: absolute;
   z-index: 50;
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: 12px;
   right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.command-banner {
   justify-content: space-between;
   box-shadow: var(--shadow-soft);
+  pointer-events: auto;
+}
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.update-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.command-banner .update-banner__reload {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
 }
 .command-banner button {
   border: 0;

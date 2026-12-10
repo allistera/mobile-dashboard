@@ -2,7 +2,7 @@ import { computed, defineComponent } from "vue";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
-import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
 import { homeChips } from "../data/homeSpec.js";
@@ -57,16 +57,22 @@ export default defineComponent({
     // periodically so the hero + running-now rows track real device state.
     // One shared /api/states dump feeds every element; if it fails the
     // actions fall back to their own per-entity fetches (and fail silently).
-    usePollWhileVisible(async () => {
-      const map = await fetchStatesMap().catch(() => null);
-      store.fetchCurrentTemp(map);
-      store.fetchSetTemp(map);
-      store.fetchClimateStatus(map);
-      store.fetchMedia(map);
-      store.refreshTiles(map);
-      store.refreshStats(map);
-      store.fetchSceneStates(map);
-    }, 30000);
+    // While the live socket is up, pushes keep these elements current and the
+    // poll only reconciles every few minutes.
+    usePollWhileVisible(
+      async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        store.fetchCurrentTemp(map);
+        store.fetchSetTemp(map);
+        store.fetchClimateStatus(map);
+        store.fetchMedia(map);
+        store.refreshTiles(map);
+        store.refreshStats(map);
+        store.fetchSceneStates(map);
+      },
+      30000,
+      { liveMs: LIVE_RECONCILE_MS },
+    ); // pushes keep these current while live
 
     // The quick-stat sparklines read /api/history, which is heavier than the
     // shared states dump, so they refresh on their own slower cadence.

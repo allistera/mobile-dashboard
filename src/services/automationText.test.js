@@ -110,6 +110,22 @@ describe("automation policy validation", () => {
     }
   });
 
+  it("rejects data_template, which HA merges into service data", () => {
+    const config = {
+      ...validConfig,
+      actions: [
+        {
+          action: "lock.unlock",
+          target: { entity_id: "lock.front_door" },
+          data_template: { area_id: "house" },
+        },
+      ],
+    };
+    expect(() => automationText.validateAutomationConfig(config, entities)).toThrow(
+      "Automation actions must use data, not data_template.",
+    );
+  });
+
   it("checks data.entity_id targets against the service domain", () => {
     const config = {
       ...validConfig,

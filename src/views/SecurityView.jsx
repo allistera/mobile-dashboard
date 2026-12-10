@@ -9,7 +9,8 @@ import {
   wsCommands,
 } from "../services/homeAssistant.js";
 import { useEscape } from "../composables/useEscape.js";
-import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { onStateChange } from "../services/haLive.js";
 import { stepIndex, swipeDirection } from "../services/gestures.js";
 import { formatRelativeTime } from "../services/automationText.js";
 import { cameraActions, securityAlarm } from "../data/securitySpec.js";
@@ -25,15 +26,24 @@ const fallbackActivity = [
   { id: "d", node: "accent", title: "Away mode armed", sub: "3 hr ago · by Allister" },
 ];
 
+// newline, carriage return and form feed all end a CSS string: hex-escape them
+const CSS_STRING_ESCAPES = { "\n": "\\a ", "\r": "\\d ", "\f": "\\c " };
 /* Quoted, escaped CSS url() so image URLs with spaces, quotes or parentheses
    can't break out of the background-image declaration. */
 const cssUrl = (url) =>
-  `url("${String(url).replace(/["\\\n]/g, (ch) => (ch === "\n" ? "\\a " : `\\${ch}`))}")`;
+  `url("${String(url).replace(/["\\\n\r\f]/g, (ch) => CSS_STRING_ESCAPES[ch] ?? `\\${ch}`)}")`;
 
 // How long after a user toggle the action poll leaves that entity alone, so a
 // poll can't revert an in-flight write (matches the store's post-edit guard).
 const ACTION_EDIT_GUARD_MS = 6000;
 const isUnknownState = (state) => state === "unavailable" || state === "unknown";
+// Only these states have an obvious opposite to toggle to. Anything else
+// (jammed, locking, unlocking, open, unavailable...) is shown as-is and the
+// button is disabled rather than guessing which command the user meant.
+const ACTIONABLE_STATES = { lock: ["locked", "unlocked"], light: ["on", "off"] };
+const isActionable = (domain, state) => ACTIONABLE_STATES[domain]?.includes(state) ?? false;
+const stateLabel = (state) =>
+  isUnknownState(state) ? "Unknown" : state.charAt(0).toUpperCase() + state.slice(1);
 
 export default defineComponent({
   name: "SecurityView",
@@ -47,15 +57,29 @@ export default defineComponent({
     // background refresh runs every 30s.
     const offline = ref(false);
     const syncedAt = ref(null);
-    usePollWhileVisible(async () => {
-      const map = await fetchStatesMap().catch(() => null);
-      offline.value = !map;
-      if (map) syncedAt.value = new Date();
-      store.fetchAlarm(map);
-      store.refreshZones(map);
-      store.fetchCameras(map);
-      store.fetchActivity();
-    }, 30000);
+    usePollWhileVisible(
+      async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        offline.value = !map;
+        if (map) syncedAt.value = new Date();
+        store.fetchAlarm(map);
+        store.refreshZones(map);
+        store.fetchCameras(map);
+        store.fetchActivity();
+      },
+      30000,
+      { liveMs: LIVE_RECONCILE_MS },
+    ); // pushes cover alarm, zones, cameras, timeline
+    // While live, pushes are the freshness signal for the status line (polls
+    // are minutes apart then). Throttled: HA can push several events a second.
+    onMounted(() => {
+      const unsubscribe = onStateChange(() => {
+        if (syncedAt.value && Date.now() - syncedAt.value.getTime() < 5000) return;
+        offline.value = false;
+        syncedAt.value = new Date();
+      });
+      onUnmounted(unsubscribe);
+    });
 
     const statusLine = computed(() => {
       if (offline.value) return "offline — showing last known state";
@@ -78,8 +102,10 @@ export default defineComponent({
     let openSeq = 0;
     // Autoplay refused: expose the native controls so the user can tap play.
     const autoplayBlocked = ref(false);
-    const onPlayRefused = (token) => {
-      if (token === openSeq) autoplayBlocked.value = true;
+    // Only a NotAllowedError means autoplay was refused; an AbortError from an
+    // interrupted load (e.g. a new source) is not a reason to show controls.
+    const onPlayRefused = (token, err) => {
+      if (token === openSeq && err?.name === "NotAllowedError") autoplayBlocked.value = true;
     };
 
     const stopHls = () => {
@@ -100,7 +126,7 @@ export default defineComponent({
       if (!video || token !== openSeq) return;
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = url;
-        video.play().catch(() => onPlayRefused(token));
+        video.play().catch((err) => onPlayRefused(token, err));
         return;
       }
       const { default: Hls } = await import("hls.js");
@@ -119,7 +145,7 @@ export default defineComponent({
       });
       hlsPlayer.loadSource(url);
       hlsPlayer.attachMedia(video);
-      video.play().catch(() => onPlayRefused(token));
+      video.play().catch((err) => onPlayRefused(token, err));
     };
 
     /* MJPEG fallback: swap the still for the multipart proxy stream. */
@@ -260,7 +286,8 @@ export default defineComponent({
 
     const toggleAction = async (action) => {
       const current = actionStates.value[action.entity];
-      if (!current || isUnknownState(current.state)) return;
+      if (!current || !isActionable(action.domain, current.state)) return;
+      const token = openSeq; // the viewer this command was started from
       const previousState = current.state;
       let domain;
       let service;
@@ -297,9 +324,13 @@ export default defineComponent({
         if (result?.cancelled) rollback();
       } catch (err) {
         rollback();
-        actionError.value = err?.message ?? `${action.name} command failed.`;
+        // don't show a failure from camera A on camera B's overlay
+        if (token === openSeq) actionError.value = err?.message ?? `${action.name} command failed.`;
       } finally {
         actionPending.value = { ...actionPending.value, [action.entity]: false };
+        // restart the guard from settle time: a confirm dialog or slow call can
+        // outlast it, and HA may not report the new state for a moment
+        actionEditedAt[action.entity] = Date.now();
         // re-read once the post-edit guard has lapsed
         setTimeout(loadActionStates, ACTION_EDIT_GUARD_MS + 100);
       }
@@ -555,7 +586,8 @@ export default defineComponent({
                 {activeActions.value.map((action) => {
                   const stateObj = actionStates.value[action.entity];
                   const isLoading = !stateObj || actionPending.value[action.entity];
-                  const isUnknown = Boolean(stateObj) && isUnknownState(stateObj.state);
+                  const isUnknown =
+                    Boolean(stateObj) && !isActionable(action.domain, stateObj.state);
                   const isLocked = stateObj && stateObj.state === "locked";
                   const isOn = stateObj && stateObj.state === "on";
 
@@ -567,14 +599,20 @@ export default defineComponent({
                     label = isLoading
                       ? "Loading..."
                       : isUnknown
-                        ? "Unknown"
+                        ? stateLabel(stateObj.state)
                         : isLocked
                           ? "Locked"
                           : "Unlocked";
                     iconName = isLocked ? "lock" : "lock_open";
                     btnClass = isLocked ? "active-lock" : "";
                   } else if (action.domain === "light") {
-                    label = isLoading ? "Loading..." : isUnknown ? "Unknown" : isOn ? "On" : "Off";
+                    label = isLoading
+                      ? "Loading..."
+                      : isUnknown
+                        ? stateLabel(stateObj.state)
+                        : isOn
+                          ? "On"
+                          : "Off";
                     iconName = isOn ? "lightbulb" : "lightbulb_outline";
                     btnClass = isOn ? "active-light" : "";
                   }

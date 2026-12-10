@@ -108,6 +108,11 @@ function validateActions(actions, warnings) {
       if (automationPolicy.dangerousServices.includes(service)) {
         warnings.push(`${service} can change physical security.`);
       }
+      // Deprecated alias that HA still merges into the service data, where it
+      // could carry its own targets; generated automations have no need for it.
+      if (action.data_template != null) {
+        throw new Error("Automation actions must use data, not data_template.");
+      }
       // HA resolves targets from the action itself, `target`, and `data`, so
       // area/device/floor/label selectors in any of them would reach entities
       // the allowlist never saw.

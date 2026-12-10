@@ -57,6 +57,9 @@ let setTempPreview = null; // target before the current dial drag (null when idl
 // Read at call time (not frozen into a const) so the climate actions see the
 // YAML mapping as it is now; home.yaml currently leaves it unset (null).
 const setTempEntity = () => homeRuntime.targetTemperature.entity;
+/* Whether the heating target is wired to an HA entity; unwired, the dial is
+   display-only. */
+export const isClimateTargetWired = () => Boolean(setTempEntity());
 /* Bounds + step come from the helper: snap to the step grid and trim float
    drift (e.g. 21 + 0.5 → "21.5"), then re-clamp — a max that's off the step
    grid must win over the snap. */
@@ -94,6 +97,7 @@ const ALARM_ENTITY = securityAlarm.entity;
 const ALARM_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 let alarmEditedAt = 0;
 let alarmCommandId = 0; // latest optimistic arm/disarm
+let alarmInFlight = 0; // alarm commands sent and not yet settled
 // HA alarm state → segment label. Transitional states (arming/pending) aren't
 // listed — they resolve through Alarmo's arm_mode attribute instead, so the
 // target segment stays highlighted through the exit delay.
@@ -109,8 +113,18 @@ const ALARM_MODE_TO_SERVICE = Object.fromEntries(
    states used by its card, timeline, browser alert, and HA background sync.
    A pushed sensor change re-evaluates its zone from the last-known state of
    the zone's other sensors (filled by polls and pushes) instead of a REST
-   round trip per sensor; it only falls back to REST while a sensor is unknown. */
+   round trip per sensor, and also asks REST while a sibling is still unknown. */
 const zoneSensorStates = new Map(); // sensor entity_id → last-known state object
+/* Record a sensor's state unless the cache already holds a newer one — a slow
+   poll response must not overwrite a push that arrived while it was in flight.
+   HA's last_updated is a fixed-format UTC ISO string, so it compares as text. */
+function rememberZoneSensor(entityId, state) {
+  const known = zoneSensorStates.get(entityId);
+  if (state?.last_updated && known?.last_updated && state.last_updated < known.last_updated) {
+    return;
+  }
+  zoneSensorStates.set(entityId, state);
+}
 
 /* Recent-activity timeline: state changes over the last day for the alarm
    panel + every zone sensor (derived from the YAML, so new zones show up
@@ -121,8 +135,8 @@ let activityBusy = false; // skip a poll if the previous history fetch is slow
 /* Pushed alarm/zone changes refresh the timeline through a trailing window:
    the first push schedules one fetch ACTIVITY_PUSH_DELAY_MS later and later
    pushes ride along with it, so a busy motion sensor costs at most one 24h
-   history download per window — and the fetch always runs after the newest
-   push, so the latest event is never dropped. */
+   history download per window. A push landing just before the fetch may not
+   be in HA's recorder yet; the next poll or push picks it up. */
 const ACTIVITY_PUSH_DELAY_MS = 10000;
 let activityPushTimer = null;
 
@@ -254,6 +268,14 @@ export const useDashboardStore = defineStore("dashboard", {
       setTempPreview ??= this.setTemp;
       this.setTemp = snapClimateTemp(this, targetValue);
       setTempEditedAt = Date.now();
+    },
+    /* Abandon an uncommitted preview (interrupted gesture, dial unmounted
+       mid-drag): restore the value from before it and send nothing. */
+    cancelClimatePreview() {
+      if (setTempPreview === null) return;
+      this.setTemp = setTempPreview;
+      setTempPreview = null;
+      setTempEditedAt = 0;
     },
     /* Commit the target temperature (stepper, keyboard, or dial release),
        optimistically, then push it to HA once. No-op when the target isn't
@@ -625,7 +647,7 @@ export const useDashboardStore = defineStore("dashboard", {
         // a full states map also tells us which sensors HA doesn't have
         // (null), so pushes for their siblings needn't fall back to REST
         if (map) {
-          for (const sensor of zone.sensors) zoneSensorStates.set(sensor, map[sensor] ?? null);
+          for (const sensor of zone.sensors) rememberZoneSensor(sensor, map[sensor] ?? null);
         }
         if (zone.sensors.length) this.fetchZone(zone.id, map);
       }
@@ -642,7 +664,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!zone || !zone.sensors.length) return;
       const results = await Promise.allSettled(zone.sensors.map((sensor) => stateOf(sensor, map)));
       results.forEach((result, index) => {
-        if (result.status === "fulfilled") zoneSensorStates.set(zone.sensors[index], result.value);
+        if (result.status === "fulfilled") rememberZoneSensor(zone.sensors[index], result.value);
       });
       const states = results
         .filter((result) => result.status === "fulfilled")
@@ -673,6 +695,8 @@ export const useDashboardStore = defineStore("dashboard", {
       // stale failure can't overwrite a newer mode the user already chose
       const commandId = ++alarmCommandId;
       const isLatest = () => alarmCommandId === commandId;
+      let failed = false;
+      alarmInFlight++;
       try {
         const result = await executeCommand({
           domain: "alarm_control_panel",
@@ -681,12 +705,16 @@ export const useDashboardStore = defineStore("dashboard", {
           label: `${mode === "Off" ? "Disarm" : `Arm ${mode}`} security system`,
           confirmMessage: config?.confirm,
         });
-        if (result?.cancelled && isLatest()) {
-          this.securityMode = previousMode;
-          this.securityState = previousState;
+        if (result?.cancelled) {
+          failed = true;
+          if (isLatest()) {
+            this.securityMode = previousMode;
+            this.securityState = previousState;
+          }
         }
         return result;
       } catch (err) {
+        failed = true;
         const message = err?.message ?? "Security command failed.";
         if (isLatest()) {
           this.securityMode = previousMode;
@@ -695,7 +723,15 @@ export const useDashboardStore = defineStore("dashboard", {
         }
         return { error: message };
       } finally {
+        alarmInFlight--;
         if (isLatest()) this.pendingCommand = "";
+        // The rollback values above are what the screen showed before this
+        // tap, which may itself have been an optimistic value from a command
+        // that also failed. Once nothing is in flight, re-read the real state.
+        if (failed && alarmInFlight === 0) {
+          alarmEditedAt = 0;
+          this.fetchAlarm();
+        }
       }
     },
     /* Toggle a quick-control tile on/off, optimistically, then tell HA. Writes
@@ -756,6 +792,9 @@ export const useDashboardStore = defineStore("dashboard", {
       liveWired = true;
       onStateChange((entityId, state) => this.applyStateChange(entityId, state));
       onLiveConnect(async () => {
+        // pushes were missed while the socket was down (backgrounded app, hub
+        // switch), so cached zone siblings may be stale — start over
+        zoneSensorStates.clear();
         const map = await fetchStatesMap().catch(() => null);
         if (!map) return;
         this.fetchCurrentTemp(map);
@@ -822,7 +861,7 @@ export const useDashboardStore = defineStore("dashboard", {
         }
       }
       const zones = this.zones.filter((z) => z.sensors.includes(entityId));
-      if (zones.length) zoneSensorStates.set(entityId, state);
+      if (zones.length) rememberZoneSensor(entityId, state);
       for (const zone of zones) {
         // a zone opening is worth an immediate heads-up when the user's
         // criteria say so (per-zone: off / only while armed / always —
@@ -838,13 +877,17 @@ export const useDashboardStore = defineStore("dashboard", {
             armed ? "The security system is armed." : "Zone activity.",
           );
         }
-        if (zone.sensors.every((sensor) => zoneSensorStates.has(sensor))) {
-          const known = Object.fromEntries(
-            zone.sensors.map((sensor) => [sensor, zoneSensorStates.get(sensor)]),
-          );
-          this.fetchZone(zone.id, known);
-        } else {
-          this.fetchZone(zone.id); // a sibling sensor was never seen — ask REST once
+        // Evaluate from the cache straight away so the push always shows
+        // (sensors missing from it are skipped); if a sibling has never been
+        // seen, also ask REST, whose fuller answer lands afterwards.
+        const known = Object.fromEntries(
+          zone.sensors
+            .map((sensor) => [sensor, zoneSensorStates.get(sensor)])
+            .filter(([, sensorState]) => sensorState),
+        );
+        this.fetchZone(zone.id, known);
+        if (!zone.sensors.every((sensor) => zoneSensorStates.has(sensor))) {
+          this.fetchZone(zone.id);
         }
       }
       if (zones.length) this.scheduleActivityRefresh(); // opened/closed shows up in the timeline

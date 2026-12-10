@@ -3,7 +3,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
-import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import {
   ACTIVE_STATES,
   executeCommand,
@@ -82,12 +82,17 @@ export default defineComponent({
     // An unknown /rooms/:id (stale bookmark, mistyped link) has no room to
     // drive: send it back to the grid and render nothing meanwhile, so no
     // poll or control can touch another room's devices.
-    if (!findRoom(route.params.id)) {
+    // Read the id once: useRoute() follows the *global* route, so after
+    // navigating away it would point elsewhere while this instance's
+    // in-flight polls and command rollbacks are still settling. The keyed
+    // <RouterView> remounts the view for each room anyway.
+    const roomId = route.params.id;
+    if (!findRoom(roomId)) {
       router.replace("/rooms");
       return () => null;
     }
 
-    const room = computed(() => findRoom(route.params.id));
+    const room = computed(() => findRoom(roomId));
     const warmth = ref("Warm");
     const mood = ref("relax");
 
@@ -133,13 +138,17 @@ export default defineComponent({
       }
     };
 
-    usePollWhileVisible(async () => {
-      const map = await fetchStatesMap().catch(() => null);
-      refreshDial(map);
-      refreshSecondary(map);
-      refreshMedia(map);
-      refreshPresence(map);
-    }, DIAL_POLL_MS);
+    usePollWhileVisible(
+      async () => {
+        const map = await fetchStatesMap().catch(() => null);
+        refreshDial(map);
+        refreshSecondary(map);
+        refreshMedia(map);
+        refreshPresence(map);
+      },
+      DIAL_POLL_MS,
+      { liveMs: LIVE_RECONCILE_MS },
+    ); // the onStateChange below covers live updates
 
     onMounted(() => {
       // live push: feed each event through the same refreshers as a

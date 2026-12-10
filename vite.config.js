@@ -85,7 +85,7 @@ export default defineConfig({
     vueJsx(),
     yamlImport(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico}"],
         // hls.js is lazy-loaded only when a camera stream opens, and streams

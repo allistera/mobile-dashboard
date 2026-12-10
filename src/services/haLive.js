@@ -3,7 +3,8 @@
    One persistent connection subscribes to state_changed events and fans them
    out to registered handlers, so lights flipped from a wall switch (or any
    other app) update here in real time instead of waiting for the next 30s
-   REST poll. The polling in the views stays as the initial load + fallback —
+   REST poll. The polling in the views stays as the initial load + fallback
+   (slowed to a reconciliation pass while the socket is live) —
    this module fails silently and keeps retrying, matching the app's
    "unreachable HA never breaks the UI" rule. */
 
@@ -12,6 +13,11 @@ import { getConfig } from "./homeAssistant.js";
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
 const PING_MS = 30000; // keep proxies/tunnels from dropping a quiet socket
+// A socket that has heard nothing (not even a pong) for this long is dead —
+// typically a phone that switched networks, where no close event ever arrives.
+// Views slow their polling while live, so a silently dead socket must not keep
+// reporting live.
+export const LIVENESS_TIMEOUT_MS = PING_MS + 15000;
 
 const stateHandlers = new Set(); // (entityId, newState) => void
 const connectHandlers = new Set(); // () => void, fired on every (re)connect
@@ -21,6 +27,7 @@ let live = false;
 let reconnectDelay = RECONNECT_MIN_MS;
 let reconnectTimer = null;
 let pingTimer = null;
+let lastMessageAt = 0;
 let nextId = 1;
 
 /* Register a handler for pushed state changes. Starts the connection on the
@@ -123,6 +130,7 @@ function connect() {
   ws.onerror = () => scheduleReconnect();
   ws.onclose = () => scheduleReconnect();
   ws.onmessage = (event) => {
+    lastMessageAt = Date.now();
     let msg;
     try {
       msg = JSON.parse(event.data);
@@ -146,6 +154,10 @@ function connect() {
       reconnectDelay = RECONNECT_MIN_MS;
       clearInterval(pingTimer);
       pingTimer = setInterval(() => {
+        if (Date.now() - lastMessageAt > LIVENESS_TIMEOUT_MS) {
+          scheduleReconnect(); // no pong since the last ping: reconnect
+          return;
+        }
         try {
           ws.send(JSON.stringify({ id: nextId++, type: "ping" }));
         } catch {
