@@ -25,6 +25,16 @@ const fallbackActivity = [
   { id: "d", node: "accent", title: "Away mode armed", sub: "3 hr ago · by Allister" },
 ];
 
+/* Quoted, escaped CSS url() so image URLs with spaces, quotes or parentheses
+   can't break out of the background-image declaration. */
+const cssUrl = (url) =>
+  `url("${String(url).replace(/["\\\n]/g, (ch) => (ch === "\n" ? "\\a " : `\\${ch}`))}")`;
+
+// How long after a user toggle the action poll leaves that entity alone, so a
+// poll can't revert an in-flight write (matches the store's post-edit guard).
+const ACTION_EDIT_GUARD_MS = 6000;
+const isUnknownState = (state) => state === "unavailable" || state === "unknown";
+
 export default defineComponent({
   name: "SecurityView",
   setup() {
@@ -63,6 +73,14 @@ export default defineComponent({
     const viewer = ref(null); // { name, src, video } | null
     const videoEl = ref(null);
     let hlsPlayer = null; // hls.js instance (non-Safari), torn down on close
+    // Bumped on every open/close; async steps bail when it no longer matches,
+    // so a fast A -> B -> A swipe can't start two players for camera A.
+    let openSeq = 0;
+    // Autoplay refused: expose the native controls so the user can tap play.
+    const autoplayBlocked = ref(false);
+    const onPlayRefused = (token) => {
+      if (token === openSeq) autoplayBlocked.value = true;
+    };
 
     const stopHls = () => {
       if (hlsPlayer) {
@@ -76,48 +94,46 @@ export default defineComponent({
        macOS Safari), otherwise through hls.js (lazy-loaded — it only ships
        to browsers that open a stream). Fatal playback errors drop the viewer
        back to the MJPEG path. */
-    const playHls = async (cam, url) => {
+    const playHls = async (cam, url, token) => {
       await nextTick(); // let the <video> mount
       const video = videoEl.value;
-      if (!video || viewer.value?.id !== cam.id) return;
+      if (!video || token !== openSeq) return;
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = url;
-        video.play().catch(() => {
-          // autoplay refused — the user can tap the native controls
-        });
+        video.play().catch(() => onPlayRefused(token));
         return;
       }
       const { default: Hls } = await import("hls.js");
-      if (!Hls.isSupported() || viewer.value?.id !== cam.id) {
-        openMjpeg(cam);
+      if (token !== openSeq) return;
+      if (!Hls.isSupported()) {
+        openMjpeg(cam, token);
         return;
       }
+      stopHls(); // never orphan a previous player
       hlsPlayer = new Hls();
       hlsPlayer.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) {
           stopHls();
-          openMjpeg(cam);
+          openMjpeg(cam, token);
         }
       });
       hlsPlayer.loadSource(url);
       hlsPlayer.attachMedia(video);
-      video.play().catch(() => {
-        // autoplay refused — the user can tap the native controls
-      });
+      video.play().catch(() => onPlayRefused(token));
     };
 
     /* MJPEG fallback: swap the still for the multipart proxy stream. */
-    const openMjpeg = async (cam) => {
-      if (viewer.value?.id !== cam.id) return;
+    const openMjpeg = async (cam, token) => {
+      if (token !== openSeq) return;
       viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
       try {
         const state = await fetchState(cam.entity);
-        const token = state.attributes?.access_token;
-        if (token && viewer.value?.id === cam.id && !viewer.value.video) {
+        const accessToken = state.attributes?.access_token;
+        if (accessToken && token === openSeq && !viewer.value?.video) {
           viewer.value = {
             id: cam.id,
             name: cam.name,
-            src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${token}`),
+            src: resolveImageUrl(`/api/camera_proxy_stream/${cam.entity}?token=${accessToken}`),
             video: false,
           };
         }
@@ -130,23 +146,35 @@ export default defineComponent({
     const actionPending = ref({});
     const actionError = ref("");
     let actionsTimer = null;
+    const actionEditedAt = {}; // entity -> ms of the last user toggle
+
+    // Skip entities with a write in flight or edited within the guard window,
+    // so a poll can't flip the button back mid-command.
+    const isActionGuarded = (entity) =>
+      actionPending.value[entity] ||
+      Date.now() - (actionEditedAt[entity] ?? 0) < ACTION_EDIT_GUARD_MS;
 
     const loadActionStates = async () => {
       if (!activeActions.value.length) return;
-      const promises = activeActions.value.map(async (action) => {
+      const actions = activeActions.value;
+      const promises = actions.map(async (action) => {
+        if (isActionGuarded(action.entity)) return;
         try {
           const state = await fetchState(action.entity);
+          // viewer switched camera or a write started while fetching
+          if (activeActions.value !== actions || isActionGuarded(action.entity)) return;
           actionStates.value[action.entity] = {
             state: state.state,
             name: state.attributes?.friendly_name ?? action.name,
           };
         } catch {
-          // offline fallback
+          // Never invent a lock/light state. A transient failure keeps the
+          // last known value (same as the screen's "last known state" mode);
+          // with nothing known yet, record it as unknown so the button is
+          // disabled rather than offering a guessed action.
+          if (activeActions.value !== actions) return;
           if (actionStates.value[action.entity] === undefined) {
-            actionStates.value[action.entity] = {
-              state: action.domain === "lock" ? "locked" : "off",
-              name: action.name,
-            };
+            actionStates.value[action.entity] = { state: "unavailable", name: action.name };
           }
         }
       });
@@ -155,8 +183,10 @@ export default defineComponent({
 
     const openCamera = async (cam) => {
       if (!cam.entity) return; // placeholder tile — no feed to open
+      const token = ++openSeq;
       // switching cameras (swipe) — drop the previous feed first
       stopHls();
+      autoplayBlocked.value = false;
       if (streamImg.value) streamImg.value.src = "";
       activeActions.value = cameraActions[cam.id] || [];
       actionStates.value = {};
@@ -172,15 +202,16 @@ export default defineComponent({
       viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
       try {
         const [stream] = await wsCommands([{ type: "camera/stream", entity_id: cam.entity }]);
-        if (stream?.url && viewer.value?.id === cam.id) {
+        if (token !== openSeq) return; // superseded by a newer open/close
+        if (stream?.url) {
           viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: true };
-          playHls(cam, resolveImageUrl(stream.url));
+          playHls(cam, resolveImageUrl(stream.url), token);
           return;
         }
       } catch {
         // no stream source / WS unreachable — fall through to MJPEG
       }
-      openMjpeg(cam);
+      openMjpeg(cam, token);
     };
 
     /* --- swipe between cameras in the fullscreen viewer ----------------- */
@@ -229,7 +260,7 @@ export default defineComponent({
 
     const toggleAction = async (action) => {
       const current = actionStates.value[action.entity];
-      if (!current) return;
+      if (!current || isUnknownState(current.state)) return;
       const previousState = current.state;
       let domain;
       let service;
@@ -247,6 +278,13 @@ export default defineComponent({
       }
       if (!domain || !service) return;
 
+      // Roll back through the live map entry, not the captured object, in case
+      // it was replaced (e.g. the viewer reopened) while the command ran.
+      const rollback = () => {
+        const live = actionStates.value[action.entity];
+        if (live) live.state = previousState;
+      };
+      actionEditedAt[action.entity] = Date.now();
       actionPending.value = { ...actionPending.value, [action.entity]: true };
       actionError.value = "";
       try {
@@ -256,13 +294,14 @@ export default defineComponent({
           data: { entity_id: action.entity },
           label: `${service === "unlock" ? "Unlock" : service === "lock" ? "Lock" : service === "turn_on" ? "Turn on" : "Turn off"} ${action.name}`,
         });
-        if (result?.cancelled) current.state = previousState;
+        if (result?.cancelled) rollback();
       } catch (err) {
-        current.state = previousState;
+        rollback();
         actionError.value = err?.message ?? `${action.name} command failed.`;
       } finally {
         actionPending.value = { ...actionPending.value, [action.entity]: false };
-        setTimeout(loadActionStates, 1000);
+        // re-read once the post-edit guard has lapsed
+        setTimeout(loadActionStates, ACTION_EDIT_GUARD_MS + 100);
       }
     };
 
@@ -271,7 +310,9 @@ export default defineComponent({
     const streamImg = ref(null);
     const closeViewer = () => {
       if (streamImg.value) streamImg.value.src = "";
+      openSeq++; // abandon any open still awaiting the network
       stopHls();
+      autoplayBlocked.value = false;
       viewer.value = null;
       activeActions.value = [];
       actionPending.value = {};
@@ -358,7 +399,7 @@ export default defineComponent({
                 key={cam.id}
                 style={
                   cam.img
-                    ? `background-image:url(${cam.img});background-size:cover;background-position:center`
+                    ? `background-image:${cssUrl(cam.img)};background-size:cover;background-position:center`
                     : cam.bg
                 }
               >
@@ -469,7 +510,7 @@ export default defineComponent({
                 autoplay
                 muted
                 playsinline
-                controls={false}
+                controls={autoplayBlocked.value}
                 poster={viewer.value.src || undefined}
                 onClick={(event) => event.stopPropagation()}
               />
@@ -514,6 +555,7 @@ export default defineComponent({
                 {activeActions.value.map((action) => {
                   const stateObj = actionStates.value[action.entity];
                   const isLoading = !stateObj || actionPending.value[action.entity];
+                  const isUnknown = Boolean(stateObj) && isUnknownState(stateObj.state);
                   const isLocked = stateObj && stateObj.state === "locked";
                   const isOn = stateObj && stateObj.state === "on";
 
@@ -522,11 +564,17 @@ export default defineComponent({
                   let btnClass = "";
 
                   if (action.domain === "lock") {
-                    label = isLoading ? "Loading..." : isLocked ? "Locked" : "Unlocked";
+                    label = isLoading
+                      ? "Loading..."
+                      : isUnknown
+                        ? "Unknown"
+                        : isLocked
+                          ? "Locked"
+                          : "Unlocked";
                     iconName = isLocked ? "lock" : "lock_open";
                     btnClass = isLocked ? "active-lock" : "";
                   } else if (action.domain === "light") {
-                    label = isLoading ? "Loading..." : isOn ? "On" : "Off";
+                    label = isLoading ? "Loading..." : isUnknown ? "Unknown" : isOn ? "On" : "Off";
                     iconName = isOn ? "lightbulb" : "lightbulb_outline";
                     btnClass = isOn ? "active-light" : "";
                   }
@@ -536,7 +584,7 @@ export default defineComponent({
                       key={action.entity}
                       type="button"
                       class={["cv-action-btn", btnClass]}
-                      disabled={isLoading}
+                      disabled={isLoading || isUnknown}
                       onClick={() => toggleAction(action)}
                     >
                       <Icon name={iconName} fill={isLocked || isOn} />
