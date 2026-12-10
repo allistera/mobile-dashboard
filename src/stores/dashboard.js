@@ -9,6 +9,7 @@ import {
   stateOf,
 } from "../services/homeAssistant.js";
 import { onLiveConnect, onStateChange } from "../services/haLive.js";
+import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
 import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notificationPrefs.js";
 
@@ -46,13 +47,30 @@ async function runtimeValues(specs, map) {
 const CURRENT_TEMP_ENTITY = homeRuntime.currentTemperature.entity;
 const CURRENT_TEMP_PATH = homeRuntime.currentTemperature.value;
 
+/* Optimistic writes share one versioned runner per store instance (see
+   uiCommandReliability.js): each write is keyed by the control it changes,
+   and only the latest write for a key may roll back or report an error, so a
+   stale failure can't undo something the user has since changed. A cancelled
+   confirmation (YAML command_policy) rolls back silently. The alarm keeps its
+   own flow because it also tracks a pending mode and re-syncs from HA. */
+const commandRunners = new WeakMap();
+function runStoreCommand(store, key, { execute, rollback, failureMessage }) {
+  let run = commandRunners.get(store);
+  if (!run) {
+    run = createOptimisticCommandRunner((message) => {
+      store.lastCommandError = message;
+    });
+    commandRunners.set(store, run);
+  }
+  return run({ keys: [key], execute, rollback, failureMessage, cancellationMessage: "" });
+}
+
 /* Live HA mapping for the climate hero's target temperature ("Set to 23°").
    Spec: home-assistant/home.yaml → climate_set_temp. The stepper writes back
    via input_number.set_value, so polling must not clobber an edit mid-flight. */
 const SET_TEMP_PATH = homeRuntime.targetTemperature.value;
 const SET_TEMP_GUARD_MS = 6000; // ignore polled value briefly after a local edit
 let setTempEditedAt = 0;
-let setTempCommandId = 0;
 let setTempPreview = null; // target before the current dial drag (null when idle)
 // Read at call time (not frozen into a const) so the climate actions see the
 // YAML mapping as it is now; home.yaml currently leaves it unset (null).
@@ -87,7 +105,6 @@ const MEDIA_ENTITIES = new Set(
 );
 const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
 let mediaEditedAt = 0;
-let mediaCommandId = 0;
 
 /* Live HA mapping for the Security page's armed hero + mode segmented control.
    Spec: home-assistant/security.yaml → alarm_state / alarm_mode_segment.
@@ -147,7 +164,6 @@ let activityPushTimer = null;
    by tile id and dispatch on `domain`, so a new tile needs no code — just YAML. */
 const TILE_GUARD_MS = 6000; // ignore polled state briefly after a local edit
 const tileEditedAt = {}; // tile id → timestamp of the last local edit
-const tileCommandIds = {}; // tile id → latest optimistic write
 const brightnessPreviews = {}; // tile id → state before the current drag
 
 /* Quick-stat tiles (homeStats / home.yaml `stat_*` elements) are read-only
@@ -169,8 +185,6 @@ function downsample(values, limit) {
 // Default selected chip = the first scene-type chip (script chips only light up
 // while running, so they can't be the default selection).
 const DEFAULT_SCENE = homeChips.find((chip) => chip.domain === "scene")?.id ?? null;
-let sceneCommandId = 0; // latest tap on the scene chip row (one selected scene)
-const scriptCommandIds = {}; // script chip id → latest optimistic run/stop
 
 let liveWired = false; // connectLive() runs once per app load
 
@@ -287,19 +301,18 @@ export const useDashboardStore = defineStore("dashboard", {
       this.setTemp = snapClimateTemp(this, targetValue);
       setTempEditedAt = Date.now();
       if (this.setTemp === previous) return;
-      const commandId = ++setTempCommandId;
-      this.lastCommandError = "";
-      return executeCommand({
-        domain: "input_number",
-        service: "set_value",
-        data: { entity_id: setTempEntity(), value: this.setTemp },
-        label: "Set heating target",
-      }).catch((err) => {
-        if (setTempCommandId === commandId) {
+      return runStoreCommand(this, "climate-target", {
+        execute: () =>
+          executeCommand({
+            domain: "input_number",
+            service: "set_value",
+            data: { entity_id: setTempEntity(), value: this.setTemp },
+            label: "Set heating target",
+          }),
+        rollback: () => {
           this.setTemp = previous;
-          this.lastCommandError = err?.message ?? "Heating command failed.";
-        }
-        return { error: err?.message ?? "Heating command failed." };
+        },
+        failureMessage: "Heating command failed.",
       });
     },
     /* Pull the climate hero status (the "HEATING" label + zone name) from HA.
@@ -431,21 +444,14 @@ export const useDashboardStore = defineStore("dashboard", {
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
         value > 0 ? { entity_id: tile.entity, brightness_pct: value } : { entity_id: tile.entity };
-      const commandId = (tileCommandIds[id] ?? 0) + 1;
-      tileCommandIds[id] = commandId;
-      this.lastCommandError = "";
-      return executeCommand({
-        domain: "light",
-        service,
-        data,
-        label: `Set ${tile.name} brightness`,
-      }).catch((err) => {
-        if (tileCommandIds[id] === commandId) {
+      return runStoreCommand(this, `tile:${id}`, {
+        execute: () =>
+          executeCommand({ domain: "light", service, data, label: `Set ${tile.name} brightness` }),
+        rollback: () => {
           tile.on = previous.on;
           tile.pct = previous.pct;
-          this.lastCommandError = err?.message ?? `${tile.name} command failed.`;
-        }
-        return { error: err?.message ?? `${tile.name} command failed.` };
+        },
+        failureMessage: `${tile.name} command failed.`,
       });
     },
     /* Play/pause the real media player, optimistically flipping the icon. */
@@ -453,19 +459,18 @@ export const useDashboardStore = defineStore("dashboard", {
       const previous = this.mediaState;
       this.mediaState = this.mediaState === "playing" ? "paused" : "playing";
       mediaEditedAt = Date.now();
-      const commandId = ++mediaCommandId;
-      this.lastCommandError = "";
-      return executeCommand({
-        domain: "media_player",
-        service: "media_play_pause",
-        data: { entity_id: MEDIA_ENTITY },
-        label: "Toggle media playback",
-      }).catch((err) => {
-        if (mediaCommandId === commandId) {
+      return runStoreCommand(this, "media", {
+        execute: () =>
+          executeCommand({
+            domain: "media_player",
+            service: "media_play_pause",
+            data: { entity_id: MEDIA_ENTITY },
+            label: "Toggle media playback",
+          }),
+        rollback: () => {
           this.mediaState = previous;
-          this.lastCommandError = err?.message ?? "Media command failed.";
-        }
-        return { error: err?.message ?? "Media command failed." };
+        },
+        failureMessage: "Media command failed.",
       });
     },
     /* Tap a scene chip. A `scene` chip runs scene.turn_on and becomes the
@@ -479,40 +484,36 @@ export const useDashboardStore = defineStore("dashboard", {
       if (action.domain === "script" && action.entity) {
         const wasRunning = Boolean(this.runningScenes[id]);
         this.runningScenes[id] = !wasRunning; // optimistic until HA confirms
-        const scriptCommandId = (scriptCommandIds[id] ?? 0) + 1;
-        scriptCommandIds[id] = scriptCommandId;
-        this.lastCommandError = "";
-        return executeCommand({
-          domain: "script",
-          service: wasRunning ? "turn_off" : "turn_on",
-          data: { entity_id: action.entity },
-          label: `${wasRunning ? "Stop" : "Run"} ${action.label}`,
-        }).catch((err) => {
-          // write failed — put it back, unless a newer tap superseded it
-          if (scriptCommandIds[id] === scriptCommandId) {
+        return runStoreCommand(this, `script:${id}`, {
+          execute: () =>
+            executeCommand({
+              domain: "script",
+              service: wasRunning ? "turn_off" : "turn_on",
+              data: { entity_id: action.entity },
+              label: `${wasRunning ? "Stop" : "Run"} ${action.label}`,
+            }),
+          rollback: () => {
             this.runningScenes[id] = wasRunning;
-            this.lastCommandError = err?.message ?? `${action.label} command failed.`;
-          }
-          return { error: err?.message ?? `${action.label} command failed.` };
+          },
+          failureMessage: `${action.label} command failed.`,
         });
       }
       const previous = this.scene;
       this.scene = id; // scene chip (or unconfigured) → selected highlight
-      const commandId = ++sceneCommandId;
       if (action.entity) {
-        this.lastCommandError = "";
-        return executeCommand({
-          domain: "scene",
-          service: "turn_on",
-          data: { entity_id: action.entity },
-          label: `Activate ${action.label}`,
-        }).catch((err) => {
-          // only the latest tap on the row may roll the highlight back
-          if (sceneCommandId === commandId) {
+        // one key for the whole row: only the latest tap may move the highlight back
+        return runStoreCommand(this, "scene-row", {
+          execute: () =>
+            executeCommand({
+              domain: "scene",
+              service: "turn_on",
+              data: { entity_id: action.entity },
+              label: `Activate ${action.label}`,
+            }),
+          rollback: () => {
             this.scene = previous;
-            this.lastCommandError = err?.message ?? `${action.label} command failed.`;
-          }
-          return { error: err?.message ?? `${action.label} command failed.` };
+          },
+          failureMessage: `${action.label} command failed.`,
         });
       }
     },
@@ -747,40 +748,37 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!tile.on && tile.brightness) tile.pct = 0; // off → empty the bar
       if (!tile.entity || (tile.domain !== "light" && tile.domain !== "switch")) return;
       tileEditedAt[id] = Date.now();
-      const commandId = (tileCommandIds[id] ?? 0) + 1;
-      tileCommandIds[id] = commandId;
-      this.lastCommandError = "";
-      return executeCommand({
-        domain: tile.domain,
-        service: tile.on ? "turn_on" : "turn_off",
-        data: { entity_id: tile.entity },
-        label: `${tile.on ? "Turn on" : "Turn off"} ${tile.name}`,
-      })
-        .then(() => {
-          // turning a brightness light on restores its previous level in HA —
-          // read it back right away so the fill bar doesn't sit at 0% until
-          // the guard window lets the next poll through
-          if (tile.on && tile.brightness) {
-            fetchState(tile.entity)
-              .then((state) => {
-                const brightness = Number(state.attributes?.brightness);
-                if (state.state === "on" && Number.isFinite(brightness)) {
-                  tile.pct = Math.round((brightness / 255) * 100);
-                }
-              })
-              .catch(() => {
-                // command succeeded; the next poll can fill in brightness
-              });
-          }
-        })
-        .catch((err) => {
-          if (tileCommandIds[id] === commandId) {
-            tile.on = previous.on;
-            tile.pct = previous.pct;
-            this.lastCommandError = err?.message ?? `${tile.name} command failed.`;
-          }
-          return { error: err?.message ?? `${tile.name} command failed.` };
-        });
+      return runStoreCommand(this, `tile:${id}`, {
+        execute: () =>
+          executeCommand({
+            domain: tile.domain,
+            service: tile.on ? "turn_on" : "turn_off",
+            data: { entity_id: tile.entity },
+            label: `${tile.on ? "Turn on" : "Turn off"} ${tile.name}`,
+          }),
+        rollback: () => {
+          tile.on = previous.on;
+          tile.pct = previous.pct;
+        },
+        failureMessage: `${tile.name} command failed.`,
+      }).then((result) => {
+        // turning a brightness light on restores its previous level in HA —
+        // read it back right away so the fill bar doesn't sit at 0% until
+        // the guard window lets the next poll through
+        if (!result?.error && !result?.cancelled && tile.on && tile.brightness) {
+          fetchState(tile.entity)
+            .then((state) => {
+              const brightness = Number(state.attributes?.brightness);
+              if (state.state === "on" && Number.isFinite(brightness)) {
+                tile.pct = Math.round((brightness / 255) * 100);
+              }
+            })
+            .catch(() => {
+              // command succeeded; the next poll can fill in brightness
+            });
+        }
+        return result;
+      });
     },
     /* Start the live push connection (App.jsx calls this once on mount).
        Pushed state_changed events land in the same fetch actions the polls

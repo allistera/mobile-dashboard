@@ -166,6 +166,29 @@ describe("optimistic device commands", () => {
   });
 });
 
+describe("cancelled confirmations", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rolls a tile back when a YAML-configured confirmation is cancelled", async () => {
+    const { commandPolicy } = await import("../data/securitySpec.js");
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    const tile = store.tiles.find((item) => item.entity && item.domain === "light");
+    expect(tile).toBeDefined();
+    tile.on = false;
+    commandPolicy.confirmations["light.turn_on"] = "Turn it on?";
+    vi.stubGlobal("confirm", () => false);
+    try {
+      const result = await store.toggleTile(tile.id);
+      expect(result).toEqual({ cancelled: true });
+      expect(tile.on).toBe(false);
+      expect(store.lastCommandError).toBe("");
+    } finally {
+      delete commandPolicy.confirmations["light.turn_on"];
+    }
+  });
+});
+
 describe("setSecurityMode", () => {
   afterEach(() => vi.unstubAllGlobals());
 
