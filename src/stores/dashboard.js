@@ -211,6 +211,7 @@ export const useDashboardStore = defineStore("dashboard", {
     mediaSource: MEDIA_RUNTIME.source.fallback,
     mediaArt: MEDIA_RUNTIME.art.fallback, // resolved URL; "" falls back to the placeholder
     mediaState: MEDIA_RUNTIME.state.fallback,
+    mediaDetails: {},
     // Per-element visibility, sourced directly from home-assistant/home.yaml
     // (element id → boolean). Set `display: false` on an element in that YAML to
     // hide it; a running-now row hides entirely once all its fields are hidden.
@@ -327,7 +328,11 @@ export const useDashboardStore = defineStore("dashboard", {
        Guards the play state briefly after a tap so a poll can't flip the icon
        back while media_play_pause is still propagating. */
     async fetchMedia(map) {
-      const { art, title, source, state } = await runtimeValues(MEDIA_RUNTIME, map);
+      const { art, title, source, state, details } = await runtimeValues(
+        { ...MEDIA_RUNTIME, details: { entity: MEDIA_ENTITY, value: "attributes" } },
+        map,
+      );
+      if (details !== undefined) this.mediaDetails = details ?? {};
       if (title != null) this.mediaTitle = String(title);
       if (source != null) this.mediaSource = String(source);
       // null = player read but no artwork (playback stopped) → placeholder;
@@ -455,6 +460,18 @@ export const useDashboardStore = defineStore("dashboard", {
       });
     },
     /* Play/pause the real media player, optimistically flipping the icon. */
+    controlMedia(service, data = {}) {
+      return runStoreCommand(this, service, {
+        execute: () =>
+          executeCommand({
+            domain: "media_player",
+            service,
+            data: { ...data, entity_id: MEDIA_ENTITY },
+            label: service.replaceAll("_", " "),
+          }),
+        failureMessage: "Media command failed.",
+      });
+    },
     toggleMediaPlayer() {
       const previous = this.mediaState;
       this.mediaState = this.mediaState === "playing" ? "paused" : "playing";

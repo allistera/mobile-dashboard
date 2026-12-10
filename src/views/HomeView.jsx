@@ -1,4 +1,4 @@
-import { computed, defineComponent } from "vue";
+import { computed, defineComponent, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
@@ -8,6 +8,7 @@ import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
 import { homeChips } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
+import MediaDialog from "../components/MediaDialog.jsx";
 import Avatar from "../components/Avatar.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
@@ -39,6 +40,7 @@ export default defineComponent({
       tiles,
       stats,
     } = storeToRefs(store);
+    const player = ref(null);
     const chiprow = useDragScroll();
     const {
       container: titleBox,
@@ -280,7 +282,15 @@ export default defineComponent({
             display.value.media_now_playing_title ||
             display.value.media_now_playing_source ||
             display.value.media_play_state) && (
-            <div class="listrow">
+            <div class="listrow media-opener">
+              <button
+                class="media-hit"
+                type="button"
+                aria-label="Open media player"
+                aria-haspopup="dialog"
+                onClick={() => player.value.open()}
+              />
+              <MediaDialog ref={player} />
               {display.value.media_now_playing_art && (
                 <div class="thumb">
                   {mediaArt.value ? <img src={mediaArt.value} alt="" /> : <span>art</span>}

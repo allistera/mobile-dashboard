@@ -2892,3 +2892,108 @@ body.dark-mode .tl-rail .line {
     background: rgba(15, 23, 42, 0.9);
   }
 }
+
+.media-opener {
+  position: relative;
+}
+.media-hit {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  z-index: 1;
+}
+.media-opener .playbtn {
+  position: relative;
+  z-index: 2;
+}
+.media-dialog {
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: 88dvh;
+  border: 1px solid var(--card-border);
+  border-radius: 26px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.media-dialog::backdrop {
+  background: rgb(28 20 30 / 48%);
+}
+.player-body {
+  padding: clamp(1rem, 5vw, 1.6rem);
+  display: grid;
+  gap: 1.4rem;
+}
+.player-body header,
+.player-track,
+.player-transport,
+.player-range {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.player-body header {
+  justify-content: space-between;
+}
+.player-body button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: var(--tile-neutral);
+  color: var(--ink);
+  cursor: pointer;
+}
+.player-body button:disabled {
+  opacity: 0.4;
+}
+.player-track {
+  overflow-wrap: anywhere;
+}
+.player-art {
+  flex: none;
+  width: min(25vw, 6rem);
+  aspect-ratio: 1;
+  background: var(--accent-tint);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.player-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.player-track h2 {
+  font-size: 1.25rem;
+}
+.player-track p,
+.player-range {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.player-transport {
+  justify-content: center;
+  gap: 1.4rem;
+}
+.player-transport button:nth-child(2) {
+  width: 64px;
+  height: 64px;
+  background: var(--accent);
+  color: white;
+}
+.player-range input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.player-range {
+  font-variant-numeric: tabular-nums;
+}

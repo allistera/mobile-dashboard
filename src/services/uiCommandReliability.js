@@ -26,7 +26,7 @@ export function createOptimisticCommandRunner(setError) {
     const restore = (message) => {
       const currentKeys = latestKeys();
       if (!currentKeys.size) return;
-      rollback(currentKeys);
+      rollback?.(currentKeys);
       setError(message);
     };
 

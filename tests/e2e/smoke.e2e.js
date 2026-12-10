@@ -24,3 +24,15 @@ test("navigates between primary dashboard screens", async ({ page }) => {
   await expect(page).toHaveURL(/\/events$/);
   await expect(page.locator("#screen-events .h1")).toHaveText("Events");
 });
+
+test("opens the home media player and returns focus on dismissal", async ({ page }) => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: "Open media player" });
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Next track" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});

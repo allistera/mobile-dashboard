@@ -452,6 +452,7 @@ export const ACTIVE_STATES = new Set(securityActiveStates);
    "state" → entity.state; "attributes.<name>" → entity.attributes[name]. */
 export function readValue(stateObj, path = "state") {
   if (path === "state") return stateObj.state;
+  if (path === "attributes") return stateObj.attributes;
   if (path.startsWith("attributes.")) {
     return stateObj.attributes?.[path.slice("attributes.".length)];
   }
