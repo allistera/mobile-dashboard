@@ -12,7 +12,6 @@ a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
   (Vite/Rolldown), linting (Oxlint), formatting (Oxfmt), and Node/npm version management
 - **[Vue Router](https://router.vuejs.org/)** — one route per screen, with slide/fade transitions
 - **[Pinia](https://pinia.vuejs.org/)** — shared interactive state (`src/stores/dashboard.js`)
-- **[Sentry](https://sentry.io/)** — errors, route performance, Web Vitals, logs, and metrics
 
 ## Screens
 
@@ -127,28 +126,3 @@ A pre-commit hook (`.vite-hooks/`, configured by the `staged:` block in
 
 On a phone-width viewport the frame goes full-bleed; on desktop it renders as a centered
 device mockup. Deployed as a Vite SPA on Vercel (see `vercel.json`).
-
-## Sentry
-
-Browser observability starts before Vue mounts. The checked-in public DSN reports to the shared
-dashboard project by default; set `VITE_SENTRY_DSN` to target another project. Development events
-are labelled `development`; log capture runs only in production. Session Replay is disabled and
-default PII collection is disabled.
-
-For readable production stack traces, configure these server-side environment variables in
-Vercel (never expose them with a `VITE_` prefix):
-
-```text
-SENTRY_AUTH_TOKEN=sntrys_...
-SENTRY_ORG=your-organization-slug
-SENTRY_PROJECT=your-project-slug
-```
-
-Configured production builds inject Debug IDs, upload hidden source maps, then delete the maps
-from `dist` before deployment. `VERCEL_GIT_COMMIT_SHA` identifies both browser events and the
-uploaded release. `VITE_SENTRY_RELEASE` or `SENTRY_RELEASE` can override it outside Vercel. Local
-builds skip source-map generation and need no Sentry credentials.
-
-Custom Sentry metrics track Home Assistant REST request and command success rates/latency plus
-live WebSocket connection health. Attributes use endpoint templates and command types only; URLs,
-entity IDs, labels, credentials, and error messages are never attached.

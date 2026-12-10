@@ -3,17 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 import { parse } from "yaml";
 import { VitePWA } from "vite-plugin-pwa";
-import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { validateHomeAssistantSpec } from "./src/data/validateHomeAssistantSpec.js";
-
-const sentryRelease =
-  process.env.VITE_SENTRY_RELEASE ??
-  process.env.SENTRY_RELEASE ??
-  process.env.VERCEL_GIT_COMMIT_SHA ??
-  "";
-const canUploadSentrySourceMaps = Boolean(
-  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
-);
 
 /* Import *.yaml files as JS objects. Replaces @modyfi/vite-plugin-yaml,
    which pins a js-yaml release with open security advisories — the `yaml`
@@ -40,10 +30,6 @@ const yamlImport = () => ({
 
 // https://vite.dev/config/
 export default defineConfig({
-  // Use the same release identifier in browser events and source-map uploads.
-  define: {
-    "import.meta.env.VITE_SENTRY_RELEASE": JSON.stringify(sentryRelease),
-  },
   staged: {
     "*": "vp check --fix",
   },
@@ -133,21 +119,8 @@ export default defineConfig({
         ],
       },
     }),
-    ...(canUploadSentrySourceMaps
-      ? [
-          sentryVitePlugin({
-            authToken: process.env.SENTRY_AUTH_TOKEN,
-            org: process.env.SENTRY_ORG,
-            project: process.env.SENTRY_PROJECT,
-            release: sentryRelease ? { name: sentryRelease } : undefined,
-            sourcemaps: { delete: true },
-            telemetry: false,
-          }),
-        ]
-      : []),
   ]),
   build: {
-    sourcemap: canUploadSentrySourceMaps ? "hidden" : false,
     // hls.js is a ~573 kB lazy chunk loaded only for camera streams and is
     // excluded from the PWA precache above; keep the warning threshold tight.
     chunkSizeWarningLimit: 580,

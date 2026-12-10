@@ -7,7 +7,6 @@
 
 import { connectionPolicy } from "../data/hubsSpec.js";
 import { commandPolicy, securityActiveStates } from "../data/securitySpec.js";
-import { recordHomeAssistantCommand, recordHomeAssistantRequest } from "./telemetry.js";
 
 const STORAGE_KEY = "homeAssistant";
 const COMMAND_AUDIT_KEY = "homeAssistantCommandAudit";
@@ -149,35 +148,23 @@ export async function executeCommand({ domain, service, data = {}, label, confir
       entry.completedAt = new Date().toISOString();
       entry.status = "cancelled";
       updateCommandAudit(entry);
-      recordHomeAssistantCommand({ command, outcome: "cancelled" });
       return { cancelled: true };
     }
     entry.confirmed = true;
     updateCommandAudit(entry);
   }
 
-  const startedAt = performance.now();
   try {
     const result = await callService(domain, service, data);
     entry.completedAt = new Date().toISOString();
     entry.status = "succeeded";
     updateCommandAudit(entry);
-    recordHomeAssistantCommand({
-      command,
-      outcome: "succeeded",
-      durationMs: performance.now() - startedAt,
-    });
     return result;
   } catch (err) {
     entry.completedAt = new Date().toISOString();
     entry.status = "failed";
     entry.error = err?.message ?? "Command failed.";
     updateCommandAudit(entry);
-    recordHomeAssistantCommand({
-      command,
-      outcome: "failed",
-      durationMs: performance.now() - startedAt,
-    });
     throw err;
   }
 }
@@ -230,8 +217,6 @@ async function haFetch(path, options = {}) {
   const { timeoutMs = connectionPolicy.timeoutMs, ...fetchOptions } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const method = String(fetchOptions.method ?? "GET").toUpperCase();
-  const startedAt = performance.now();
   try {
     const response = await fetch(`${config.url}${path}`, {
       ...fetchOptions,
@@ -241,21 +226,8 @@ async function haFetch(path, options = {}) {
     if (!response.ok) {
       throw new Error(`Home Assistant returned ${response.status} for ${path.split("?")[0]}.`);
     }
-    const body = await response.json();
-    recordHomeAssistantRequest({
-      path,
-      method,
-      outcome: "succeeded",
-      durationMs: performance.now() - startedAt,
-    });
-    return body;
+    return await response.json();
   } catch (err) {
-    recordHomeAssistantRequest({
-      path,
-      method,
-      outcome: err?.name === "AbortError" ? "timeout" : "failed",
-      durationMs: performance.now() - startedAt,
-    });
     if (err?.name === "AbortError") throw new Error("Home Assistant request timed out.");
     throw err;
   } finally {

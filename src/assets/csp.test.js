@@ -27,7 +27,7 @@ function parseCsp(csp) {
 }
 
 describe("Content-Security-Policy", () => {
-  it("allows same-origin blob workers (hls.js transmuxer + Sentry Replay)", () => {
+  it("allows same-origin blob workers (hls.js transmuxer)", () => {
     const directives = parseCsp(contentSecurityPolicy());
     // worker-src must be set explicitly — otherwise it falls back to
     // script-src 'self', which blocks the blob: workers these libraries spawn.

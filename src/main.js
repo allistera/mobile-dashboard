@@ -4,7 +4,6 @@ import router from "./router/index.js";
 import App from "./App.jsx";
 import "./assets/styles.css";
 import { registerSW } from "virtual:pwa-register";
-import { initSentry } from "./services/sentry.js";
 import { initTheme } from "./services/theme.js";
 
 // Register Service Worker for PWA
@@ -19,6 +18,4 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
 // Apply persisted appearance preference (light | dark | system) before mounting
 initTheme();
 
-const app = createApp(App);
-initSentry(app, router);
-app.use(createPinia()).use(router).mount("#app");
+createApp(App).use(createPinia()).use(router).mount("#app");
