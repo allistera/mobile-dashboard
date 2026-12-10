@@ -34,12 +34,15 @@ Clean environments need `npx playwright install chromium` once.
   MCP tools** — spec placeholders are often wrong (wrong domain, wrong value path, entity
   doesn't exist).
 - Live-state wiring pattern (see `src/stores/dashboard.js`): a `fetchX()` action per element;
-  views poll on mount + 30s interval; writable elements update optimistically through
-  `executeCommand(...)` and use a ~6s post-edit guard so a poll can't revert an in-flight write.
-  Store-backed controls, room-detail controls, automation toggles, and security camera actions
-  roll back and surface command failures. `executeCommand` applies YAML confirmation policy and
-  records the result in the local command audit. New writable elements should use the shared
-  versioned rollback pattern so stale failures cannot overwrite newer intent.
+  views poll on mount + 30s interval via `usePollWhileVisible` (screens whose elements also get
+  WebSocket pushes pass `liveMs` and only reconcile every 5 min while the socket is live; every
+  pushed entity must be routed in `applyStateChange`). Writable elements update optimistically
+  through `executeCommand(...)` and use a ~6s post-edit guard so a poll can't revert an in-flight
+  write. `executeCommand` applies YAML confirmation policy and records the result in the local
+  command audit. New writable elements must use the shared versioned rollback helper
+  (`runStoreCommand` in the store, `createOptimisticCommandRunner` in views) so stale failures
+  and cancelled confirmations cannot leave newer intent wrong. Drag controls use
+  `usePointerDrag` (commit on release, revert on cancel/unmount).
 - HA connection credentials use session storage by default. The Hubs screen can opt in to
   persistent local storage when `hubs.yaml` permits it, verifies the API before saving, and can
   explicitly disconnect. When unset, values fall back to the runtime defaults in the YAML specs.

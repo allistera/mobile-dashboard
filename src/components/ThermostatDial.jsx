@@ -1,4 +1,5 @@
 import { computed, defineComponent, onBeforeUnmount } from "vue";
+import { usePointerDrag } from "../composables/usePointerDrag.js";
 import { isClimateTargetWired, useDashboardStore } from "../stores/dashboard.js";
 
 /* Arc geometry: a 270° sweep starting at 225° (from the top, clockwise), on
@@ -35,24 +36,11 @@ export default defineComponent({
       return { cx: 50 + 40 * Math.cos(angleRad), cy: 50 + 40 * Math.sin(angleRad) };
     });
 
-    // The active drag, so a second finger or an unmount can't leave
-    // listeners (or an uncommitted preview) behind.
-    let drag = null;
-    const detach = () => {
-      if (!drag) return;
-      const { el, onMove, onUp, onCancel } = drag;
-      el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerup", onUp);
-      el.removeEventListener("pointercancel", onCancel);
-      drag = null;
-    };
+    const startDrag = usePointerDrag();
 
     const onPointerdown = (event) => {
-      // primary button / first finger only, and one drag at a time
-      if (!isClimateTargetWired() || event.button !== 0 || drag) return;
-      const el = event.currentTarget;
-      const { pointerId } = event;
-      const rect = el.getBoundingClientRect();
+      if (!isClimateTargetWired()) return;
+      const rect = event.currentTarget.getBoundingClientRect();
       const { min, max } = bounds();
       let temp;
 
@@ -72,27 +60,13 @@ export default defineComponent({
         store.previewClimateTemp(temp);
       };
 
-      const onMove = (e) => {
-        if (e.pointerId === pointerId) apply(e.clientX, e.clientY);
-      };
-      // release commits once; an interrupted gesture (pointercancel) reverts
-      const onUp = (e) => {
-        if (e.pointerId !== pointerId) return;
-        detach();
-        store.setClimateTemp(temp);
-      };
-      const onCancel = (e) => {
-        if (e.pointerId !== pointerId) return;
-        detach();
-        store.cancelClimatePreview();
-      };
-
-      el.setPointerCapture?.(pointerId);
-      apply(event.clientX, event.clientY);
-      el.addEventListener("pointermove", onMove);
-      el.addEventListener("pointerup", onUp);
-      el.addEventListener("pointercancel", onCancel);
-      drag = { el, onMove, onUp, onCancel };
+      // release commits once; an interrupted gesture or unmount reverts
+      const started = startDrag(event, {
+        move: (e) => apply(e.clientX, e.clientY),
+        end: () => store.setClimateTemp(temp),
+        cancel: () => store.cancelClimatePreview(),
+      });
+      if (started) apply(event.clientX, event.clientY);
     };
 
     // Keys preview immediately and commit once the user pauses, so holding an
@@ -126,13 +100,7 @@ export default defineComponent({
       keyCommitTimer = setTimeout(commitKeys, KEY_COMMIT_DELAY_MS);
     };
 
-    onBeforeUnmount(() => {
-      commitKeys(); // keys already chosen a value: keep it
-      if (drag) {
-        detach();
-        store.cancelClimatePreview(); // a drag cut short never committed
-      }
-    });
+    onBeforeUnmount(commitKeys); // keys already chose a value: keep it
 
     return () => {
       const gradientId = props.large ? "thermostat-gradient-large" : "thermostat-gradient";

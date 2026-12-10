@@ -4,6 +4,8 @@ import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { usePointerDrag } from "../composables/usePointerDrag.js";
+import { useRoomLights } from "../composables/useRoomLights.js";
 import {
   ACTIVE_STATES,
   executeCommand,
@@ -16,6 +18,7 @@ import { createOptimisticCommandRunner } from "../services/uiCommandReliability.
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
 import RoomMediaCard from "../components/RoomMediaCard.jsx";
+import RoomLightsGroup from "../components/RoomLightsGroup.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
 const warmths = ["Warm", "Neutral", "Cool"];
@@ -51,24 +54,6 @@ const moods = [
   },
 ];
 
-/* "livingroom  floor lamps" → "Livingroom Floor Lamps" — light names come
-   from HA friendly names, which are inconsistently cased and spaced. */
-function titleCase(text) {
-  return String(text)
-    .replaceAll(/\s+/g, " ")
-    .trim()
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
-/* Icon per secondary light, guessed from its entity id. */
-function lightIcon(entityId) {
-  if (/lamp/i.test(entityId)) return "floor_lamp";
-  if (/strip|backlight|gradient/i.test(entityId)) return "fluorescent";
-  return "lightbulb";
-}
-
 export default defineComponent({
   name: "RoomDetailView",
   setup() {
@@ -98,6 +83,9 @@ export default defineComponent({
 
     const close = () => router.push("/rooms");
     useEscape(close);
+    // dial, light bars and colour wheels: one drag at a time, reverted if
+    // the browser cancels it or the view unmounts mid-drag
+    const startDrag = usePointerDrag();
 
     /* --- dial: primary-light brightness + room temperature ------------- */
     const dialEl = ref(null);
@@ -177,19 +165,25 @@ export default defineComponent({
 
     const onDialDown = (event) => {
       if (!room.value.primaryLight) return; // unwired room — dial is display-only
-      if (!dragging.value) dialPreviewPct = dialPct.value;
+      const started = startDrag(event, {
+        move: (e) => {
+          dialEditedAt = Date.now();
+          dialPct.value = pctFromPointer(e);
+        },
+        end: commitDial,
+        cancel: () => {
+          dragging.value = false;
+          dialPct.value = dialPreviewPct;
+          dialEditedAt = 0;
+        },
+      });
+      if (!started) return;
+      dialPreviewPct = dialPct.value;
       dragging.value = true;
       dialEditedAt = Date.now();
       dialPct.value = pctFromPointer(event);
-      event.currentTarget.setPointerCapture(event.pointerId);
     };
-    const onDialMove = (event) => {
-      if (!dragging.value) return;
-      dialEditedAt = Date.now();
-      dialPct.value = pctFromPointer(event);
-    };
-    const onDialUp = () => {
-      if (!dragging.value) return;
+    const commitDial = () => {
       dragging.value = false;
       dialEditedAt = Date.now();
       const pct = dialPct.value;
@@ -219,150 +213,9 @@ export default defineComponent({
     const showTemp = computed(() => !dragging.value && roomTemp.value != null);
     const handleAngle = computed(() => DIAL_START_DEG + (dialPct.value / 100) * DIAL_SWEEP_DEG);
 
-    /* --- lights group: the room's secondary_lights ---------------------- */
-    const secLights = ref(
-      room.value.secondaryLights.map((entity) => ({
-        entity,
-        name: titleCase(entity.split(".")[1].replaceAll("_", " ")),
-        icon: lightIcon(entity),
-        on: false,
-        pct: 0,
-        supportsColor: false,
-        hsColor: null,
-      })),
-    );
-    const lightEditedAt = {}; // entity → timestamp of the last local toggle
-
-    const activeColorPicker = ref(null);
-    const toggleColorPicker = (entityId) => {
-      activeColorPicker.value = activeColorPicker.value === entityId ? null : entityId;
-    };
-
-    const colorPresets = [
-      { name: "Red", hs: [0, 100] },
-      { name: "Orange", hs: [30, 100] },
-      { name: "Yellow", hs: [60, 100] },
-      { name: "Green", hs: [120, 100] },
-      { name: "Cyan", hs: [180, 100] },
-      { name: "Blue", hs: [240, 100] },
-      { name: "Purple", hs: [280, 100] },
-      { name: "Warm White", hs: [30, 20] },
-    ];
-
-    const getColorWheelHandleStyle = (light) => {
-      if (!light.hsColor) return { left: "50%", top: "50%" };
-      const [h, s] = light.hsColor;
-      const angle = h - 90;
-      const angleRad = angle * (Math.PI / 180);
-      // percentages of the wheel, so the handle tracks whatever size CSS gives it
-      const distance = (s / 100) * 50;
-      const x = 50 + distance * Math.cos(angleRad);
-      const y = 50 + distance * Math.sin(angleRad);
-      return { left: `${x}%`, top: `${y}%` };
-    };
-
-    const onColorWheelPointer = (light, event) => {
-      const previous = light.hsColor ? [...light.hsColor] : null;
-      const el = event.currentTarget;
-      const rect = el.getBoundingClientRect();
-      const radius = rect.width / 2;
-
-      const apply = (clientX, clientY) => {
-        const x = clientX - (rect.left + radius);
-        const y = clientY - (rect.top + radius);
-
-        const distance = Math.sqrt(x * x + y * y);
-        const s = Math.min(1, distance / radius) * 100;
-
-        let angle = Math.atan2(y, x) * (180 / Math.PI);
-        let h = (angle + 90 + 360) % 360;
-
-        const hRounded = Math.round(h);
-        const sRounded = Math.round(s);
-
-        light.hsColor = [hRounded, sRounded];
-        lightEditedAt[light.entity] = Date.now();
-      };
-
-      el.setPointerCapture?.(event.pointerId);
-      apply(event.clientX, event.clientY);
-
-      const move = (e) => apply(e.clientX, e.clientY);
-      const end = () => {
-        el.removeEventListener("pointermove", move);
-        el.removeEventListener("pointerup", end);
-        el.removeEventListener("pointercancel", end);
-        const hsColor = light.hsColor;
-        runOptimisticCommand({
-          keys: [light.entity],
-          execute: () =>
-            executeCommand({
-              domain: "light",
-              service: "turn_on",
-              data: { entity_id: light.entity, hs_color: hsColor },
-              label: `Set ${light.name} colour`,
-            }),
-          rollback: () => {
-            light.hsColor = previous;
-          },
-          cancellationMessage: `${light.name} colour command cancelled.`,
-          failureMessage: `${light.name} colour command failed.`,
-        });
-      };
-
-      el.addEventListener("pointermove", move);
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
-    };
-
-    const setPresetColor = (light, hs) => {
-      const previous = light.hsColor ? [...light.hsColor] : null;
-      light.hsColor = hs;
-      lightEditedAt[light.entity] = Date.now();
-      runOptimisticCommand({
-        keys: [light.entity],
-        execute: () =>
-          executeCommand({
-            domain: "light",
-            service: "turn_on",
-            data: { entity_id: light.entity, hs_color: hs },
-            label: `Set ${light.name} colour`,
-          }),
-        rollback: () => {
-          light.hsColor = previous;
-        },
-        cancellationMessage: `${light.name} colour command cancelled.`,
-        failureMessage: `${light.name} colour command failed.`,
-      });
-    };
-
-    const refreshSecondary = (map) => {
-      for (const light of secLights.value) {
-        stateOf(light.entity, map)
-          .then((state) => {
-            light.name = titleCase(state.attributes?.friendly_name ?? light.name);
-            if (Date.now() - (lightEditedAt[light.entity] ?? 0) < DIAL_GUARD_MS) return;
-            light.on = state.state === "on";
-            const brightness = Number(state.attributes?.brightness);
-            light.pct = light.on
-              ? Number.isFinite(brightness)
-                ? Math.max(1, Math.round((brightness / 255) * 100))
-                : 100
-              : 0;
-
-            const modes = state.attributes?.supported_color_modes ?? [];
-            light.supportsColor = modes.some((m) =>
-              ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(m),
-            );
-            if (light.supportsColor) {
-              light.hsColor = state.attributes?.hs_color ?? null;
-            }
-          })
-          .catch(() => {
-            // not connected / offline — keep current values
-          });
-      }
-    };
+    /* --- lights group: the room's secondary_lights (see useRoomLights) --- */
+    const lights = useRoomLights({ room, runOptimisticCommand, startDrag, guardMs: DIAL_GUARD_MS });
+    const { secLights, lightEditedAt, refreshSecondary } = lights;
 
     /* --- media card: the room's media_player (only when defined) -------- */
     const media = ref({ title: "Nothing playing", source: "", art: "", playing: false });
@@ -457,99 +310,6 @@ export default defineComponent({
       });
     };
 
-    /* Drag (or arrow-key) a light row's bar to set its brightness. The bar
-       previews locally while dragging; HA is written on release, same as the
-       Home quick-control tiles. */
-    const secondaryPreviews = {};
-    const previewSecondary = (light, pct) => {
-      secondaryPreviews[light.entity] ??= { on: light.on, pct: light.pct };
-      light.pct = Math.min(100, Math.max(0, Math.round(pct)));
-      light.on = light.pct > 0;
-      lightEditedAt[light.entity] = Date.now();
-    };
-    const commitSecondary = (light) => {
-      const previous = secondaryPreviews[light.entity] ?? { on: light.on, pct: light.pct };
-      delete secondaryPreviews[light.entity];
-      lightEditedAt[light.entity] = Date.now();
-      const pct = light.pct;
-      runOptimisticCommand({
-        keys: [light.entity],
-        execute: () =>
-          executeCommand({
-            domain: "light",
-            service: pct > 0 ? "turn_on" : "turn_off",
-            data:
-              pct > 0
-                ? { entity_id: light.entity, brightness_pct: pct }
-                : { entity_id: light.entity },
-            label: `Set ${light.name} brightness`,
-          }),
-        rollback: () => {
-          light.on = previous.on;
-          light.pct = previous.pct;
-        },
-        cancellationMessage: `${light.name} brightness command cancelled.`,
-        failureMessage: `${light.name} brightness command failed.`,
-      });
-    };
-    const onLightBar = (light) => (event) => {
-      const el = event.currentTarget;
-      const apply = (clientX) => {
-        const rect = el.getBoundingClientRect();
-        const ratio = rect.width ? (clientX - rect.left) / rect.width : 0;
-        previewSecondary(light, ratio * 100);
-      };
-      el.setPointerCapture?.(event.pointerId);
-      apply(event.clientX);
-      const move = (e) => apply(e.clientX);
-      const end = () => {
-        el.removeEventListener("pointermove", move);
-        el.removeEventListener("pointerup", end);
-        el.removeEventListener("pointercancel", end);
-        commitSecondary(light);
-      };
-      el.addEventListener("pointermove", move);
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
-    };
-    const onLightKey = (light) => (event) => {
-      const delta =
-        event.key === "ArrowRight" || event.key === "ArrowUp"
-          ? 5
-          : event.key === "ArrowLeft" || event.key === "ArrowDown"
-            ? -5
-            : 0;
-      if (!delta) return;
-      event.preventDefault();
-      previewSecondary(light, light.pct + delta);
-      commitSecondary(light);
-    };
-
-    /* Tap a light row to toggle it, optimistically. */
-    const toggleSecondary = (light) => {
-      const previous = { on: light.on, pct: light.pct };
-      light.on = !light.on;
-      if (!light.on) light.pct = 0;
-      lightEditedAt[light.entity] = Date.now();
-      const on = light.on;
-      runOptimisticCommand({
-        keys: [light.entity],
-        execute: () =>
-          executeCommand({
-            domain: "light",
-            service: on ? "turn_on" : "turn_off",
-            data: { entity_id: light.entity },
-            label: `${on ? "Turn on" : "Turn off"} ${light.name}`,
-          }),
-        rollback: () => {
-          light.on = previous.on;
-          light.pct = previous.pct;
-        },
-        cancellationMessage: `${light.name} command cancelled.`,
-        failureMessage: `${light.name} command failed.`,
-      });
-    };
-
     return () => (
       <section id="screen-room">
         <div class="detail-scroll">
@@ -582,9 +342,6 @@ export default defineComponent({
               ref={dialEl}
               style={room.value.primaryLight ? "touch-action:none" : undefined}
               onPointerdown={onDialDown}
-              onPointermove={onDialMove}
-              onPointerup={onDialUp}
-              onPointercancel={onDialUp}
             >
               <div class="handle-arm" style={`transform:rotate(${handleAngle.value}deg)`}>
                 <div class="handle"></div>
@@ -653,103 +410,7 @@ export default defineComponent({
             )}
 
             {/* lights group — the room's secondary_lights from rooms.yaml */}
-            {secLights.value.length > 0 && (
-              <div class="group">
-                <div class="ghead">
-                  <span class="gt">Lights</span>
-                  <span class="gc">
-                    {secLights.value.length} fixture{secLights.value.length === 1 ? "" : "s"}
-                  </span>
-                </div>
-                {secLights.value.map((light) => (
-                  <div key={light.entity}>
-                    <div class="devrow">
-                      <button
-                        type="button"
-                        class={["ic", light.on ? "on" : "off"]}
-                        aria-label={`Toggle ${light.name}`}
-                        aria-pressed={light.on ? "true" : "false"}
-                        onClick={() => toggleSecondary(light)}
-                      >
-                        <Icon name={light.icon} fill={light.on} />
-                      </button>
-                      <div class="body">
-                        <div class="line">
-                          <span class={["nm", { dim: !light.on }]}>{light.name}</span>
-                          <div style="display: flex; align-items: center; gap: 8px;">
-                            {light.supportsColor && light.on && (
-                              <button
-                                type="button"
-                                class="color-badge"
-                                style={{
-                                  background: light.hsColor
-                                    ? `hsl(${light.hsColor[0]}, ${light.hsColor[1]}%, 60%)`
-                                    : "var(--accent)",
-                                }}
-                                onClick={() => toggleColorPicker(light.entity)}
-                              >
-                                <Icon name="palette" />
-                              </button>
-                            )}
-                            <span class={["vl", { dim: !light.on }]}>
-                              {light.on ? `${light.pct}%` : "Off"}
-                            </span>
-                          </div>
-                        </div>
-                        <div
-                          class="trackhit"
-                          role="slider"
-                          tabindex={0}
-                          aria-label={`${light.name} brightness`}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={light.pct}
-                          onPointerdown={onLightBar(light)}
-                          onKeydown={onLightKey(light)}
-                        >
-                          <div
-                            class="track"
-                            style={!light.on ? "background:oklch(0.92 0.012 80)" : undefined}
-                          >
-                            {light.on && <div class="fill" style={`width:${light.pct}%`}></div>}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Color picker drawer */}
-                    {activeColorPicker.value === light.entity && light.on && (
-                      <div class="color-picker-drawer">
-                        <div
-                          class="color-wheel"
-                          onPointerdown={(e) => onColorWheelPointer(light, e)}
-                        >
-                          <div class="color-wheel-overlay"></div>
-                          <div
-                            class="color-wheel-handle"
-                            style={getColorWheelHandleStyle(light)}
-                          ></div>
-                        </div>
-                        <div class="color-presets">
-                          {colorPresets.map((preset) => (
-                            <button
-                              key={preset.name}
-                              type="button"
-                              class="color-preset"
-                              aria-label={preset.name}
-                              style={{
-                                background: `hsl(${preset.hs[0]}, ${preset.hs[1]}%, 60%)`,
-                              }}
-                              onClick={() => setPresetColor(light, preset.hs)}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            <RoomLightsGroup lights={lights} />
 
             {/* climate */}
             <div

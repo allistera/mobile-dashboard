@@ -80,14 +80,15 @@ See `home-assistant/README.md` for the schemas and runtime mapping.
 index.html              Vite entry (mounts #app, loads fonts)
 vite.config.js          Vite+ config: plugins + lint/fmt rules + staged hooks
 src/
-  main.js               createApp → pinia → router → mount
-  App.jsx               phone frame, <RouterView> with transitions, bottom nav
+  main.js               createApp → pinia → router → mount, service-worker registration
+  App.jsx               phone frame, <RouterView> with transitions, bottom nav,
+                        command-error and "new version available" banners
   router/index.js       routes + reactive transition-name logic
   stores/dashboard.js   Pinia store (live state, optimistic commands, rollback)
   data/                 YAML-driven runtime specs (home, rooms, hubs, security, profile)
                         built from home-assistant/*.yaml — the source of truth
-  components/           Icon, BottomNav
-  composables/          useEscape
+  components/           shared UI (Icon, BottomNav, ThermostatDial, RoomLightsGroup, ...)
+  composables/          usePollWhileVisible, usePointerDrag, useRoomLights, useEscape, ...
   services/             HA REST/live APIs, audited commands, automation validation
   views/                Dashboard routes and Home Assistant operational subpages
   assets/styles.css     design tokens + component styles
