@@ -55,26 +55,17 @@ active_states:
 # Vue view contains no camera-specific entity ids.
 camera_actions:
   cameras_front_door:
-    - entity: lock.front_door
-      name: Front Door
-      icon: lock
-      domain: lock
-    - entity: light.hallway_lights
+    - entity: light.downstairs_hallway_downstairs_hallway_light
       name: Porch Light
       icon: lightbulb
       domain: light
-  cameras_front_road:
-    - entity: lock.front_door
-      name: Front Door
-      icon: lock
-      domain: lock
   cameras_front_garden:
-    - entity: light.hallway_lights
+    - entity: light.downstairs_hallway_downstairs_hallway_light
       name: Driveway Light
       icon: lightbulb
       domain: light
   cameras_back_garden:
-    - entity: light.living_room
+    - entity: light.living_room_living_room
       name: Garden Light
       icon: lightbulb
       domain: light
@@ -120,24 +111,19 @@ elements:
   # gradient colour). Wired tiles
   # show the camera's entity_picture still (refreshed each poll) and the LIVE
   # badge while the camera is streaming/recording.
-  - id: cameras_front_road
-    label: Front Road
-    entity: camera.camera_hub_g3_5099
-    hue: 265
-
   - id: cameras_back_garden
     label: Back Garden
-    entity: camera.back_garden
+    entity: camera.kitchen_back_garden
     hue: 150
 
   - id: cameras_front_garden
     label: Front Garden
-    entity: camera.g5_turret_ultra
+    entity: camera.back_garden_g5_turret_ultra_high_resolution_channel
     hue: 60
 
   - id: cameras_front_door
     label: Front Door
-    entity: camera.g4_doorbell_pro_poe
+    entity: camera.front_door
     hue: 290
 
   # --- zones ------------------------------------------------------------
@@ -154,20 +140,20 @@ elements:
   - id: zones_front_door
     label: Front Door
     icon: door_front
-    entity: binary_sensor.front_door_sensor_contact
+    entity: binary_sensor.front_door_contact
 
   - id: zones_back_door
     label: Back Door
     icon: door_back
-    entity: binary_sensor.backdoor_sensor_contact
+    entity: binary_sensor.back_door_contact
 
   - id: zones_hallway_motion
     label: Hallway Motion
     icon: directions_walk
     separator: true # doors above, motion sensors below
     entities:
-      - binary_sensor.hallway_sensor_occupancy
-      - binary_sensor.hallway_upstairs_sensor_occupancy
+      - binary_sensor.hallway_motion_occupancy
+      - binary_sensor.upstairs_hallway_motion_occupancy
     statOn: Detected
     statOff: Clear
 
@@ -175,7 +161,7 @@ elements:
     label: Kitchen Motion
     icon: kitchen
     entities:
-      - binary_sensor.kitchen_motion_sensor_occupancy
+      - binary_sensor.kitchen_motion_occupancy
     statOn: Detected
     statOff: Clear
 
@@ -183,7 +169,7 @@ elements:
     label: Living Room Presence
     icon: chair
     entities:
-      - binary_sensor.presence_sensor_occupancy
+      - binary_sensor.living_room_presence_sensor_occupancy
     statOn: Detected
     statOff: Clear
 
@@ -191,7 +177,7 @@ elements:
     label: Toilet Motion
     icon: wash
     entities:
-      - binary_sensor.toilet_sensor_occupancy
+      - binary_sensor.toilet_motion_occupancy
     statOn: Detected
     statOff: Clear
 

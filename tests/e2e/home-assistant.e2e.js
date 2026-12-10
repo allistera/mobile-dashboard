@@ -74,9 +74,17 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     await route.fulfill({
       status: 200,
       json: [
-        { entity_id: "sensor.speedtest_download", state: "118.47", attributes: {} },
-        { entity_id: "sensor.average_temperature", state: "24.16", attributes: {} },
-        { entity_id: "sensor.tower_disk_apps_usage", state: "54.783745967484", attributes: {} },
+        {
+          entity_id: "sensor.downstairs_cupboard_internet_health_speed_test_download",
+          state: "118.47",
+          attributes: {},
+        },
+        { entity_id: "sensor.average_indoor_temperature", state: "24.16", attributes: {} },
+        {
+          entity_id: "sensor.downstairs_cupboard_tower_disk_apps_usage",
+          state: "54.783745967484",
+          attributes: {},
+        },
       ],
     });
   });
@@ -96,9 +104,12 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     await route.fulfill({
       status: 200,
       json: [
-        series("sensor.speedtest_download", [92.1, 110.4, 87.9, 121.6, 118.47]),
-        series("sensor.average_temperature", [22.8, 23.5, 24.9, 24.16]),
-        series("sensor.tower_disk_apps_usage", [52.1, 53.4, 54.2, 54.78]),
+        series(
+          "sensor.downstairs_cupboard_internet_health_speed_test_download",
+          [92.1, 110.4, 87.9, 121.6, 118.47],
+        ),
+        series("sensor.average_indoor_temperature", [22.8, 23.5, 24.9, 24.16]),
+        series("sensor.downstairs_cupboard_tower_disk_apps_usage", [52.1, 53.4, 54.2, 54.78]),
       ],
     });
   });
@@ -124,7 +135,7 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     expect(meta.x + meta.width).toBeGreaterThan(tileBox.x + tileBox.width / 2); // right-aligned
   }
   expect(historyQuery).toBe(
-    "sensor.speedtest_download,sensor.average_temperature,sensor.tower_disk_apps_usage",
+    "sensor.downstairs_cupboard_internet_health_speed_test_download,sensor.average_indoor_temperature,sensor.downstairs_cupboard_tower_disk_apps_usage",
   );
 });
 
@@ -137,7 +148,7 @@ test("rolls back a failed device command and shows the error banner", async ({ p
       status: 200,
       json: [
         {
-          entity_id: "light.living_room",
+          entity_id: "light.living_room_living_room",
           state: "on",
           attributes: { brightness: 128 },
         },
@@ -159,5 +170,5 @@ test("rolls back a failed device command and shows the error banner", async ({ p
     "Home Assistant returned 503 for /api/services/light/turn_off.",
   );
   await expect(livingRoomToggle).toHaveClass(/on/);
-  expect(commandBody).toEqual({ entity_id: "light.living_room" });
+  expect(commandBody).toEqual({ entity_id: "light.living_room_living_room" });
 });

@@ -144,10 +144,10 @@ export const useDashboardStore = defineStore("dashboard", {
     roomFilter: "all", // all | upstairs | downstairs (floor filter on the Rooms grid)
     securityMode: securityAlarm.initialMode,
     securityState: securityAlarm.initialState,
-    // climate hero status (climate.wireless_temperature_sensor_x)
+    // climate hero status (climate_action / climate_area_name in home.yaml)
     climateAction: CLIMATE_STATUS.action.fallback,
     climateArea: CLIMATE_STATUS.area.fallback,
-    // home "Running now" media row (media_player.apple_tv)
+    // home "Running now" media row (media_* elements in home.yaml)
     mediaTitle: MEDIA_RUNTIME.title.fallback,
     mediaSource: MEDIA_RUNTIME.source.fallback,
     mediaArt: MEDIA_RUNTIME.art.fallback, // resolved URL; "" falls back to the placeholder

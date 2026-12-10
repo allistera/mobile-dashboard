@@ -27,32 +27,25 @@ rooms:
     icon: weekend
     hue: 60
     active: true
-    primary_light: light.living_room
+    primary_light: light.living_room_living_room
     secondary_lights:
-      - light.livingroom_floor_lamps
-      - light.hue_play_gradient_lightstrip_1
-      - light.living_room_left_floor_lamp
-      - light.hue_play_1_4 # Far Right Floor Lamp
       - light.living_room_livingroom_light
-      - light.living_room_right_livingroom_lamp
-    temp_sensor: sensor.wireless_temperature_sensor_x_temperature
-    media_player: media_player.apple_tv
-    climate: climate.wireless_temperature_sensor_x
-    presence_sensor: binary_sensor.presence_sensor_occupancy
+      - light.living_room_livingroom_light_2 # Dining Room
+      - light.hue_play_2 # Front Left
+      - light.hue_play_1 # Front Right
+      - light.living_room_tv_backlight
+    temp_sensor: sensor.livingroom_temperature_temperature
+    media_player: media_player.living_room_apple_tv
+    presence_sensor: binary_sensor.living_room_presence_sensor_occupancy
 
   - id: kitchen
     label: Kitchen
     floor: downstairs
     icon: countertops
     hue: 45
-    primary_light: light.kitchen_lights
-    secondary_lights:
-      - light.kitchen
-      - light.kitchen_lamp
-      - light.kitchen_light
-      - light.kitchen_light_2
-    temp_sensor: sensor.kitchen_valve_local_temperature
-    presence_sensor: binary_sensor.kitchen_motion_sensor_occupancy
+    primary_light: light.kitchen_kitchen_light
+    temp_sensor: sensor.kitchen_temperature_temperature
+    presence_sensor: binary_sensor.kitchen_motion_occupancy
 
   - id: hallway
     label: Hallway
@@ -60,17 +53,18 @@ rooms:
     icon: door_front
     hue: 150
     active: true
-    primary_light: light.hallway_lights
-    temp_sensor: sensor.hallway_thermometer_temperature
-    presence_sensor: binary_sensor.hallway_sensor_occupancy
+    primary_light: light.downstairs_hallway_downstairs_hallway_light
+    temp_sensor: sensor.hallway_temperature_temperature
+    presence_sensor: binary_sensor.hallway_motion_occupancy
 
   - id: toilet
     label: Toilet
     floor: downstairs
     icon: wc
     hue: 190
-    primary_light: light.toilet
-    presence_sensor: binary_sensor.toilet_sensor_occupancy
+    primary_light: light.toilet_toilet_light
+    temp_sensor: sensor.toilet_temperature_temperature
+    presence_sensor: binary_sensor.toilet_motion_occupancy
 
   - id: bathroom
     label: Bathroom
@@ -84,15 +78,14 @@ rooms:
     icon: bed
     hue: 330
     active: true
-    primary_light: light.bedroom_light
-    temp_sensor: sensor.bedroom_thermometer_temperature
+    temp_sensor: sensor.bedroom_temperature_temperature
 
   - id: jaicobs-room
     label: Jaicob's Room
     floor: upstairs
     icon: child_care
     hue: 265
-    primary_light: light.jaicobs_bedroom
+    temp_sensor: sensor.jaicob_s_room_temperature
 
   - id: elsies-room
     label: Elsie's Room
@@ -100,7 +93,8 @@ rooms:
     icon: toys
     hue: 15
     active: true
-    primary_light: light.elsies_bedroom
+    primary_light: light.elsies_bedroom_elsies_light
+    temp_sensor: sensor.elsie_s_temperature_temperature
 
 elements:
   - id: rooms_summary

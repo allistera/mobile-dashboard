@@ -112,7 +112,7 @@ elements:
     label: AI summary card on the automation detail subpage
     location: '"#screen-automation-detail" first ".group"'
     domain: conversation
-    entity: conversation.claude_conversation
+    entity: conversation.downstairs_cupboard_claude_conversation
     value: derived
     derive: >-
       The automation's config JSON is sent to this HA conversation agent
@@ -121,7 +121,7 @@ elements:
       Then breakdown. Cached in localStorage keyed by a hash of the config,
       so each automation costs one LLM call until it's edited; the refresh
       button regenerates. Change `entity` to switch agents (e.g.
-      conversation.auto_router); remove it to hide the card. Wired in
+      conversation.home_assistant); remove it to hide the card. Wired in
       src/views/AutomationDetailView.jsx via converse in the HA service.
 
   - id: automation_create

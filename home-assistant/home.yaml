@@ -39,18 +39,17 @@ elements:
     label: Current temperature (the big number)
     location: climate hero · ".temp"
     domain: sensor
-    entity: sensor.average_temperature_helper
+    entity: sensor.average_indoor_temperature
     value: state
     unit: "°"
     fallback: 21
     notes: >-
-      Averaging helper sensor — the temperature is the entity state (e.g. "24.14"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
+      Average indoor temperature sensor — the temperature is the entity state (e.g. "20.2"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
 
   - id: climate_set_temp
     label: Target temperature ("Set to 23°")
     location: climate hero · ".sub"
     domain: input_number
-    entity: input_number.heating_target_temperature
     value: state
     unit: "°"
     fallback: 23
@@ -58,36 +57,35 @@ elements:
     max: 25
     step: 0.5
     notes: >-
-      Bidirectional. Wired live in src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
+      Unwired: the Home Assistant instance has no heating target helper, so the fallback value is shown. Set `entity` to an input_number to re-enable. Bidirectional when wired: src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
 
   - id: climate_action
     label: Heating/cooling label ("HEATING")
     location: climate hero · ".label"
     domain: climate
-    entity: climate.wireless_temperature_sensor_x
     value: attributes.hvac_action
     value_fallback: state
     fallback: heat
     notes: >-
-      hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: this entity does NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
+      Unwired: the Home Assistant instance has no climate entity, so the fallback is shown. hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: the previous entity did NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
 
   - id: climate_area_name
     label: Zone name ("· Living Room")
     location: climate hero · ".sub"
     domain: climate
-    entity: climate.wireless_temperature_sensor_x
     value: attributes.friendly_name
     fallback: Living Room
     notes: >-
-      Wired independently via fetchClimateStatus. This entity's friendly_name
-      is shown when available; fallback keeps "Living Room" while disconnected.
+      Unwired: the Home Assistant instance has no climate entity, so the
+      fallback "Living Room" is shown. When wired, fetchClimateStatus shows the
+      entity's friendly_name.
 
   # --- running now: media -----------------------------------------------
   - id: media_now_playing_art
     label: Album/show artwork thumbnail
     location: running-now list · first ".listrow" ".thumb"
     domain: media_player
-    entity: media_player.apple_tv
+    entity: media_player.living_room_apple_tv
     value: attributes.entity_picture
     display: true
     notes: >-
@@ -97,7 +95,7 @@ elements:
     label: Track title ("Golden Hour")
     location: running-now list · first ".listrow" ".t"
     domain: media_player
-    entity: media_player.apple_tv
+    entity: media_player.living_room_apple_tv
     value: attributes.media_title
     fallback: Golden Hour
     display: true
@@ -108,7 +106,7 @@ elements:
     label: Source/speaker label ("Kitchen speakers")
     location: running-now list · first ".listrow" ".s"
     domain: media_player
-    entity: media_player.apple_tv
+    entity: media_player.living_room_apple_tv
     value: attributes.friendly_name
     fallback: Kitchen speakers
     display: true
@@ -118,7 +116,7 @@ elements:
     label: Play/pause icon
     location: running-now list · ".playbtn" icon
     domain: media_player
-    entity: media_player.apple_tv
+    entity: media_player.living_room_apple_tv
     value: state
     fallback: playing
     display: true
@@ -130,17 +128,15 @@ elements:
     label: Door status ("Locked") + "Secured" badge
     location: running-now list · second ".listrow"
     domain: lock
-    entity: lock.front_door
     value: state
     display: false
     notes: >-
-      state is locked | unlocked. display controls the "Locked" text and the "Secured" badge.
+      Unwired: the Home Assistant instance has no front door lock. state is locked | unlocked. display controls the "Locked" text and the "Secured" badge.
 
   - id: front_door_last_changed
     label: Relative time ("2m ago")
     location: running-now list · second ".listrow" ".s"
     domain: lock
-    entity: lock.front_door
     value: derived
     derive: now() - entity.last_changed, formatted as a relative duration.
     display: false
@@ -165,27 +161,27 @@ elements:
     name: Living Room
     icon: lightbulb
     domain: light
-    entity: light.living_room
+    entity: light.living_room_living_room
     value: attributes.brightness
     brightness: true
 
   - id: tile_fan
-    label: Fan tile (on/off + "On" / "Off")
-    location: tiles grid · "Fan"
-    name: Fan
+    label: Air Purifier tile (on/off + "On" / "Off")
+    location: tiles grid · "Air Purifier"
+    name: Air Purifier
     icon: mode_fan
     spin: true
     domain: switch
-    entity: switch.fan
+    entity: switch.h7127_power
     value: state
 
   - id: tile_nanoleaf_lights
-    label: Hue Play lights tile (brightness % + fill bar)
-    location: tiles grid · "Hue Play"
-    name: Hue Play
+    label: TV Lighting tile (brightness % + fill bar)
+    location: tiles grid · "TV Lighting"
+    name: TV Lighting
     icon: lightbulb
     domain: light
-    entity: light.livingroom_hue_floor_lights
+    entity: light.living_room_tv_lightning
     value: attributes.brightness
     brightness: true
 
@@ -195,7 +191,7 @@ elements:
     name: Kitchen
     icon: lightbulb
     domain: light
-    entity: light.kitchen_lights
+    entity: light.kitchen_kitchen_light
     value: attributes.brightness
     brightness: true
 
@@ -205,7 +201,7 @@ elements:
     name: Hallway
     icon: lightbulb
     domain: light
-    entity: light.hallway_lights
+    entity: light.downstairs_hallway_downstairs_hallway_light
     value: attributes.brightness
     brightness: true
 
@@ -226,7 +222,7 @@ elements:
     name: Internet Speed
     icon: speed
     domain: sensor
-    entity: sensor.speedtest_download
+    entity: sensor.downstairs_cupboard_internet_health_speed_test_download
     value: state
     unit: Mbps
     decimals: 0
@@ -238,7 +234,7 @@ elements:
     name: Avg Temp
     icon: device_thermostat
     domain: sensor
-    entity: sensor.average_temperature
+    entity: sensor.average_indoor_temperature
     value: state
     unit: "°C"
     decimals: 1
@@ -250,7 +246,7 @@ elements:
     name: Disk Usage
     icon: hard_drive
     domain: sensor
-    entity: sensor.tower_disk_apps_usage
+    entity: sensor.downstairs_cupboard_tower_disk_apps_usage
     value: state
     unit: "%"
     decimals: 0
