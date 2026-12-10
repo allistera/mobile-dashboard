@@ -15,7 +15,7 @@ test("navigates between primary dashboard screens", async ({ page }) => {
   await expect(page).toHaveURL(/\/rooms\/living-room$/);
   await expect(page.getByRole("button", { name: "All off" })).toBeVisible();
   await expect(page.getByText("Scenes", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
 
   await page.getByRole("button", { name: "security" }).click();
   await expect(page.getByText("View all", { exact: true })).toHaveCount(0);
