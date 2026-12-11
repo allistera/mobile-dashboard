@@ -13,6 +13,7 @@ export default defineComponent({
   name: "MediaDialog",
   props: {
     entityId: { type: String, default: "" }, // for library browsing
+    sources: { type: Array, default: () => [] }, // full player's Actions sources
     details: { type: Object, default: () => ({}) },
     state: { type: String, default: "" },
     title: { type: String, default: "" },
@@ -64,6 +65,7 @@ export default defineComponent({
           {full.value ? (
             <FullMediaPlayer
               entityId={props.entityId}
+              sources={props.sources}
               details={a}
               state={props.state}
               title={props.title}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   MEDIA_FEATURES,
+  filterSources,
   formatTime,
   nextRepeat,
   playbackPosition,
@@ -13,6 +14,18 @@ describe("media player helpers", () => {
     expect(supportsFeature(details, MEDIA_FEATURES.SHUFFLE_SET)).toBe(true);
     expect(supportsFeature(details, MEDIA_FEATURES.REPEAT_SET)).toBe(false);
     expect(supportsFeature({}, MEDIA_FEATURES.SEEK)).toBe(false);
+  });
+
+  it("keeps only the configured sources, in configured order", () => {
+    const list = ["App Store", "BBC iPlayer", "Infuse", "Music", "Netflix", "YouTube"];
+    expect(filterSources(list, ["BBC Iplayer", "Infuse", "Music", "Youtube"])).toEqual([
+      "BBC iPlayer",
+      "Infuse",
+      "Music",
+      "YouTube",
+    ]);
+    expect(filterSources(list, ["Missing", "Music"])).toEqual(["Music"]);
+    expect(filterSources(list, [])).toEqual(list);
   });
 
   it("formats times and cycles repeat modes", () => {

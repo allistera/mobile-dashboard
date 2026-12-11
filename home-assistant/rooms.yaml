@@ -19,6 +19,8 @@ description: >-
 #   temp_sensor      – optional; shown in the dial centre (falls back to the
 #                      primary light's brightness when absent)
 #   media_player     – optional; the room's media player
+#   media_sources    – optional; the sources its full-screen player's Actions
+#                      sheet offers, in order (omit to list every source)
 #   climate          – optional; the room's climate entity
 #   scene_select     – optional; the room's Hue "<room> Scene" select, which
 #                      backs the room-detail Moods (see room-detail.yaml)
@@ -39,6 +41,7 @@ rooms:
       - light.living_room_tv_backlight
     temp_sensor: sensor.livingroom_temperature_temperature
     media_player: media_player.living_room_apple_tv
+    media_sources: [BBC iPlayer, Infuse, Music, YouTube]
     presence_sensor: binary_sensor.living_room_presence_sensor_occupancy
 
   - id: kitchen

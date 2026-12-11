@@ -14,6 +14,7 @@ export default defineComponent({
     art: { type: String, default: "" },
     playing: { type: Boolean, default: false },
     entityId: { type: String, default: "" }, // the room's media_player
+    sources: { type: Array, default: () => [] }, // rooms.yaml media_sources
     details: { type: Object, default: () => ({}) }, // the player's attributes
   },
   emits: ["toggle", "control"],
@@ -31,6 +32,7 @@ export default defineComponent({
         <MediaDialog
           ref={player}
           entityId={props.entityId}
+          sources={props.sources}
           details={props.details}
           state={props.playing ? "playing" : "paused"}
           title={props.title}

@@ -109,3 +109,7 @@ export const homeChips = (homeSpec.chips ?? []).map((chip) => ({
   domain: chip.domain ?? null,
   entity: chip.entity ?? null,
 }));
+
+/* Sources the full-screen media player's Actions sheet offers for the Home
+   player (media_play_state.sources in home.yaml); [] = every source. */
+export const homeMediaSources = [...(homeElements.media_play_state?.sources ?? [])];

@@ -30,6 +30,15 @@ const REPEAT_ORDER = ["off", "all", "one"];
 export const nextRepeat = (mode) =>
   REPEAT_ORDER[(Math.max(0, REPEAT_ORDER.indexOf(mode)) + 1) % REPEAT_ORDER.length];
 
+/* The player's sources to offer: `wanted` (from YAML) in its own order,
+   matched case-insensitively and spelled as the player reports them; names
+   the player doesn't have are skipped. No list means every source. */
+export function filterSources(sourceList = [], wanted = []) {
+  if (!wanted.length) return sourceList;
+  const byName = new Map(sourceList.map((name) => [name.toLowerCase(), name]));
+  return wanted.map((name) => byName.get(name.toLowerCase())).filter(Boolean);
+}
+
 /* Live playback position: HA only reports media_position when it changes, so
    add the time since media_position_updated_at while playing. */
 export function playbackPosition(details, playing, now = Date.now()) {

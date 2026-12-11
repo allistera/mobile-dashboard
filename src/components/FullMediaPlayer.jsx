@@ -3,6 +3,7 @@ import { resolveImageUrl } from "../services/homeAssistant.js";
 import {
   MEDIA_FEATURES as F,
   browseMedia,
+  filterSources,
   findAppleTvRemote,
   formatTime,
   nextRepeat,
@@ -31,6 +32,7 @@ export default defineComponent({
     art: { type: String, default: "" },
     source: { type: String, default: "" },
     now: { type: Number, default: 0 },
+    sources: { type: Array, default: () => [] }, // Actions sheet sources; [] = all
   },
   emits: ["control", "toggle", "close"],
   setup(props, { emit }) {
@@ -136,7 +138,7 @@ export default defineComponent({
       </button>
     );
 
-    const renderActions = (a, can) => (
+    const renderActions = (a, can, sources) => (
       <div class="fp-sheet" role="group" aria-label="Actions">
         <header>
           <strong>Actions</strong>
@@ -153,11 +155,11 @@ export default defineComponent({
             <span>{props.state === "off" ? "Turn on" : "Turn off"}</span>
           </button>
         )}
-        {can(F.SELECT_SOURCE) && (a.source_list ?? []).length > 0 && (
+        {can(F.SELECT_SOURCE) && sources.length > 0 && (
           <>
             <div class="fp-sheet-head">Source</div>
             <div class="fp-list">
-              {a.source_list.map((name) => (
+              {sources.map((name) => (
                 <button
                   key={name}
                   type="button"
@@ -366,7 +368,8 @@ export default defineComponent({
             )}
           </nav>
 
-          {panel.value === "actions" && renderActions(a, can)}
+          {panel.value === "actions" &&
+            renderActions(a, can, filterSources(a.source_list, props.sources))}
           {panel.value === "library" && renderLibrary()}
         </div>
       );

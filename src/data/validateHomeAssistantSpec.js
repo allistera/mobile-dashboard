@@ -405,6 +405,12 @@ const ROOM_ENTITY_DOMAINS = {
   scene_select: "select",
 };
 
+function validateSourceList(value, filename, path) {
+  if (value == null) return;
+  if (!Array.isArray(value)) fail(filename, path, "must be a list of source names");
+  value.forEach((name, index) => requireNonemptyString(name, filename, `${path}[${index}]`));
+}
+
 function validateRooms(spec, filename) {
   (spec.rooms ?? []).forEach((room, index) => {
     const path = `rooms[${index}]`;
@@ -420,6 +426,7 @@ function validateRooms(spec, filename) {
     (room.secondary_lights ?? []).forEach((entity, lightIndex) =>
       validateEntityId(entity, filename, `${path}.secondary_lights[${lightIndex}]`, "light"),
     );
+    validateSourceList(room.media_sources, filename, `${path}.media_sources`);
     const secondaryLights = room.secondary_lights ?? [];
     if (new Set(secondaryLights).size !== secondaryLights.length) {
       fail(filename, `${path}.secondary_lights`, "must not contain duplicate entities");
@@ -437,6 +444,7 @@ function validateHomeActions(spec, filename) {
   });
   (spec.elements ?? []).forEach((element, index) => {
     const path = `elements[${index}]`;
+    validateSourceList(element.sources, filename, `${path}.sources`);
     if (element.id.startsWith("tile_")) {
       if (!new Set(["light", "switch"]).has(element.domain)) {
         fail(filename, `${path}.domain`, "must be light or switch for a tile_* element");

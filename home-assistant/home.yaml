@@ -120,6 +120,9 @@ elements:
     value: state
     fallback: playing
     display: true
+    # Sources offered in the full-screen player's Actions sheet, in this
+    # order (names as the player's source_list spells them). Omit to list all.
+    sources: [BBC iPlayer, Infuse, Music, YouTube]
     notes: >-
       state is playing | paused | idle — picks pause vs play_arrow icon. Bidirectional: the play button calls media_player.media_play_pause (toggleMediaPlayer). display:false hides the whole transport block (the decorative skip_previous/skip_next icons go with it).
 

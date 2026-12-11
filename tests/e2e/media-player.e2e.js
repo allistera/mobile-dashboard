@@ -23,7 +23,7 @@ const player = {
     repeat: "off",
     app_name: "Spotify",
     source: "Music Assistant Queue",
-    source_list: ["TV", "Music Assistant Queue"],
+    source_list: ["TV", "Music", "Music Assistant Queue"],
     entity_picture: "/art.png",
   },
 };
@@ -62,7 +62,9 @@ test("expands the media player to full screen and controls the player", async ({
     });
 
   await dialog.getByRole("button", { name: "Actions" }).click();
-  await dialog.getByRole("button", { name: "TV", exact: true }).click();
+  // only the sources listed in home.yaml are offered
+  await expect(dialog.getByRole("button", { name: "TV", exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Music", exact: true }).click();
   await expect
     .poll(() => calls.at(-1)?.url)
     .toBe(`${HA_URL}/api/services/media_player/select_source`);

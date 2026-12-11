@@ -83,6 +83,7 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     secondaryLights: [...new Set(room.secondary_lights ?? [])], // dedupe — repeats would collide as row keys
     tempSensor: room.temp_sensor ?? null,
     mediaPlayer: room.media_player ?? null,
+    mediaSources: [...(room.media_sources ?? [])], // Actions sheet sources; [] = all
     climate: room.climate ?? null,
     presenceSensor: room.presence_sensor ?? null,
     sceneSelect: room.scene_select ?? null, // Hue scene select backing the Moods
