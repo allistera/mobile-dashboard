@@ -197,6 +197,16 @@ elements:
     value: attributes.brightness
     brightness: true
 
+  - id: tile_christmas_tree
+    label: Christmas Tree Lights tile (on/off + "On" / "Off")
+    location: tiles grid · "Christmas Tree"
+    name: Christmas Tree
+    icon: park
+    domain: light
+    # on/off-only light group of both tree light strings, so no brightness bar
+    entity: light.living_room_christmas_tree_lights_2
+    value: state
+
   # --- quick stats tiles --------------------------------------------------
   # The "Quick stats" grid (under Quick controls) is built entirely from the
   # `stat_*` elements below (in this order). Each tile shows a read-only sensor
