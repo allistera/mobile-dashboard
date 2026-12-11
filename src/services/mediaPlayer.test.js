@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   MEDIA_FEATURES,
   formatTime,
@@ -31,5 +31,28 @@ describe("media player helpers", () => {
     expect(playbackPosition(details, true, later).position).toBe(55);
     expect(playbackPosition(details, false, later).position).toBe(40);
     expect(playbackPosition(details, true, later + 600_000).position).toBe(100);
+  });
+});
+
+describe("findAppleTvRemote", () => {
+  it("finds the remote on the same Apple TV device and ignores other players", async () => {
+    vi.resetModules();
+    vi.doMock("./homeAssistant.js", () => ({
+      executeCommand: vi.fn(),
+      wsCommands: vi.fn(async () => [
+        {
+          entities: [
+            { ei: "media_player.atv", pl: "apple_tv", di: "d1" },
+            { ei: "remote.atv", pl: "apple_tv", di: "d1" },
+            { ei: "remote.other", pl: "apple_tv", di: "d2" },
+            { ei: "media_player.sonos", pl: "sonos", di: "d3" },
+          ],
+        },
+      ]),
+    }));
+    const { findAppleTvRemote } = await import("./mediaPlayer.js");
+    expect(await findAppleTvRemote("media_player.atv")).toBe("remote.atv");
+    expect(await findAppleTvRemote("media_player.sonos")).toBeNull();
+    vi.doUnmock("./homeAssistant.js");
   });
 });

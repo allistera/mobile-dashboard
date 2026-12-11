@@ -58,32 +58,36 @@ export async function browseMedia(entityId, item = null) {
   return result;
 }
 
-/* Apple TV players (apple_tv integration) come with a remote.<same name>
-   entity on the same device that takes navigation key presses. Resolves to
-   that remote's entity id, or null for any other player or when the registry
-   can't be read (offline, non-admin token). Cached per player. */
-const appleTvRemotes = new Map();
-export function findAppleTvRemote(entityId) {
-  if (!appleTvRemotes.has(entityId)) {
-    const lookup = (async () => {
-      const remoteId = `remote.${entityId.split(".")[1]}`;
-      try {
-        const [player] = await wsCommands([
-          { type: "config/entity_registry/get", entity_id: entityId },
-        ]);
-        if (player?.platform !== "apple_tv") return null;
-        const [remote] = await wsCommands([
-          { type: "config/entity_registry/get", entity_id: remoteId },
-        ]);
-        return remote?.device_id && remote.device_id === player.device_id ? remoteId : null;
-      } catch {
-        appleTvRemotes.delete(entityId); // retry on the next open
-        return null;
-      }
-    })();
-    appleTvRemotes.set(entityId, lookup);
+/* Apple TV players (apple_tv integration) come with a remote entity on the
+   same device that takes navigation key presses. Resolves to that remote's
+   entity id, or null for any other player or when the registry can't be read.
+   Uses entity_registry/list_for_display (what HA's own frontend uses), which
+   works for non-admin tokens, unlike entity_registry/get. Fetched once per
+   session and retried after a failure. */
+let displayRegistry = null;
+const loadDisplayRegistry = () => {
+  displayRegistry ??= wsCommands([{ type: "config/entity_registry/list_for_display" }])
+    .then(([result]) => result?.entities ?? [])
+    .catch((error) => {
+      displayRegistry = null; // retry on the next open
+      throw error;
+    });
+  return displayRegistry;
+};
+
+export async function findAppleTvRemote(entityId) {
+  try {
+    const entities = await loadDisplayRegistry();
+    const player = entities.find((entry) => entry.ei === entityId);
+    if (player?.pl !== "apple_tv" || !player.di) return null;
+    const remote = entities.find(
+      (entry) =>
+        entry.pl === "apple_tv" && entry.di === player.di && entry.ei.startsWith("remote."),
+    );
+    return remote?.ei ?? null;
+  } catch {
+    return null;
   }
-  return appleTvRemotes.get(entityId);
 }
 
 /* Apple TV remote keys: label → remote.send_command command. */

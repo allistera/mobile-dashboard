@@ -79,15 +79,21 @@ test("shows Apple TV remote keys in place of the artwork", async ({ page }) => {
     sessionStorage.setItem("homeAssistant", JSON.stringify({ url, token: "token" }));
   }, HA_URL);
   await page.route(`${HA_URL}/api/states`, (route) => route.fulfill({ json: [player] }));
-  // entity registry: the player and its remote share a device on apple_tv
+  // display registry (readable by non-admin users): the player and its remote
+  // share a device on the apple_tv platform
   await page.routeWebSocket(/ha\.test/, (ws) => {
     ws.send(JSON.stringify({ type: "auth_required" }));
     ws.onMessage((raw) => {
       const message = JSON.parse(raw);
       if (message.type === "auth") return ws.send(JSON.stringify({ type: "auth_ok" }));
       const result =
-        message.type === "config/entity_registry/get"
-          ? { entity_id: message.entity_id, platform: "apple_tv", device_id: "atv" }
+        message.type === "config/entity_registry/list_for_display"
+          ? {
+              entities: [
+                { ei: "media_player.living_room_apple_tv", pl: "apple_tv", di: "atv" },
+                { ei: "remote.living_room_apple_tv", pl: "apple_tv", di: "atv" },
+              ],
+            }
           : null;
       ws.send(JSON.stringify({ id: message.id, type: "result", success: true, result }));
     });
