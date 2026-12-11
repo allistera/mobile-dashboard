@@ -31,7 +31,6 @@ export default defineComponent({
       runningScenes,
       currentTemp,
       climateAction,
-      climateArea,
       mediaTitle,
       mediaSource,
       mediaArt,
@@ -265,7 +264,7 @@ export default defineComponent({
               {hvac.value.text}
             </div>
             <div class="temp">{currentTemp.value}°</div>
-            <div class="sub">Indoor temp · {climateArea.value}</div>
+            <div class="sub">Average house temp</div>
           </div>
           <ThermostatDial statusLabel={hvac.value.text} />
         </div>

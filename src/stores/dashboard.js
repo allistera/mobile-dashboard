@@ -205,7 +205,6 @@ export const useDashboardStore = defineStore("dashboard", {
     securityState: securityAlarm.initialState,
     // climate hero status (climate_action / climate_area_name in home.yaml)
     climateAction: CLIMATE_STATUS.action.fallback,
-    climateArea: CLIMATE_STATUS.area.fallback,
     // home "Running now" media row (media_* elements in home.yaml)
     mediaTitle: MEDIA_RUNTIME.title.fallback,
     mediaSource: MEDIA_RUNTIME.source.fallback,
@@ -316,13 +315,12 @@ export const useDashboardStore = defineStore("dashboard", {
         failureMessage: "Heating command failed.",
       });
     },
-    /* Pull the climate hero status (the "HEATING" label + zone name) from HA.
+    /* Pull the climate hero status (the "HEATING" label) from HA.
        Prefers hvac_action; falls back to the hvac mode for thermostats (like
        this one) that don't report an action attribute. */
     async fetchClimateStatus(map) {
-      const { action, area } = await runtimeValues(CLIMATE_STATUS, map);
+      const { action } = await runtimeValues(CLIMATE_STATUS, map);
       if (action != null) this.climateAction = String(action);
-      if (area != null) this.climateArea = String(area);
     },
     /* Pull the "Running now" media row (title, source, play state) from HA.
        Guards the play state briefly after a tap so a poll can't flip the icon

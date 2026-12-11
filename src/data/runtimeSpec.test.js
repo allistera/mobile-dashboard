@@ -27,11 +27,6 @@ describe("YAML runtime configuration", () => {
           fallbackValue: "state",
           fallback: "heat",
         },
-        area: {
-          entity: null,
-          value: "attributes.friendly_name",
-          fallback: "Living Room",
-        },
       },
       mediaPlayer: {
         art: {

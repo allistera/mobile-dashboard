@@ -36,15 +36,15 @@ chips:
 elements:
   # --- climate hero -----------------------------------------------------
   - id: climate_current_temp
-    label: Current temperature (the big number)
-    location: climate hero · ".temp"
+    label: Average house temperature (the big number)
+    location: climate hero · ".temp" (captioned "Average house temp")
     domain: sensor
     entity: sensor.average_indoor_temperature
     value: state
     unit: "°"
     fallback: 21
     notes: >-
-      Average indoor temperature sensor — the temperature is the entity state (e.g. "20.2"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
+      Average indoor temperature sensor (HA averages every room's temperature sensor) — the temperature is the entity state (e.g. "20.2"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
 
   - id: climate_set_temp
     label: Target temperature ("Set to 23°")
@@ -68,17 +68,6 @@ elements:
     fallback: heat
     notes: >-
       Unwired: the Home Assistant instance has no climate entity, so the fallback is shown. hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: the previous entity did NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
-
-  - id: climate_area_name
-    label: Zone name ("· Living Room")
-    location: climate hero · ".sub"
-    domain: climate
-    value: attributes.friendly_name
-    fallback: Living Room
-    notes: >-
-      Unwired: the Home Assistant instance has no climate entity, so the
-      fallback "Living Room" is shown. When wired, fetchClimateStatus shows the
-      entity's friendly_name.
 
   # --- running now: media -----------------------------------------------
   - id: media_now_playing_art

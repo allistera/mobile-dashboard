@@ -37,7 +37,6 @@ export const homeRuntime = {
       ...runtimeElement("climate_action", "heat"),
       fallbackValue: homeElements.climate_action?.value_fallback ?? null,
     },
-    area: runtimeElement("climate_area_name", "Living Room"),
   },
   mediaPlayer: {
     art: runtimeElement("media_now_playing_art"),
