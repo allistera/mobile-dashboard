@@ -203,8 +203,8 @@ elements:
     name: Christmas Tree
     icon: park
     domain: light
-    # on/off-only light group of both tree light strings, so no brightness bar
-    entity: light.living_room_christmas_tree_lights_2
+    # on/off-only light group (main tree string + top lights), so no brightness bar
+    entity: light.living_room_christmas_tree_lights
     value: state
 
   # --- quick stats tiles --------------------------------------------------
