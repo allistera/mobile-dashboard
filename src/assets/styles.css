@@ -3282,3 +3282,70 @@ body.dark-mode .tl-rail .line {
     display: none;
   }
 }
+
+/* Apple TV remote: replaces the artwork square in the full-screen player */
+.fp-remote {
+  width: min(78vw, 34dvh, 22rem);
+  aspect-ratio: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.fp-dpad {
+  position: relative;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: color-mix(in oklch, var(--card) 80%, transparent);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 18%);
+}
+.fp .fp-dpad .fp-key {
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  border: 0;
+  background: transparent;
+}
+.fp .fp-dpad .fp-key .mi {
+  font-size: 36px;
+}
+.fp-dpad .up {
+  top: 2%;
+  left: 35%;
+}
+.fp-dpad .down {
+  bottom: 2%;
+  left: 35%;
+}
+.fp-dpad .left {
+  left: 2%;
+  top: 35%;
+}
+.fp-dpad .right {
+  right: 2%;
+  top: 35%;
+}
+.fp .fp-dpad .select {
+  top: 30%;
+  left: 30%;
+  width: 40%;
+  height: 40%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.fp-remote-row {
+  display: flex;
+  gap: 40px;
+}
+.fp .fp-key:active {
+  transform: scale(0.94);
+}
+.fp .fp-tabs button.on {
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+}

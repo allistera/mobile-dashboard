@@ -1,11 +1,13 @@
-import { defineComponent, ref } from "vue";
+import { defineComponent, onMounted, ref } from "vue";
 import { resolveImageUrl } from "../services/homeAssistant.js";
 import {
   MEDIA_FEATURES as F,
   browseMedia,
+  findAppleTvRemote,
   formatTime,
   nextRepeat,
   playbackPosition,
+  sendRemoteKey,
   supportsFeature,
 } from "../services/mediaPlayer.js";
 import { resolveTheme, setTheme } from "../services/theme.js";
@@ -16,7 +18,9 @@ const REPEAT_ICONS = { off: "repeat", all: "repeat_on", one: "repeat_one_on" };
 /* Full-screen layout of the media player dialog: big artwork, scrubber,
    transport with shuffle/repeat, volume, and an Actions / Library / Theme bar.
    Same contract as MediaDialog (the parent runs every command); `now` drives
-   the live position. Controls the player doesn't support are disabled. */
+   the live position. Controls the player doesn't support are disabled. On an
+   Apple TV the Theme tab is replaced by Remote, which shows navigation keys
+   in place of the artwork. */
 export default defineComponent({
   name: "FullMediaPlayer",
   props: {
@@ -71,6 +75,48 @@ export default defineComponent({
       });
       panel.value = null;
     };
+
+    /* --- Apple TV: the Theme tab becomes Remote, which swaps the artwork
+       for navigation keys sent through the device's remote entity ------- */
+    const appleRemote = ref(null); // remote.* entity id once detected
+    const remoteMode = ref(false);
+    const remoteError = ref("");
+    onMounted(async () => {
+      if (props.entityId) appleRemote.value = await findAppleTvRemote(props.entityId);
+    });
+    const pressKey = async (label) => {
+      remoteError.value = "";
+      try {
+        await sendRemoteKey(appleRemote.value, label);
+      } catch (error) {
+        remoteError.value = error?.message || `Apple TV ${label} failed.`;
+      }
+    };
+    const key = (label, icon, cls) => (
+      <button
+        type="button"
+        class={["fp-key", cls]}
+        aria-label={label}
+        onClick={() => pressKey(label)}
+      >
+        {icon ? <Icon name={icon} fill /> : <span>{label}</span>}
+      </button>
+    );
+    const renderRemote = () => (
+      <div class="fp-remote" role="group" aria-label="Apple TV remote">
+        <div class="fp-dpad">
+          {key("Up", "keyboard_arrow_up", "up")}
+          {key("Left", "keyboard_arrow_left", "left")}
+          {key("Select", null, "select")}
+          {key("Right", "keyboard_arrow_right", "right")}
+          {key("Down", "keyboard_arrow_down", "down")}
+        </div>
+        <div class="fp-remote-row">
+          {key("Back", "arrow_back", "side")}
+          {key("Home", "tv", "side")}
+        </div>
+      </div>
+    );
 
     const toggleTheme = () => {
       const result = setTheme(dark.value ? "light" : "dark");
@@ -192,10 +238,19 @@ export default defineComponent({
             <strong id="player-name">{name}</strong>
           </div>
 
-          <div class="fp-art">
-            {a.app_name && <span class="fp-badge">{a.app_name}</span>}
-            {art}
-          </div>
+          {remoteMode.value ? (
+            renderRemote()
+          ) : (
+            <div class="fp-art">
+              {a.app_name && <span class="fp-badge">{a.app_name}</span>}
+              {art}
+            </div>
+          )}
+          {remoteMode.value && remoteError.value && (
+            <p class="fp-note" role="alert">
+              {remoteError.value}
+            </p>
+          )}
 
           <div class="fp-meta">
             <h2>{props.title || "Nothing playing"}</h2>
@@ -256,7 +311,7 @@ export default defineComponent({
           </div>
 
           <div class="fp-range fp-volume">
-            <span>{volume}%</span>
+            <span>{a.volume_level == null ? "–" : `${volume}%`}</span>
             <input
               aria-label="Volume"
               type="range"
@@ -293,10 +348,22 @@ export default defineComponent({
               <Icon name="library_music" />
               <span>Library</span>
             </button>
-            <button type="button" aria-pressed={String(dark.value)} onClick={toggleTheme}>
-              <Icon name={dark.value ? "dark_mode" : "light_mode"} fill />
-              <span>Theme</span>
-            </button>
+            {appleRemote.value ? (
+              <button
+                type="button"
+                aria-pressed={String(remoteMode.value)}
+                class={{ on: remoteMode.value }}
+                onClick={() => (remoteMode.value = !remoteMode.value)}
+              >
+                <Icon name="settings_remote" fill />
+                <span>Remote</span>
+              </button>
+            ) : (
+              <button type="button" aria-pressed={String(dark.value)} onClick={toggleTheme}>
+                <Icon name={dark.value ? "dark_mode" : "light_mode"} fill />
+                <span>Theme</span>
+              </button>
+            )}
           </nav>
 
           {panel.value === "actions" && renderActions(a, can)}

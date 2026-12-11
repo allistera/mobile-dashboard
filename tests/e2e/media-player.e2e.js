@@ -73,3 +73,47 @@ test("expands the media player to full screen and controls the player", async ({
   await page.getByRole("button", { name: "Open media player" }).click();
   await expect(dialog.getByRole("button", { name: "Open full screen player" })).toBeVisible();
 });
+
+test("shows Apple TV remote keys in place of the artwork", async ({ page }) => {
+  await page.addInitScript((url) => {
+    sessionStorage.setItem("homeAssistant", JSON.stringify({ url, token: "token" }));
+  }, HA_URL);
+  await page.route(`${HA_URL}/api/states`, (route) => route.fulfill({ json: [player] }));
+  // entity registry: the player and its remote share a device on apple_tv
+  await page.routeWebSocket(/ha\.test/, (ws) => {
+    ws.send(JSON.stringify({ type: "auth_required" }));
+    ws.onMessage((raw) => {
+      const message = JSON.parse(raw);
+      if (message.type === "auth") return ws.send(JSON.stringify({ type: "auth_ok" }));
+      const result =
+        message.type === "config/entity_registry/get"
+          ? { entity_id: message.entity_id, platform: "apple_tv", device_id: "atv" }
+          : null;
+      ws.send(JSON.stringify({ id: message.id, type: "result", success: true, result }));
+    });
+  });
+  const calls = [];
+  await page.route(`${HA_URL}/api/services/**`, async (route) => {
+    calls.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    await route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open media player" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Open full screen player" }).click();
+  await expect(dialog.getByRole("button", { name: "Theme" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Remote" }).click();
+
+  const remote = dialog.getByRole("group", { name: "Apple TV remote" });
+  for (const name of ["Up", "Down", "Left", "Right", "Select", "Back", "Home"]) {
+    await expect(remote.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await remote.getByRole("button", { name: "Back" }).click();
+  await expect
+    .poll(() => calls.at(-1))
+    .toEqual({
+      url: `${HA_URL}/api/services/remote/send_command`,
+      body: { entity_id: "remote.living_room_apple_tv", command: "menu" },
+    });
+});
