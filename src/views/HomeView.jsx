@@ -6,7 +6,7 @@ import { fetchStatesMap } from "../services/homeAssistant.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
-import { homeChips } from "../data/homeSpec.js";
+import { homeChips, homeRuntime } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
 import MediaDialog from "../components/MediaDialog.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -41,6 +41,7 @@ export default defineComponent({
       stats,
     } = storeToRefs(store);
     const player = ref(null);
+    const mediaEntity = homeRuntime.mediaPlayer.state.entity ?? "";
     const chiprow = useDragScroll();
     const {
       container: titleBox,
@@ -292,6 +293,7 @@ export default defineComponent({
               />
               <MediaDialog
                 ref={player}
+                entityId={mediaEntity}
                 details={store.mediaDetails}
                 state={mediaState.value}
                 title={mediaTitle.value}

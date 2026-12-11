@@ -437,6 +437,7 @@ export default defineComponent({
                 source={media.value.source || room.value.name}
                 art={media.value.art}
                 playing={media.value.playing}
+                entityId={room.value.mediaPlayer}
                 details={media.value.details}
                 onToggle={toggleRoomMedia}
                 onControl={controlRoomMedia}

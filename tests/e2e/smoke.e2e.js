@@ -44,7 +44,7 @@ test("opens the room media player from the room detail media card", async ({ pag
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Next track" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Close media player" }).click();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 });
