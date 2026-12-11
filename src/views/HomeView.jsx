@@ -290,7 +290,16 @@ export default defineComponent({
                 aria-haspopup="dialog"
                 onClick={() => player.value.open()}
               />
-              <MediaDialog ref={player} />
+              <MediaDialog
+                ref={player}
+                details={store.mediaDetails}
+                state={mediaState.value}
+                title={mediaTitle.value}
+                art={mediaArt.value}
+                source={mediaSource.value}
+                onToggle={() => store.toggleMediaPlayer()}
+                onControl={(service, data) => store.controlMedia(service, data)}
+              />
               {display.value.media_now_playing_art && (
                 <div class="thumb">
                   {mediaArt.value ? <img src={mediaArt.value} alt="" /> : <span>art</span>}

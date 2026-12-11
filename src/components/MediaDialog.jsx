@@ -1,13 +1,25 @@
 import { defineComponent, ref, onBeforeUnmount } from "vue";
-import { useDashboardStore } from "../stores/dashboard.js";
 import Icon from "./Icon.jsx";
 
 const time = (seconds) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
+/* Full media player sheet for one media_player entity. The parent owns the
+   live state and the commands: `details` is the entity's attributes, and
+   `control(service, data)` / `toggle()` run media_player services on it. Used
+   by Home's "Running now" row and the room detail media card. */
 export default defineComponent({
-  setup(_, { expose }) {
-    const store = useDashboardStore();
+  name: "MediaDialog",
+  props: {
+    details: { type: Object, default: () => ({}) },
+    state: { type: String, default: "" },
+    title: { type: String, default: "" },
+    art: { type: String, default: "" },
+    source: { type: String, default: "" },
+  },
+  emits: ["control", "toggle"],
+  setup(props, { emit, expose }) {
+    const control = (service, data) => emit("control", service, data);
     const dialog = ref(null);
     const now = ref(Date.now());
     let timer;
@@ -27,9 +39,9 @@ export default defineComponent({
       </button>
     );
     return () => {
-      const a = store.mediaDetails;
+      const a = props.details;
       const supports = (flag) => Boolean(a.supported_features & flag);
-      const playing = store.mediaState === "playing";
+      const playing = props.state === "playing";
       const duration = a.media_duration || 0;
       const updated = Date.parse(a.media_position_updated_at);
       const elapsed =
@@ -53,13 +65,12 @@ export default defineComponent({
             </header>
             <div class="player-track">
               <div class="player-art">
-                {store.mediaArt ? <img src={store.mediaArt} alt="" /> : <Icon name="music_note" />}
+                {props.art ? <img src={props.art} alt="" /> : <Icon name="music_note" />}
               </div>
               <div>
-                <h2>{store.mediaTitle || "Nothing playing"}</h2>
+                <h2>{props.title || "Nothing playing"}</h2>
                 <p>
-                  {[a.media_artist, a.media_album_name].filter(Boolean).join(" · ") ||
-                    store.mediaSource}
+                  {[a.media_artist, a.media_album_name].filter(Boolean).join(" · ") || props.source}
                 </p>
               </div>
             </div>
@@ -67,21 +78,16 @@ export default defineComponent({
               {button(
                 "skip_previous",
                 "Previous track",
-                () => store.controlMedia("media_previous_track"),
+                () => control("media_previous_track"),
                 !supports(16),
               )}
               {button(
                 playing ? "pause" : "play_arrow",
                 playing ? "Pause" : "Play",
-                () => store.toggleMediaPlayer(),
+                () => emit("toggle"),
                 !supports(playing ? 1 : 16384),
               )}
-              {button(
-                "skip_next",
-                "Next track",
-                () => store.controlMedia("media_next_track"),
-                !supports(32),
-              )}
+              {button("skip_next", "Next track", () => control("media_next_track"), !supports(32))}
             </div>
             {duration > 0 && a.media_position != null && (
               <div class="player-range">
@@ -93,9 +99,7 @@ export default defineComponent({
                   max={duration}
                   value={Math.floor(position)}
                   disabled={!supports(2)}
-                  onChange={(e) =>
-                    store.controlMedia("media_seek", { seek_position: Number(e.target.value) })
-                  }
+                  onChange={(e) => control("media_seek", { seek_position: Number(e.target.value) })}
                 />
                 <span>{time(duration)}</span>
               </div>
@@ -105,7 +109,7 @@ export default defineComponent({
                 {button(
                   a.is_volume_muted ? "volume_off" : "volume_up",
                   a.is_volume_muted ? "Unmute" : "Mute",
-                  () => store.controlMedia("volume_mute", { is_volume_muted: !a.is_volume_muted }),
+                  () => control("volume_mute", { is_volume_muted: !a.is_volume_muted }),
                   !supports(8),
                 )}
                 <input
@@ -116,7 +120,7 @@ export default defineComponent({
                   value={volume}
                   disabled={!supports(4)}
                   onChange={(e) =>
-                    store.controlMedia("volume_set", { volume_level: Number(e.target.value) / 100 })
+                    control("volume_set", { volume_level: Number(e.target.value) / 100 })
                   }
                 />
                 <span>{volume}%</span>

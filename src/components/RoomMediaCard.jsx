@@ -1,9 +1,11 @@
-import { defineComponent } from "vue";
+import { defineComponent, ref } from "vue";
 import Icon from "./Icon.jsx";
+import MediaDialog from "./MediaDialog.jsx";
 
 /* Room-detail media row for rooms with a media_player in rooms.yaml: artwork
-   (or the striped placeholder), title/source, and a play-pause button. The
-   parent owns the live state and the optimistic toggle. */
+   (or the striped placeholder), title/source, and a play-pause button.
+   Tapping the row opens the same full player dialog as Home's "Running now"
+   row. The parent owns the live state and the optimistic commands. */
 export default defineComponent({
   name: "RoomMediaCard",
   props: {
@@ -11,11 +13,30 @@ export default defineComponent({
     source: { type: String, default: "" },
     art: { type: String, default: "" },
     playing: { type: Boolean, default: false },
+    details: { type: Object, default: () => ({}) }, // the player's attributes
   },
-  emits: ["toggle"],
+  emits: ["toggle", "control"],
   setup(props, { emit }) {
+    const player = ref(null);
     return () => (
-      <div class="media-card room-media">
+      <div class="media-card room-media media-opener">
+        <button
+          class="media-hit"
+          type="button"
+          aria-label="Open media player"
+          aria-haspopup="dialog"
+          onClick={() => player.value.open()}
+        />
+        <MediaDialog
+          ref={player}
+          details={props.details}
+          state={props.playing ? "playing" : "paused"}
+          title={props.title}
+          art={props.art}
+          source={props.source}
+          onToggle={() => emit("toggle")}
+          onControl={(service, data) => emit("control", service, data)}
+        />
         <div class={["thumb", { placeholder: !props.art }]}>
           {props.art ? <img src={props.art} alt="" /> : <span>art</span>}
         </div>

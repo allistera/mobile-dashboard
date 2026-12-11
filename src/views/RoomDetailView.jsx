@@ -222,7 +222,13 @@ export default defineComponent({
     const { secLights, lightEditedAt, refreshSecondary } = lights;
 
     /* --- media card: the room's media_player (only when defined) -------- */
-    const media = ref({ title: "Nothing playing", source: "", art: "", playing: false });
+    const media = ref({
+      title: "Nothing playing",
+      source: "",
+      art: "",
+      playing: false,
+      details: {}, // full attributes, for the player dialog
+    });
     let mediaEditedAt = 0;
 
     const refreshMedia = async (map) => {
@@ -232,6 +238,7 @@ export default defineComponent({
         media.value.source = state.attributes?.friendly_name ?? room.value.mediaPlayer;
         media.value.title = state.attributes?.media_title ?? "Nothing playing";
         media.value.art = resolveImageUrl(state.attributes?.entity_picture);
+        media.value.details = state.attributes ?? {};
         if (Date.now() - mediaEditedAt < DIAL_GUARD_MS) return;
         media.value.playing = state.state === "playing";
       } catch {
@@ -258,6 +265,24 @@ export default defineComponent({
         },
         cancellationMessage: `${room.value.name} media command cancelled.`,
         failureMessage: `${room.value.name} media command failed.`,
+      });
+    };
+
+    /* Any other media_player service from the player dialog (skip, seek,
+       volume, mute); the next poll or push reconciles the dialog. */
+    const controlRoomMedia = (service, data = {}) => {
+      const { mediaPlayer, name } = room.value;
+      runOptimisticCommand({
+        keys: [`${mediaPlayer}:${service}`],
+        execute: () =>
+          executeCommand({
+            domain: "media_player",
+            service,
+            data: { ...data, entity_id: mediaPlayer },
+            label: `${name} media: ${service.replaceAll("_", " ")}`,
+          }),
+        cancellationMessage: `${name} media command cancelled.`,
+        failureMessage: `${name} media command failed.`,
       });
     };
 
@@ -412,7 +437,9 @@ export default defineComponent({
                 source={media.value.source || room.value.name}
                 art={media.value.art}
                 playing={media.value.playing}
+                details={media.value.details}
                 onToggle={toggleRoomMedia}
+                onControl={controlRoomMedia}
               />
             )}
 

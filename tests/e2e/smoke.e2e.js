@@ -36,3 +36,15 @@ test("opens the home media player and returns focus on dismissal", async ({ page
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 });
+
+test("opens the room media player from the room detail media card", async ({ page }) => {
+  await page.goto("/rooms/living-room");
+  const opener = page.getByRole("button", { name: "Open media player" });
+  await opener.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Next track" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close media player" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
