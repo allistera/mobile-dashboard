@@ -12,6 +12,8 @@ import MediaDialog from "../components/MediaDialog.jsx";
 import Avatar from "../components/Avatar.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
+const doorIds = ["zones_front_door", "zones_back_door"];
+
 // Climate hero label + icon per hvac_action (or hvac_mode fallback).
 const hvacLabels = {
   heating: { text: "HEATING", icon: "mode_heat" },
@@ -39,6 +41,11 @@ export default defineComponent({
       tiles,
       stats,
     } = storeToRefs(store);
+    const doorWarning = computed(() => {
+      const openDoors = store.zones.filter((zone) => doorIds.includes(zone.id) && zone.open);
+      if (openDoors.length === 2) return "Front and back doors are open";
+      return openDoors.length ? `${openDoors[0].name} is open` : "";
+    });
     const player = ref(null);
     const mediaEntity = homeRuntime.mediaPlayer.state.entity ?? "";
     const chiprow = useDragScroll();
@@ -69,6 +76,7 @@ export default defineComponent({
         store.fetchSetTemp(map);
         store.fetchClimateStatus(map);
         store.fetchMedia(map);
+        for (const id of doorIds) store.fetchZone(id, map);
         store.refreshTiles(map);
         store.refreshStats(map);
         store.fetchSceneStates(map);
@@ -237,6 +245,11 @@ export default defineComponent({
             <div class="h1" style="font-size:25px;margin-top:1px">
               Welcome home
             </div>
+            {doorWarning.value && (
+              <div class="door-warning" role="alert">
+                {doorWarning.value}
+              </div>
+            )}
           </div>
           <Avatar />
         </div>

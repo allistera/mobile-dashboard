@@ -172,3 +172,37 @@ test("rolls back a failed device command and shows the error banner", async ({ p
   await expect(livingRoomToggle).toHaveClass(/on/);
   expect(commandBody).toEqual({ entity_id: "light.living_room_living_room" });
 });
+
+test("shows only open doors under the Home greeting and clears the warning on close", async ({
+  page,
+}) => {
+  await seedConnection(page);
+  let front = "on";
+  let back = "off";
+  await page.route(`${HA_URL}/api/states`, (route) =>
+    route.fulfill({
+      json: [
+        { entity_id: "binary_sensor.front_door_contact", state: front, attributes: {} },
+        { entity_id: "binary_sensor.back_door_contact", state: back, attributes: {} },
+        { entity_id: "binary_sensor.kitchen_motion_occupancy", state: "on", attributes: {} },
+      ],
+    }),
+  );
+  await page.clock.install();
+  await page.goto("/");
+  const warning = page.locator('#screen-home .h1 + [role="alert"]');
+  await expect(warning).toHaveText("Front Door is open");
+  await expect(warning).toBeVisible();
+
+  back = "on";
+  await page.clock.fastForward(30_000);
+  await expect(warning).toHaveText("Front and back doors are open");
+
+  front = "off";
+  await page.clock.fastForward(30_000);
+  await expect(warning).toHaveText("Back Door is open");
+
+  back = "off";
+  await page.clock.fastForward(30_000);
+  await expect(warning).toHaveCount(0);
+});

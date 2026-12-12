@@ -28,6 +28,7 @@
   --warn: oklch(0.68 0.15 50);
   --warn-bg: oklch(0.95 0.06 60);
   --warn-fg: oklch(0.55 0.14 48);
+  --danger-fg: oklch(0.5 0.19 25);
 
   /* ink + text */
   --ink: oklch(0.27 0.012 60);
@@ -365,6 +366,13 @@ a.section-link {
 }
 .iconbtn .mi {
   font-size: 23px;
+}
+
+.door-warning {
+  margin-top: 4px;
+  color: var(--danger-fg);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* ---- chips (scene / filter / segmented) ----------------------------- */
@@ -2595,6 +2603,7 @@ body.dark-mode {
   --warn: oklch(0.74 0.16 55); /* glowing bright gold/warn */
   --warn-bg: oklch(0.27 0.07 55 / 0.3);
   --warn-fg: oklch(0.74 0.16 55);
+  --danger-fg: oklch(0.75 0.16 25);
 
   /* ink + text - high contrast and soft glow readability */
   --ink: oklch(0.96 0.01 240); /* clear glowing white */
@@ -2637,6 +2646,7 @@ body.dark-mode {
     --warn: oklch(0.74 0.16 55);
     --warn-bg: oklch(0.27 0.07 55 / 0.3);
     --warn-fg: oklch(0.74 0.16 55);
+    --danger-fg: oklch(0.75 0.16 25);
     --ink: oklch(0.96 0.01 240);
     --ink-card: oklch(0.94 0.01 240);
     --ink-section: oklch(0.92 0.015 240);

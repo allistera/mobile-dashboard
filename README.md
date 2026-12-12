@@ -17,7 +17,8 @@ a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
 
 Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 
-- **Home** (`/`) — greeting + avatar, scene chips (Home / Night / Movie / Away), a heating
+- **Home** (`/`) — greeting + avatar, a red warning under “Welcome home” while the front
+  or back door is open, scene chips (Home / Night / Movie / Away), a heating
   climate hero with a working ± stepper, a "Running now" list (media + front-door lock, "See
   all" opens Events), and a
   grid of quick-control tiles with live toggles.
