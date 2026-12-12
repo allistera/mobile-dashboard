@@ -206,3 +206,23 @@ test("shows only open doors under the Home greeting and clears the warning on cl
   await page.clock.fastForward(30_000);
   await expect(warning).toHaveCount(0);
 });
+
+test("shows the Kitchen light as an on/off control even when HA reports brightness", async ({
+  page,
+}) => {
+  await seedConnection(page);
+  await page.route(`${HA_URL}/api/states`, (route) =>
+    route.fulfill({
+      json: [
+        { entity_id: "light.kitchen_kitchen_light", state: "on", attributes: { brightness: 128 } },
+      ],
+    }),
+  );
+
+  await page.goto("/");
+  const kitchen = page
+    .locator(".tile")
+    .filter({ has: page.getByRole("button", { name: "Toggle Kitchen" }) });
+  await expect(kitchen.locator(".stat")).toHaveText("On");
+  await expect(kitchen.getByRole("slider")).toHaveCount(0);
+});
