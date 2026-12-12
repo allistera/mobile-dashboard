@@ -1,20 +1,18 @@
-import { defineComponent, ref, computed, onMounted, onUnmounted } from "vue";
+import { defineComponent, ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
-import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { useRoomStates } from "../composables/useRoomStates.js";
 import { usePointerDrag } from "../composables/usePointerDrag.js";
 import { useRoomAmbience } from "../composables/useRoomAmbience.js";
 import { useRoomLights } from "../composables/useRoomLights.js";
 import {
   ACTIVE_STATES,
   executeCommand,
-  fetchStatesMap,
   resolveImageUrl,
   stateOf,
 } from "../services/homeAssistant.js";
-import { onStateChange } from "../services/haLive.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
@@ -29,7 +27,6 @@ const warmths = ["Warm", "Neutral", "Cool"]; // kelvin per option: room-detail.y
 const DIAL_START_DEG = 218;
 const DIAL_SWEEP_DEG = 252;
 const DIAL_GUARD_MS = 6000; // ignore polled state briefly after a drag
-const DIAL_POLL_MS = 30000;
 
 const moods = [
   {
@@ -101,7 +98,7 @@ export default defineComponent({
     // guard keeps a poll from snapping the dial back mid-adjustment.
     const refreshDial = async (map) => {
       const { primaryLight, tempSensor } = room.value;
-      if (tempSensor) {
+      if (tempSensor && (!map || map[tempSensor])) {
         try {
           const state = await stateOf(tempSensor, map);
           const value = Number(state.state);
@@ -110,7 +107,7 @@ export default defineComponent({
           // not connected / offline — keep current value
         }
       }
-      if (primaryLight) {
+      if (primaryLight && (!map || map[primaryLight])) {
         try {
           const state = await stateOf(primaryLight, map);
           if (dragging.value || Date.now() - dialEditedAt < DIAL_GUARD_MS) return;
@@ -127,33 +124,6 @@ export default defineComponent({
         }
       }
     };
-
-    usePollWhileVisible(
-      async () => {
-        const map = await fetchStatesMap().catch(() => null);
-        refreshDial(map);
-        refreshSecondary(map);
-        refreshMedia(map);
-        refreshPresence(map);
-        refreshAmbience(map);
-      },
-      DIAL_POLL_MS,
-      { liveMs: LIVE_RECONCILE_MS },
-    ); // the onStateChange below covers live updates
-
-    onMounted(() => {
-      // live push: feed each event through the same refreshers as a
-      // single-entity map — entities the map lacks just keep their values
-      const unsubscribe = onStateChange((entityId, state) => {
-        const mini = { [entityId]: state };
-        refreshDial(mini);
-        refreshSecondary(mini);
-        refreshMedia(mini);
-        refreshPresence(mini);
-        refreshAmbience(mini);
-      });
-      onUnmounted(() => unsubscribe());
-    });
 
     /* Convert a pointer position to a % along the dial's coloured arc. */
     const pctFromPointer = (event) => {
@@ -300,6 +270,27 @@ export default defineComponent({
         // not connected / offline
       }
     };
+
+    const { primaryLight, tempSensor, secondaryLights, mediaPlayer, presenceSensor, sceneSelect } =
+      room.value;
+    useRoomStates(
+      [primaryLight, tempSensor, ...secondaryLights, mediaPlayer, presenceSensor, sceneSelect],
+      (map) => {
+        refreshDial(map);
+        refreshSecondary(map);
+        refreshMedia(map);
+        refreshPresence(map);
+        refreshAmbience(map);
+      },
+      (id, state) => {
+        const mini = { [id]: state };
+        if (id === primaryLight || id === tempSensor) refreshDial(mini);
+        if (secondaryLights.includes(id)) refreshSecondary(mini);
+        if (id === mediaPlayer) refreshMedia(mini);
+        if (id === presenceSensor) refreshPresence(mini);
+        if (id === primaryLight || id === sceneSelect) refreshAmbience(mini);
+      },
+    );
 
     /* "All off": turn off the primary + every secondary light in one call. */
     const allOff = () => {

@@ -28,7 +28,7 @@ export function createVisiblePoller(refresh, ms, { liveMs, live = isLive } = {})
   };
   return {
     start() {
-      run();
+      if (document.visibilityState === "visible") run();
       timer = setInterval(() => {
         if (document.visibilityState !== "visible") return;
         if (liveMs && live() && Date.now() - lastRun < liveMs) return;

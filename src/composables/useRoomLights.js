@@ -142,6 +142,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
 
   const refreshSecondary = (map) => {
     for (const light of secLights.value) {
+      if (map && !map[light.entity]) continue;
       stateOf(light.entity, map)
         .then((state) => {
           light.name = titleCase(state.attributes?.friendly_name ?? light.name);

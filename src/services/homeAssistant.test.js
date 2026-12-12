@@ -137,6 +137,39 @@ describe("shared states map", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("preserves pushes during a slow snapshot and when reusing it across screens", async () => {
+    vi.useFakeTimers();
+    try {
+      homeAssistant.saveConfig({ url: "https://ha.example", token: "token" });
+      const { promise, resolve } = Promise.withResolvers();
+      const fetchMock = vi.fn(() => promise);
+      vi.stubGlobal("fetch", fetchMock);
+      const first = homeAssistant.fetchStatesMap();
+      vi.advanceTimersByTime(5100);
+      expect(homeAssistant.fetchStatesMap()).toBe(first);
+      const id = "light.hall";
+      homeAssistant.recordLiveState(id, { state: "on" });
+      resolve(statesResponse([{ entity_id: id, state: "off" }]));
+      expect((await first)[id].state).toBe("on");
+      homeAssistant.recordLiveState(id, { state: "off" });
+      expect((await homeAssistant.fetchStatesMap())[id].state).toBe("off");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      homeAssistant.expireStatesSnapshot();
+      fetchMock.mockResolvedValueOnce(statesResponse([{ entity_id: id, state: "on" }]));
+      expect((await homeAssistant.fetchStatesMap())[id].state).toBe("on");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("discards an in-flight snapshot when the hub changes", async () => {
+    homeAssistant.saveConfig({ url: "https://one.example", token: "a" });
+    vi.stubGlobal("fetch", async () => statesResponse([{ entity_id: "light.one" }]));
+    const old = homeAssistant.fetchStatesMap();
+    homeAssistant.saveConfig({ url: "https://two.example", token: "b" });
+    await expect(old).rejects.toThrow("superseded");
+  });
+
   it("skips per-entity fallbacks while the latest states refresh has failed", async () => {
     homeAssistant.saveConfig({ url: "https://ha.example", token: "token" });
     const fetchMock = vi.fn(async () => new Response("", { status: 502 }));

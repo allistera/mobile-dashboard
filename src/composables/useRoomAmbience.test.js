@@ -93,6 +93,13 @@ describe("useRoomAmbience", () => {
     });
   });
 
+  it("clears the highlighted mood when an external scene has no matching mood", async () => {
+    await ambience.refreshAmbience({ "select.hall_scene": { state: "Nightlight" } });
+    expect(ambience.mood.value).toBe("movie");
+    await ambience.refreshAmbience({ "select.hall_scene": { state: "Custom" } });
+    expect(ambience.mood.value).toBeNull();
+  });
+
   it("runs a mood's scene through the room's scene select", async () => {
     await ambience.refreshAmbience(map);
     ambience.setMood("movie");

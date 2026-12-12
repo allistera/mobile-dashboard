@@ -8,7 +8,7 @@
    this module fails silently and keeps retrying, matching the app's
    "unreachable HA never breaks the UI" rule. */
 
-import { getConfig } from "./homeAssistant.js";
+import { expireStatesSnapshot, getConfig, recordLiveState } from "./homeAssistant.js";
 
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
@@ -27,6 +27,7 @@ let live = false;
 let reconnectDelay = RECONNECT_MIN_MS;
 let reconnectTimer = null;
 let pingTimer = null;
+let handshakeTimer = null;
 let lastMessageAt = 0;
 let nextId = 1;
 
@@ -87,10 +88,13 @@ function handleVisibility() {
 function teardown() {
   clearTimeout(reconnectTimer);
   clearInterval(pingTimer);
+  clearTimeout(handshakeTimer);
+  if (live) expireStatesSnapshot();
   live = false;
   if (socket) {
     socket.onclose = null; // deliberate close — don't double-schedule
     socket.onerror = null;
+    socket.onmessage = null;
     try {
       socket.close();
     } catch {
@@ -127,9 +131,12 @@ function connect() {
   nextId = 1;
   let subscribeId = null;
 
+  // The ping watchdog only starts once the subscription succeeds.
+  handshakeTimer = setTimeout(scheduleReconnect, 15000);
   ws.onerror = () => scheduleReconnect();
   ws.onclose = () => scheduleReconnect();
   ws.onmessage = (event) => {
+    if (ws !== socket) return;
     lastMessageAt = Date.now();
     let msg;
     try {
@@ -150,6 +157,7 @@ function connect() {
       );
     } else if (msg.type === "result" && msg.id === subscribeId) {
       if (!msg.success) return scheduleReconnect();
+      clearTimeout(handshakeTimer);
       live = true;
       reconnectDelay = RECONNECT_MIN_MS;
       clearInterval(pingTimer);
@@ -168,6 +176,7 @@ function connect() {
     } else if (msg.type === "event" && msg.event?.event_type === "state_changed") {
       const { entity_id: entityId, new_state: newState } = msg.event.data ?? {};
       if (!entityId || !newState) return; // removed entities aren't interesting here
+      recordLiveState(entityId, newState);
       for (const handler of stateHandlers) handler(entityId, newState);
     }
   };

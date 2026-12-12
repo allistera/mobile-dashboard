@@ -70,6 +70,14 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 
 See `home-assistant/README.md` for the schemas and runtime mapping.
 
+## Live state
+
+The REST client shares a pending Home Assistant snapshot across views and reuses it for
+five seconds after it resolves. The live connection updates that snapshot and expires it
+when the connection drops. The dashboard store handles shared controls. Room views use
+`useRoomStates` to subscribe to their own entities and refresh on reconnect. They poll
+every 30 seconds while visible, slowing to five minutes while live updates are connected.
+
 ## Design system
 
 - **Type** — Bricolage Grotesque (display), Plus Jakarta Sans (UI), Material Symbols Rounded (icons)
