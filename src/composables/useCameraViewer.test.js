@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ref } from "vue";
+import { saveConfig } from "../services/homeAssistant.js";
 import { cameraActions } from "../data/securitySpec.js";
 import { actionButtonState, isActionable, stateLabel, useCameraViewer } from "./useCameraViewer.js";
 
@@ -149,6 +150,42 @@ describe("useCameraViewer", () => {
       video: false,
     });
     expect(camera.activeActions.value).toEqual(cameraActions[front.id]);
+  });
+
+  it("falls back to MJPEG when the stream resolves but video setup fails", async () => {
+    saveConfig({ url: "https://ha.example", token: "test" });
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ attributes: { access_token: "test" } })),
+    );
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          queueMicrotask(() =>
+            this.onmessage({
+              data: JSON.stringify({
+                type: "result",
+                id: 1,
+                success: true,
+                result: { url: "/stream.m3u8" },
+              }),
+            }),
+          );
+        }
+        close() {}
+      },
+    );
+    const canPlayType = vi.fn(() => {
+      throw new Error("Video setup failed");
+    });
+    camera.videoEl.value = { canPlayType, removeAttribute: vi.fn() };
+    await camera.openCamera(front);
+    expect(canPlayType).toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(camera.viewer.value.src).toContain("/api/camera_proxy_stream/camera.front"),
+    );
+    expect(camera.viewer.value.video).toBe(false);
   });
 
   it("records an unreadable action as unknown instead of guessing", async () => {

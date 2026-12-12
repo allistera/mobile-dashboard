@@ -110,9 +110,10 @@ export function useCameraViewer({ cameras }) {
       return;
     }
     stopHls(); // never orphan a previous player
-    hlsPlayer = new Hls();
-    hlsPlayer.on(Hls.Events.ERROR, (_event, data) => {
-      if (data.fatal) {
+    const player = new Hls();
+    hlsPlayer = player;
+    player.on(Hls.Events.ERROR, (_event, data) => {
+      if (data.fatal && token === openSeq && hlsPlayer === player) {
         stopHls();
         openMjpeg(cam, token);
       }
@@ -205,11 +206,13 @@ export function useCameraViewer({ cameras }) {
       if (token !== openSeq) return; // superseded by a newer open/close
       if (stream?.url) {
         viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: true };
-        playHls(cam, resolveImageUrl(stream.url), token);
+        await playHls(cam, resolveImageUrl(stream.url), token);
         return;
       }
     } catch {
-      // no stream source / WS unreachable — fall through to MJPEG
+      // A failed lazy import or player setup also needs the MJPEG fallback.
+      if (token !== openSeq) return;
+      stopHls();
     }
     openMjpeg(cam, token);
   };
