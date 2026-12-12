@@ -36,9 +36,7 @@ rooms:
     secondary_lights:
       - light.living_room_livingroom_light
       - light.living_room_livingroom_light_2 # Dining Room
-      - light.hue_play_2 # Front Left
-      - light.hue_play_1 # Front Right
-      - light.living_room_tv_backlight
+      - light.living_room_tv_lightning # TV Lighting group, named by its Home tile
     temp_sensor: sensor.livingroom_temperature_temperature
     media_player: media_player.living_room_apple_tv
     media_sources: [BBC iPlayer, Infuse, Music, YouTube]

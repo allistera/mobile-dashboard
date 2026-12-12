@@ -448,25 +448,29 @@ export default defineComponent({
             {/* lights group — the room's secondary_lights from rooms.yaml */}
             <RoomLightsGroup lights={lights} />
 
-            {/* climate */}
-            <div
-              class="climate-card"
-              style="align-items: center; justify-content: center; gap: 8px; padding: 20px;"
-            >
-              <div class="label" style="align-self: flex-start;">
-                <Icon name="mode_heat" fill />
-                HEATING · {room.value.name}
-              </div>
+            {room.value.id !== "living-room" && (
+              <div
+                class="climate-card"
+                style="align-items: center; justify-content: center; gap: 8px; padding: 20px;"
+              >
+                <div class="label" style="align-self: flex-start;">
+                  <Icon name="mode_heat" fill />
+                  HEATING · {room.value.name}
+                </div>
 
-              <ThermostatDial large statusLabel="Heating" />
+                <ThermostatDial large statusLabel="Heating" />
 
-              <div class="subtle" style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;">
-                Indoor temperature is{" "}
-                {roomTemp.value != null
-                  ? `${Math.round(roomTemp.value)}°`
-                  : `${store.currentTemp}°`}
+                <div
+                  class="subtle"
+                  style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;"
+                >
+                  Indoor temperature is{" "}
+                  {roomTemp.value != null
+                    ? `${Math.round(roomTemp.value)}°`
+                    : `${store.currentTemp}°`}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { homeTiles } from "../data/homeSpec.js";
 import { executeCommand, stateOf } from "../services/homeAssistant.js";
 
 /* "livingroom  floor lamps" → "Livingroom Floor Lamps" — light names come
@@ -10,6 +11,12 @@ function titleCase(text) {
     .split(" ")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+// Keep shared controls labelled consistently with Home, including before HA connects.
+function lightName(entity, friendlyName) {
+  const tile = homeTiles.find((item) => item.entity === entity);
+  return tile?.name ?? titleCase(friendlyName ?? entity.split(".")[1].replaceAll("_", " "));
 }
 
 /* Icon per secondary light, guessed from its entity id. */
@@ -29,7 +36,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
   const secLights = ref(
     room.value.secondaryLights.map((entity) => ({
       entity,
-      name: titleCase(entity.split(".")[1].replaceAll("_", " ")),
+      name: lightName(entity),
       icon: lightIcon(entity),
       on: false,
       pct: 0,
@@ -144,7 +151,8 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
     for (const light of secLights.value) {
       stateOf(light.entity, map)
         .then((state) => {
-          light.name = titleCase(state.attributes?.friendly_name ?? light.name);
+          if (state.attributes?.friendly_name)
+            light.name = lightName(light.entity, state.attributes.friendly_name);
           if (Date.now() - (lightEditedAt[light.entity] ?? 0) < guardMs) return;
           light.on = state.state === "on";
           const brightness = Number(state.attributes?.brightness);
