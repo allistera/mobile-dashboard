@@ -67,6 +67,49 @@ test("pauses polling while hidden and refreshes immediately on return", async ({
   await expect.poll(() => statesRequests).toBe(3); // immediate catch-up refresh
 });
 
+test("Living Room shows temperature only at the top and controls TV Lighting as one group", async ({
+  page,
+}) => {
+  await seedConnection(page);
+  const entity = "light.living_room_tv_lightning";
+  await page.route(`${HA_URL}/api/states`, (route) =>
+    route.fulfill({
+      json: [
+        { entity_id: "sensor.livingroom_temperature_temperature", state: "21", attributes: {} },
+        {
+          entity_id: "light.living_room_livingroom_light",
+          state: "off",
+          attributes: { friendly_name: "Livingroom Light" },
+        },
+        {
+          entity_id: "light.living_room_livingroom_light_2",
+          state: "off",
+          attributes: { friendly_name: "Dining Room" },
+        },
+        { entity_id: entity, state: "on", attributes: { friendly_name: "TV Lightning" } },
+      ],
+    }),
+  );
+  let command;
+  await page.route(`${HA_URL}/api/services/light/turn_off`, (route) => {
+    command = route.request().postDataJSON();
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/rooms/living-room");
+  await expect(page.locator(".dial .face .val")).toHaveText("21°");
+  await expect(page.locator(".climate-card")).toHaveCount(0);
+  const toggle = page.getByRole("button", { name: "Toggle TV Lighting", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".devrow .nm")).toHaveText([
+    "Livingroom Light",
+    "Dining Room",
+    "TV Lighting",
+  ]);
+  await toggle.click();
+  await expect.poll(() => command).toEqual({ entity_id: entity });
+});
+
 test("renders Quick stats values with sparkline history graphs", async ({ page }) => {
   await seedConnection(page);
 

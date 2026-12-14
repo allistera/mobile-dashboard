@@ -28,7 +28,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   ambient brightness dial, warmth control (primary light colour temperature), moods (the
   room's Hue scene select, mapped in `room-detail.yaml`), grouped
   light/climate/media/shade controls, and an "All off / Scenes" action bar. Back button,
-  action bar, or `Esc` returns.
+  action bar, or `Esc` returns. The Living Room shows temperature in the top dial only
+  and groups the TV backlight and front lights under “TV Lighting”.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
 - **Profile** (`/profile`) — account header and links to Home Assistant hubs, events,
