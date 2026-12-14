@@ -178,14 +178,13 @@ elements:
     brightness: true
 
   - id: tile_kitchen
-    label: Kitchen Lights tile (brightness % + fill bar)
+    label: Kitchen Lights tile (on/off + "On" / "Off")
     location: tiles grid · "Kitchen"
     name: Kitchen
     icon: lightbulb
     domain: light
     entity: light.kitchen_kitchen_light
-    value: attributes.brightness
-    brightness: true
+    value: state
 
   - id: tile_hallway
     label: Hallway Lights tile (brightness % + fill bar)
