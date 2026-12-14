@@ -1,10 +1,8 @@
-import { computed, defineComponent, ref, onMounted, onUnmounted } from "vue";
+import { computed, defineComponent, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { rooms } from "../data/rooms.js";
-import { fetchStatesMap } from "../services/homeAssistant.js";
-import { onStateChange } from "../services/haLive.js";
-import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { useRoomStates } from "../composables/useRoomStates.js";
 import Icon from "../components/Icon.jsx";
 
 const filters = [
@@ -19,59 +17,55 @@ export default defineComponent({
     const store = useDashboardStore();
     const router = useRouter();
 
-    const haStates = ref({});
-    const loaded = ref(false);
-
-    usePollWhileVisible(async () => {
-      try {
-        const map = await fetchStatesMap();
-        haStates.value = map;
-      } catch {
-        // ignore
-      } finally {
-        loaded.value = true;
-      }
-    }, 30000);
-
-    onMounted(() => {
-      // live push keeps the grid's status dots current between polls
-      const unsubscribe = onStateChange((entityId, state) => {
-        haStates.value[entityId] = state;
-      });
-      onUnmounted(() => unsubscribe());
-    });
+    const entities = rooms
+      .flatMap((room) => [
+        room.primaryLight,
+        ...room.secondaryLights,
+        room.mediaPlayer,
+        room.climate,
+      ])
+      .filter(Boolean);
+    const haStates = shallowRef(null);
+    useRoomStates(
+      entities,
+      (map) => {
+        if (!map) return;
+        const entries = entities.filter((id) => map[id]).map((id) => [id, map[id]]);
+        haStates.value = entries.length ? Object.fromEntries(entries) : null;
+      },
+      (id, state) => {
+        haStates.value = { ...haStates.value, [id]: state };
+      },
+    );
 
     const isRoomActive = (roomObj) => {
-      if (loaded.value && Object.keys(haStates.value).length > 0) {
-        // 1. Check primary light
-        if (roomObj.primaryLight && haStates.value[roomObj.primaryLight]?.state === "on") {
-          return true;
-        }
-        // 2. Check secondary lights
-        if (roomObj.secondaryLights && roomObj.secondaryLights.length > 0) {
-          for (const light of roomObj.secondaryLights) {
-            if (haStates.value[light]?.state === "on") {
-              return true;
-            }
-          }
-        }
-        // 3. Check media player
-        if (roomObj.mediaPlayer && haStates.value[roomObj.mediaPlayer]?.state === "playing") {
-          return true;
-        }
-        // 4. Check climate HVAC action — hvac_action reports what the unit is
-        // doing right now; the entity state is just the set mode (a thermostat
-        // left in "heat" mode all winter isn't "active" while idle).
-        if (roomObj.climate) {
-          const hvacAction = haStates.value[roomObj.climate]?.attributes?.hvac_action;
-          if (hvacAction === "heating" || hvacAction === "cooling" || hvacAction === "drying") {
+      if (!haStates.value) return roomObj.on;
+      // 1. Check primary light
+      if (roomObj.primaryLight && haStates.value[roomObj.primaryLight]?.state === "on") {
+        return true;
+      }
+      // 2. Check secondary lights
+      if (roomObj.secondaryLights && roomObj.secondaryLights.length > 0) {
+        for (const light of roomObj.secondaryLights) {
+          if (haStates.value[light]?.state === "on") {
             return true;
           }
         }
-        return false;
       }
-      // Design fallback seed
-      return roomObj.on;
+      // 3. Check media player
+      if (roomObj.mediaPlayer && haStates.value[roomObj.mediaPlayer]?.state === "playing") {
+        return true;
+      }
+      // 4. Check climate HVAC action — hvac_action reports what the unit is
+      // doing right now; the entity state is just the set mode (a thermostat
+      // left in "heat" mode all winter isn't "active" while idle).
+      if (roomObj.climate) {
+        const hvacAction = haStates.value[roomObj.climate]?.attributes?.hvac_action;
+        if (hvacAction === "heating" || hvacAction === "cooling" || hvacAction === "drying") {
+          return true;
+        }
+      }
+      return false;
     };
 
     const activeRooms = computed(() => {

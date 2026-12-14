@@ -35,7 +35,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
 
   const refreshAmbience = async (map) => {
     const { primaryLight, sceneSelect } = room.value;
-    if (primaryLight) {
+    if (primaryLight && (!map || map[primaryLight])) {
       try {
         const state = await stateOf(primaryLight, map);
         const attrs = state.attributes ?? {};
@@ -55,7 +55,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
         // not in this map / offline — keep current values
       }
     }
-    if (sceneSelect) {
+    if (sceneSelect && (!map || map[sceneSelect])) {
       try {
         const state = await stateOf(sceneSelect, map);
         sceneOptions.value = [...(state.attributes?.options ?? [])];
@@ -63,7 +63,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
           const matched = Object.keys(moodScenes).find((id) =>
             moodScenes[id].includes(state.state),
           );
-          if (matched) mood.value = matched;
+          mood.value = matched ?? null;
         }
       } catch {
         // not in this map / offline — keep current values

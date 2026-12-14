@@ -31,6 +31,8 @@ function setVisibility(state) {
 
 async function loadModule() {
   vi.doMock("./homeAssistant.js", () => ({
+    recordLiveState: vi.fn(),
+    expireStatesSnapshot: vi.fn(),
     getConfig: () => ({ url: "http://ha.local", token: "tok" }),
   }));
   return import("./haLive.js");
@@ -130,6 +132,22 @@ describe("haLive liveness watchdog", () => {
     receive({ type: "result", id: subscribe.id, success: true });
     return { sent, receive };
   }
+
+  it("retries a stalled subscription and ignores events queued by the old socket", async () => {
+    const { onStateChange, isLive } = await loadModule();
+    const listener = vi.fn();
+    onStateChange(listener);
+    const old = sockets[0];
+    const queued = old.onmessage;
+    queued({ data: JSON.stringify({ type: "auth_ok" }) });
+    vi.advanceTimersByTime(16000);
+    expect(old.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+    goLive(sockets[1]);
+    queued({ data: JSON.stringify({ type: "auth_invalid" }) });
+    expect(isLive()).toBe(true);
+    expect(sockets[1].closed).toBe(false);
+  });
 
   it("stays live while pongs keep arriving", async () => {
     const { onStateChange, isLive } = await loadModule();

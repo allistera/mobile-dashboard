@@ -37,6 +37,19 @@ describe("createVisiblePoller", () => {
     expect(refresh).toHaveBeenCalledTimes(4);
   });
 
+  it("defers the first refresh when mounted in a background tab", () => {
+    doc.visibilityState = "hidden";
+    const refresh = vi.fn();
+    const poller = createVisiblePoller(refresh, 30000);
+    poller.start();
+    vi.advanceTimersByTime(60000);
+    expect(refresh).not.toHaveBeenCalled();
+    doc.visibilityState = "visible";
+    visibilityHandler();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    poller.stop();
+  });
+
   it("pauses while hidden and refreshes at once on return", () => {
     const refresh = vi.fn();
     createVisiblePoller(refresh, 30000).start();

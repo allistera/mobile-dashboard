@@ -276,7 +276,7 @@ export function stateOf(entityId, map) {
    screens' per-entity fan-outs collapse into a single dump per poll. */
 const STATES_CACHE_MS = 5000;
 const STATES_FAILURE_MS = 60000; // how long a failing dump suppresses per-entity GETs
-let statesCache = null; // { at, promise }
+let statesCache = null; // { expiresAt, promise, map }
 let statesMapFailedAt = 0; // when the latest /api/states refresh failed (0 = it didn't)
 /* Whether the latest /api/states refresh failed. REST can fail while the
    WebSocket works (CORS only applies to REST), so callers that use the live
@@ -285,15 +285,32 @@ export function statesRefreshFailing() {
   return statesMapFailedAt !== 0;
 }
 
+// A push can arrive while a snapshot is loading or during its reuse window.
+// Keep the newer value in both cases, without extending the snapshot's lifetime.
+export function recordLiveState(entityId, state) {
+  if (statesCache) statesCache.map[entityId] = state;
+}
+
+export function expireStatesSnapshot() {
+  if (statesCache) statesCache.expiresAt = 0;
+}
+
 export function fetchStatesMap() {
-  const now = Date.now();
-  if (statesCache && now - statesCache.at < STATES_CACHE_MS) return statesCache.promise;
+  if (statesCache && Date.now() < statesCache.expiresAt) return statesCache.promise;
+  const map = {};
   const promise = haFetch("/api/states").then((states) => {
-    const map = {};
-    for (const state of states) map[state.entity_id] = state;
+    if (statesCache?.promise !== promise) throw new Error("Home Assistant snapshot superseded.");
+    for (const state of states) {
+      const pushed = map[state.entity_id];
+      if (!pushed || Date.parse(state.last_updated) > Date.parse(pushed.last_updated)) {
+        map[state.entity_id] = state;
+      }
+    }
+    if (statesCache.expiresAt !== 0) statesCache.expiresAt = Date.now() + STATES_CACHE_MS;
     return map;
   });
-  statesCache = { at: now, promise };
+  // A slow request stays shared until it settles, even beyond the reuse window.
+  statesCache = { expiresAt: Infinity, promise, map };
   promise.then(
     () => {
       if (statesCache?.promise === promise) statesMapFailedAt = 0;
