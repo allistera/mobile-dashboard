@@ -4,6 +4,10 @@ A **Vue 3** single-page app (JavaScript + JSX) implementing the **Home Dashboard
 [Claude Design](https://claude.ai/design/p/06ddae97-4bed-43a0-8dea-93db4d3d6dd3) project —
 a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
 
+<p align="center">
+  <img src="docs/screenshots/home.png" width="340" alt="Home Dashboard on mobile showing the house temperature, media playback and quick controls for lights and an air purifier">
+</p>
+
 ## Tech stack
 
 - **[Vue 3](https://vuejs.org/)** — components authored as **JSX** render functions
