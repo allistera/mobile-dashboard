@@ -243,10 +243,9 @@ export default defineComponent({
         <div class="row-between" style="padding-top:4px">
           <div>
             <div class="eyebrow">
-              Good evening
               {display.value.outdoor_temperature && store.outdoorTemp && (
                 <span class="outdoor-temp">
-                  {" · "}
+                  It's&nbsp;
                   <strong>
                     {store.outdoorTemp.value.toFixed(1)}
                     {store.outdoorTemp.unit}
