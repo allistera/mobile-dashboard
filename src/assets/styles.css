@@ -368,6 +368,13 @@ a.section-link {
   font-size: 23px;
 }
 
+.outdoor-temp {
+  white-space: nowrap;
+}
+.outdoor-temp strong {
+  color: var(--accent-deep);
+  font-variant-numeric: tabular-nums;
+}
 .door-warning {
   margin-top: 4px;
   color: var(--danger-fg);

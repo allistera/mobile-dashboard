@@ -281,6 +281,25 @@ describe("live push routing", () => {
     vi.unstubAllGlobals();
   });
 
+  it("updates outdoor temperature independently and clears invalid readings", async () => {
+    const entity = homeRuntime.outdoorTemperature.entity;
+    const indoor = store.currentTemp;
+    await store.fetchOutdoorTemp({
+      [entity]: { state: "-1.2", attributes: { unit_of_measurement: "°C" } },
+    });
+    expect(store.outdoorTemp).toEqual({ value: -1.2, unit: "°C" });
+
+    store.applyStateChange(entity, { state: "0", attributes: { unit_of_measurement: "°C" } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.outdoorTemp).toEqual({ value: 0, unit: "°C" });
+    expect(store.currentTemp).toBe(indoor);
+
+    for (const state of ["unknown", "unavailable", " ", null]) {
+      await store.fetchOutdoorTemp({ [entity]: { state } });
+      expect(store.outdoorTemp).toBeNull();
+    }
+  });
+
   it("updates every element backed by the pushed entity", async () => {
     const { homeRuntime } = await import("../data/homeSpec.js");
     const entity = homeRuntime.currentTemperature.entity;

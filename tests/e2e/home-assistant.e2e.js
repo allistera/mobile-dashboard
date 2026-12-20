@@ -216,6 +216,37 @@ test("rolls back a failed device command and shows the error banner", async ({ p
   expect(commandBody).toEqual({ entity_id: "light.living_room_living_room" });
 });
 
+test("shows outdoor temperature beside the greeting only when available", async ({ page }) => {
+  await seedConnection(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  let state = "-12.34";
+  await page.route(`${HA_URL}/api/states`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          entity_id: "sensor.outdoor_temperature_temperature",
+          state,
+          attributes: { unit_of_measurement: "°C" },
+        },
+      ],
+    }),
+  );
+  await page.clock.install();
+  await page.goto("/");
+  const greeting = page.locator("#screen-home .eyebrow");
+  await expect(greeting).toHaveText("Good evening · -12.3°C outside");
+  await page.evaluate(() => document.fonts.ready);
+  const heading = await greeting.boundingBox();
+  const reading = await greeting.locator(".outdoor-temp").boundingBox();
+  const avatar = await page.locator("#screen-home .avatar").boundingBox();
+  expect(heading.height).toBeLessThan(reading.height * 1.5);
+  expect(reading.x + reading.width).toBeLessThan(avatar.x);
+
+  state = "unavailable";
+  await page.clock.fastForward(30_000);
+  await expect(greeting).toHaveText("Good evening");
+});
+
 test("shows only open doors under the Home greeting and clears the warning on close", async ({
   page,
 }) => {

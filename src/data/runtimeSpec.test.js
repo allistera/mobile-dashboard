@@ -7,6 +7,11 @@ import * as security from "./securitySpec.js";
 describe("YAML runtime configuration", () => {
   it("drives the Home Assistant entities used by the dashboard store", () => {
     expect(home.homeRuntime).toEqual({
+      outdoorTemperature: {
+        entity: "sensor.outdoor_temperature_temperature",
+        value: "state",
+        fallback: null,
+      },
       currentTemperature: {
         entity: "sensor.average_indoor_temperature",
         value: "state",

@@ -193,6 +193,7 @@ let liveWired = false; // connectLive() runs once per app load
    it survives navigation between screens. */
 export const useDashboardStore = defineStore("dashboard", {
   state: () => ({
+    outdoorTemp: null,
     currentTemp: homeRuntime.currentTemperature.fallback,
     setTemp: homeRuntime.targetTemperature.fallback,
     setTempMin: homeRuntime.targetTemperature.min,
@@ -235,6 +236,21 @@ export const useDashboardStore = defineStore("dashboard", {
     lastCommandError: "",
   }),
   actions: {
+    async fetchOutdoorTemp(map) {
+      const { entity, value } = homeRuntime.outdoorTemperature;
+      if (!entity) return;
+      try {
+        const state = await stateOf(entity, map);
+        const raw = String(readValue(state, value) ?? "").trim();
+        const temperature = Number(raw);
+        this.outdoorTemp =
+          raw && Number.isFinite(temperature)
+            ? { value: temperature, unit: state.attributes?.unit_of_measurement || "°" }
+            : null;
+      } catch {
+        this.outdoorTemp = null;
+      }
+    },
     /* Pull the current temperature from Home Assistant and update the hero
        number. Stays on the existing value if HA is unreachable or unconfigured
        so the screen never shows a broken/empty reading. */
@@ -810,6 +826,7 @@ export const useDashboardStore = defineStore("dashboard", {
         zoneSensorStates.clear();
         const map = await fetchStatesMap().catch(() => null);
         if (!map) return;
+        this.fetchOutdoorTemp(map);
         this.fetchCurrentTemp(map);
         this.fetchSetTemp(map);
         this.fetchClimateStatus(map);
@@ -847,6 +864,7 @@ export const useDashboardStore = defineStore("dashboard", {
        all their sensors (no REST unless one is still unknown). */
     applyStateChange(entityId, state) {
       const mini = { [entityId]: state };
+      if (entityId === homeRuntime.outdoorTemperature.entity) this.fetchOutdoorTemp(mini);
       if (entityId === CURRENT_TEMP_ENTITY) this.fetchCurrentTemp(mini);
       if (entityId && entityId === setTempEntity()) this.fetchSetTemp(mini);
       if (entityId === ALARM_ENTITY) {

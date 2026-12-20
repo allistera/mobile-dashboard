@@ -34,6 +34,15 @@ chips:
     value: action
 
 elements:
+  # --- greeting ---------------------------------------------------------
+  - id: outdoor_temperature
+    label: Outdoor temperature
+    location: Home header beside the greeting
+    domain: sensor
+    entity: sensor.outdoor_temperature_temperature
+    value: state
+    notes: Shown with the sensor's unit. Hidden when no numeric reading is available.
+
   # --- climate hero -----------------------------------------------------
   - id: climate_current_temp
     label: Average house temperature (the big number)

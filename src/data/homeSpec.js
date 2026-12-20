@@ -19,6 +19,7 @@ const runtimeElement = (id, fallback = "") => ({
    the YAML import makes the YAML the single source of truth while presenting a
    compact interface to the rest of the app. */
 export const homeRuntime = {
+  outdoorTemperature: runtimeElement("outdoor_temperature", null),
   currentTemperature: {
     entity: homeElements.climate_current_temp?.entity ?? null,
     value: homeElements.climate_current_temp?.value ?? "state",
