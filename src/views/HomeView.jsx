@@ -72,6 +72,7 @@ export default defineComponent({
     usePollWhileVisible(
       async () => {
         const map = await fetchStatesMap().catch(() => null);
+        store.fetchOutdoorTemp(map);
         store.fetchCurrentTemp(map);
         store.fetchSetTemp(map);
         store.fetchClimateStatus(map);
@@ -241,7 +242,19 @@ export default defineComponent({
       <section class="screen" id="screen-home">
         <div class="row-between" style="padding-top:4px">
           <div>
-            <div class="eyebrow">Good evening</div>
+            <div class="eyebrow">
+              Good evening
+              {display.value.outdoor_temperature && store.outdoorTemp && (
+                <span class="outdoor-temp">
+                  {" · "}
+                  <strong>
+                    {store.outdoorTemp.value.toFixed(1)}
+                    {store.outdoorTemp.unit}
+                  </strong>{" "}
+                  outside
+                </span>
+              )}
+            </div>
             <div class="h1" style="font-size:25px;margin-top:1px">
               Welcome home
             </div>
