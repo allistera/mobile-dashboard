@@ -16,8 +16,8 @@ const AutomationCreateView = () => import("../views/AutomationCreateView.jsx");
 const NotificationsView = () => import("../views/NotificationsView.jsx");
 
 /* `section` drives the bottom-nav highlight (so a room detail keeps "Rooms"
-   lit and the hubs subpage keeps "Profile" lit). `depth` drives the slide
-   direction: navigating to a deeper screen slides forward, back slides out. */
+   lit). Profile and its subpages open from the Home avatar, so no
+   tab is lit. `depth` drives the slide direction: navigating to a deeper screen slides forward, back slides out. */
 const routes = [
   { path: "/", name: "home", component: HomeView, meta: { section: "home", depth: 0 } },
   { path: "/rooms", name: "rooms", component: RoomsView, meta: { section: "rooms", depth: 0 } },

@@ -21,8 +21,8 @@ a smart-home control surface. Built with Vite+, Vue Router, and Pinia.
 
 Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 
-- **Home** (`/`) — greeting with the outdoor temperature when available, avatar,
-  a red warning under “Welcome home” while the front
+- **Home** (`/`) — greeting with the outdoor temperature when available, an avatar
+  that opens Profile, a red warning under “Welcome home” while the front
   or back door is open, scene chips (Home / Night / Movie / Away), a heating
   climate hero with a working ± stepper, a "Running now" list (media + front-door lock, "See
   all" opens Events), and a
@@ -37,8 +37,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   and groups the TV backlight and front lights under “TV Lighting”.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
-- **Profile** (`/profile`) — account header and links to Home Assistant hubs, events,
-  automations, and notification settings.
+- **Profile** (`/profile`) — opened from the Home avatar; account header and links to
+  Home Assistant hubs, events, automations, and notification settings.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
   session, with opt-in persistent storage and an explicit disconnect action.
 - **Events and automations** — live Home Assistant operational views, including automation

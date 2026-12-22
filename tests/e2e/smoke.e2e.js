@@ -25,6 +25,17 @@ test("navigates between primary dashboard screens", async ({ page }) => {
   await expect(page.locator("#screen-events .h1")).toHaveText("Events");
 });
 
+test("opens settings from the home avatar instead of the bottom nav", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".bottomnav button")).toHaveCount(3);
+  await page.locator("#screen-home").getByRole("button", { name: "Settings" }).click();
+
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.locator("#screen-profile")).toBeVisible();
+  await page.getByRole("button", { name: "home", exact: true }).click();
+  await expect(page.locator("#screen-home .h1")).toHaveText("Welcome home");
+});
+
 test("opens the home media player and returns focus on dismissal", async ({ page }) => {
   await page.goto("/");
   const opener = page.getByRole("button", { name: "Open media player" });

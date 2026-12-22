@@ -11,13 +11,13 @@ export default defineComponent({
   setup(props) {
     const failed = ref(false);
     return () => (
-      <div class="avatar">
+      <span class="avatar">
         {failed.value ? (
           props.initials
         ) : (
           <img src="/avatar.jpg" alt="" onError={() => (failed.value = true)} />
         )}
-      </div>
+      </span>
     );
   },
 });

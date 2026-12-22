@@ -6,7 +6,6 @@ const items = [
   { section: "home", to: "/", icon: "home" },
   { section: "rooms", to: "/rooms", icon: "grid_view" },
   { section: "security", to: "/security", icon: "videocam" },
-  { section: "profile", to: "/profile", icon: "settings" },
 ];
 
 export default defineComponent({

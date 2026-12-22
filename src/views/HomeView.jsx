@@ -1,5 +1,5 @@
 import { computed, defineComponent, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
@@ -27,6 +27,7 @@ const hvacLabels = {
 export default defineComponent({
   name: "HomeView",
   setup() {
+    const router = useRouter();
     const store = useDashboardStore();
     const {
       scene,
@@ -263,7 +264,14 @@ export default defineComponent({
               </div>
             )}
           </div>
-          <Avatar />
+          <button
+            type="button"
+            class="avatar-btn"
+            aria-label="Settings"
+            onClick={() => router.push("/profile")}
+          >
+            <Avatar />
+          </button>
         </div>
 
         {/* scenes */}
