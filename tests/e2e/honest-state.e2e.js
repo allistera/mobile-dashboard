@@ -35,7 +35,7 @@ test("shows nothing made up while Home Assistant is not connected", async ({ pag
   await page.goto("/");
   await expect(page.locator(".climate-hero .temp")).toHaveText("—");
   await expect(page.locator(".climate-hero .label, .thermo-dial")).toHaveCount(0);
-  await expect(page.locator(".stat-tile .val")).toHaveText(["—", "—", "—"]);
+  await expect(page.locator(".stat-tile .val")).toHaveText(["—", "—"]);
   await expect(page.locator(".media-opener .t")).toHaveText("Nothing playing");
 
   await page.goto("/security");

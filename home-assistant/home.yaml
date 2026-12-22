@@ -228,17 +228,6 @@ elements:
     unit: "°C"
     decimals: 1
 
-  - id: stat_disk_app_usage
-    label: UnRAID Disk Usage stat (line graph background)
-    location: quick stats grid · "Disk Usage"
-    name: Disk Usage
-    icon: hard_drive
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_disk_apps_usage
-    value: state
-    unit: "%"
-    decimals: 0
-
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:
   - Greeting eyebrow ("Good evening") — derive from local time of day.

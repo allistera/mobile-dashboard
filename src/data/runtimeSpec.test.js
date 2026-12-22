@@ -74,17 +74,6 @@ describe("YAML runtime configuration", () => {
         decimals: 1,
         hours: 24,
       },
-      {
-        id: "stat_disk_app_usage",
-        name: "Disk Usage",
-        icon: "hard_drive",
-        fill: true,
-        entity: "sensor.downstairs_cupboard_tower_disk_apps_usage",
-        valuePath: "state",
-        unit: "%",
-        decimals: 0,
-        hours: 24,
-      },
     ]);
   });
 

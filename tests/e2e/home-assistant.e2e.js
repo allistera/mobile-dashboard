@@ -123,11 +123,6 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
           attributes: {},
         },
         { entity_id: "sensor.average_indoor_temperature", state: "24.16", attributes: {} },
-        {
-          entity_id: "sensor.downstairs_cupboard_tower_disk_apps_usage",
-          state: "54.783745967484",
-          attributes: {},
-        },
       ],
     });
   });
@@ -152,7 +147,6 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
           [92.1, 110.4, 87.9, 121.6, 118.47],
         ),
         series("sensor.average_indoor_temperature", [22.8, 23.5, 24.9, 24.16]),
-        series("sensor.downstairs_cupboard_tower_disk_apps_usage", [52.1, 53.4, 54.2, 54.78]),
       ],
     });
   });
@@ -161,15 +155,14 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
 
   await expect(page.getByText("Quick stats")).toBeVisible();
   const statTiles = page.locator(".stat-tile");
-  await expect(statTiles).toHaveCount(3);
+  await expect(statTiles).toHaveCount(2);
   await expect(statTiles.nth(0)).toContainText("Internet Speed");
   await expect(statTiles.nth(0).locator(".val")).toHaveText("118Mbps"); // 118.47 → 0 decimals
   await expect(statTiles.nth(1).locator(".val")).toHaveText("24.2°C"); // 24.16 → 1 decimal
-  await expect(statTiles.nth(2).locator(".val")).toHaveText("55%"); // 54.78… → 0 decimals
   // every tile draws its history line graph once the history fetch lands
-  await expect(statTiles.locator("svg.spark polyline")).toHaveCount(3);
+  await expect(statTiles.locator("svg.spark polyline")).toHaveCount(2);
   // the text sits in the top-right corner, fully clear of the graph below it
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
     const tile = statTiles.nth(i);
     const meta = await tile.locator(".statmeta").boundingBox();
     const spark = await tile.locator("svg.spark").boundingBox();
@@ -178,7 +171,7 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     expect(meta.x + meta.width).toBeGreaterThan(tileBox.x + tileBox.width / 2); // right-aligned
   }
   expect(historyQuery).toBe(
-    "sensor.downstairs_cupboard_internet_health_speed_test_download,sensor.average_indoor_temperature,sensor.downstairs_cupboard_tower_disk_apps_usage",
+    "sensor.downstairs_cupboard_internet_health_speed_test_download,sensor.average_indoor_temperature",
   );
 });
 
