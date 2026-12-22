@@ -38,7 +38,7 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
 - **Unraid** (`/unraid`) — read-only server overview: status, version and uptime,
-  CPU/memory/temperature/power with history graphs, storage, and a media search
+  CPU and memory with history graphs, storage, and a media search
   that lists the top five movies and series from the connected Seerr on Enter, each with a
   Request button or its current status. Current SABnzbd downloads, with the overall speed and
   time remaining, are at the bottom.

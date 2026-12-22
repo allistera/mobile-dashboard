@@ -51,24 +51,6 @@ elements:
     unit: "%"
     decimals: 0
 
-  - id: stat_cpu_temperature
-    name: CPU Temp
-    icon: device_thermostat
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_cpu_temperature
-    value: state
-    unit: "°C"
-    decimals: 0
-
-  - id: stat_cpu_power
-    name: CPU Power
-    icon: bolt
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_cpu_power
-    value: state
-    unit: "W"
-    decimals: 1
-
   # --- storage ------------------------------------------------------------
   # The second disk (data2) has no usage of its own in Home Assistant, so it is
   # not listed.
