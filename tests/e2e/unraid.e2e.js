@@ -29,8 +29,6 @@ test("shows the Unraid server from the bottom nav", async ({ page }) => {
           status: "DISK_OK",
           temperature_celsius: 36,
         }),
-        entity("switch.container_grafana", "on"),
-        entity("switch.container_radarr", "off"),
       ],
     }),
   );
@@ -50,8 +48,7 @@ test("shows the Unraid server from the bottom nav", async ({ page }) => {
     "40",
   );
   await expect(screen.getByText("5.3 TB of 13.0 TB · 36°C")).toBeVisible();
-  await expect(screen.locator(".service").filter({ hasText: "Grafana" })).toContainText("Running");
-  await expect(screen.locator(".service").filter({ hasText: "Radarr" })).toContainText("Stopped");
+  await expect(screen.getByText("Services", { exact: true })).toHaveCount(0);
   expect(await screen.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 

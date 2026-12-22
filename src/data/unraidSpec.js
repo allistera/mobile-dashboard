@@ -15,12 +15,14 @@ export const unraidServer = {
 
 export const unraidStats = statSpecs(elements);
 
-const nameAndEntity = ({ id, name, entity }) => ({ id, name, entity });
-export const unraidDisks = withPrefix("disk_").map(nameAndEntity);
-export const unraidServices = withPrefix("service_").map(nameAndEntity);
+export const unraidDisks = withPrefix("disk_").map(({ id, name, entity }) => ({
+  id,
+  name,
+  entity,
+}));
 
 /* Entities whose raw state the page reads (the stat tiles track their own). */
 export const unraidEntities = [
   ...Object.values(unraidServer),
-  ...[...unraidDisks, ...unraidServices].map(({ entity }) => entity),
+  ...unraidDisks.map(({ entity }) => entity),
 ].filter(Boolean);

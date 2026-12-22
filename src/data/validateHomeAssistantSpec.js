@@ -472,7 +472,7 @@ function validateHomeActions(spec, filename) {
   });
 }
 
-const UNRAID_PREFIX_DOMAINS = { disk_: "sensor", service_: "switch" };
+const UNRAID_PREFIX_DOMAINS = { disk_: "sensor" };
 
 function validateUnraid(spec, filename) {
   (spec.elements ?? []).forEach((element, index) => {

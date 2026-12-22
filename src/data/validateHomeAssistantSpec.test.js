@@ -43,7 +43,7 @@ describe("Home Assistant YAML validation", () => {
     const sensor = "sensor.tower";
     expectInvalid(
       "unraid.yaml",
-      { elements: [{ id: "service_app", name: "App", entity: sensor }] },
+      { elements: [{ id: "disk_app", name: "App", entity: "switch.tower" }] },
       "elements[0].entity",
     );
     expectInvalid(

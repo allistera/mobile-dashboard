@@ -2,7 +2,7 @@ import { computed, defineComponent } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
-import { unraidDisks, unraidServer, unraidServices } from "../data/unraidSpec.js";
+import { unraidDisks, unraidServer } from "../data/unraidSpec.js";
 import Icon from "../components/Icon.jsx";
 import StatTile from "../components/StatTile.jsx";
 
@@ -53,10 +53,6 @@ export default defineComponent({
       const uptime = formatUptime(reading(unraidServer.upSince));
       return [version && `Unraid ${version}`, uptime && `Up ${uptime}`].filter(Boolean).join(" · ");
     });
-    const runningCount = computed(
-      () => unraidServices.filter(({ entity }) => reading(entity) === "on").length,
-    );
-
     const renderDisk = (disk) => {
       const state = reading(disk.entity);
       const percent = state === null ? null : Math.round(Number(state));
@@ -93,20 +89,6 @@ export default defineComponent({
             ></div>
           </div>
           <span class="subtle">{details}</span>
-        </div>
-      );
-    };
-
-    const renderService = (service) => {
-      const state = reading(service.entity);
-      const label = state === null ? "—" : state === "on" ? "Running" : "Stopped";
-      return (
-        <div class="service" key={service.id}>
-          <span class={["statusdot", state === "on" ? "on" : "off"]}></span>
-          <div>
-            <div class="nm">{service.name}</div>
-            <div class="subtle">{label}</div>
-          </div>
         </div>
       );
     };
@@ -148,16 +130,6 @@ export default defineComponent({
 
         <span class="section-head">Storage</span>
         <div class="zones">{unraidDisks.map(renderDisk)}</div>
-
-        <div class="row-between">
-          <span class="section-head">Services</span>
-          {online.value && (
-            <span class="section-link">
-              {runningCount.value} of {unraidServices.length} running
-            </span>
-          )}
-        </div>
-        <div class="zones services">{unraidServices.map(renderService)}</div>
       </section>
     );
   },

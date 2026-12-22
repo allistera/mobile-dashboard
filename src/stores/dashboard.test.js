@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { createPinia, setActivePinia } from "pinia";
 import { getCommandAudit, saveConfig } from "../services/homeAssistant.js";
 import { homeRuntime } from "../data/homeSpec.js";
-import { unraidServices } from "../data/unraidSpec.js";
+import { unraidDisks } from "../data/unraidSpec.js";
 import { useDashboardStore } from "./dashboard.js";
 
 function memoryStorage() {
@@ -399,12 +399,12 @@ describe("Unraid live updates", () => {
     setActivePinia(createPinia());
     const store = useDashboardStore();
     const stat = store.unraidStats[0];
-    const { entity } = unraidServices[0];
+    const { entity } = unraidDisks[0];
     store.applyStateChange(stat.entity, { state: "37.5", attributes: {} });
-    store.applyStateChange(entity, { state: "off", attributes: {} });
+    store.applyStateChange(entity, { state: "41", attributes: {} });
     await vi.waitFor(() => {
       expect(stat.value).toBe(37.5);
-      expect(store.unraidStates[entity].state).toBe("off");
+      expect(store.unraidStates[entity].state).toBe("41");
     });
   });
 });
