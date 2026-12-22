@@ -1,0 +1,254 @@
+page: Unraid
+route: /unraid
+component: src/views/UnraidView.jsx
+description: >-
+  Read-only overview of the Unraid server ("Tower"). Two Home Assistant integrations report the same server, so many entities have a `_2` twin; the unsuffixed ones are used here because they carry the richer attributes (and `cpu_temperature_2` always reads 0).
+
+# Sections are built from the element id prefix, in file order. Adding,
+# removing or reordering an element is a YAML-only change:
+#   health_*  → Health row. `ok` lists the states shown as healthy; anything
+#               else is highlighted. Optional `suffix` follows the value.
+#   stat_*    → Performance tile with a history graph (same fields as home.yaml).
+#   disk_*    → Storage bar. The state is % used; the size, temperature and
+#               status come from the sensor's attributes.
+#   service_* → Services entry (Docker container or VM). Running while "on".
+elements:
+  # --- server hero --------------------------------------------------------
+  - id: server_status
+    label: Server status ("Online")
+    location: hero
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_system_status
+    value: state
+
+  - id: server_version
+    label: Unraid OS version
+    location: hero
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_unraid_version
+    value: state
+
+  - id: server_up_since
+    label: Boot time, shown as uptime
+    location: hero
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_up_since
+    value: state
+
+  # --- health -------------------------------------------------------------
+  - id: health_array
+    name: Array
+    icon: database
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_array_state
+    value: state
+    ok: ["started"]
+
+  - id: health_alerts
+    name: Alerts
+    icon: notifications
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_notifications_unread_alert
+    value: state
+    suffix: unread
+    ok: ["0"]
+
+  - id: health_container_updates
+    name: Container updates
+    icon: deployed_code_update
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_container_updates_available
+    value: state
+    suffix: available
+    ok: ["0"]
+
+  # --- performance --------------------------------------------------------
+  - id: stat_cpu
+    name: CPU
+    icon: memory
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_cpu_usage
+    value: state
+    unit: "%"
+    decimals: 0
+
+  - id: stat_memory
+    name: Memory
+    icon: memory_alt
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_ram_usage
+    value: state
+    unit: "%"
+    decimals: 0
+
+  - id: stat_cpu_temperature
+    name: CPU Temp
+    icon: device_thermostat
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_cpu_temperature
+    value: state
+    unit: "°C"
+    decimals: 0
+
+  - id: stat_cpu_power
+    name: CPU Power
+    icon: bolt
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_cpu_power
+    value: state
+    unit: "W"
+    decimals: 1
+
+  # --- storage ------------------------------------------------------------
+  # The second disk (data2) has no usage of its own in Home Assistant, so it is
+  # not listed.
+  - id: disk_apps
+    name: Apps
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_disk_apps_usage
+    value: state
+
+  - id: disk_data
+    name: Data
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_disk_data_usage
+    value: state
+
+  - id: disk_flash
+    name: Flash
+    domain: sensor
+    entity: sensor.downstairs_cupboard_tower_disk_flash_usage
+    value: state
+
+  # --- services -----------------------------------------------------------
+  - id: service_vm_home_assistant
+    name: Home Assistant VM
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_vm_home_assistant
+    value: state
+
+  - id: service_actual_budget
+    name: Actual Budget
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_actual_budget
+    value: state
+
+  - id: service_actual_mcp
+    name: Actual MCP
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_actual_mcp
+    value: state
+
+  - id: service_bookplate
+    name: Bookplate
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_bookplate
+    value: state
+
+  - id: service_cloudflaredtunnel
+    name: Cloudflare Tunnel
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_cloudflaredtunnel
+    value: state
+
+  - id: service_esphome
+    name: ESPHome
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_esphome
+    value: state
+
+  - id: service_go2rtc
+    name: go2rtc
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_go2rtc
+    value: state
+
+  - id: service_grafana
+    name: Grafana
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_grafana
+    value: state
+
+  - id: service_homeassistant_inabox_v3
+    name: HA Inabox
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_homeassistant_inabox_v3
+    value: state
+
+  - id: service_jellyfin
+    name: Jellyfin
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_jellyfin
+    value: state
+
+  - id: service_binhex_minidlna
+    name: MiniDLNA
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_binhex_minidlna
+    value: state
+
+  - id: service_netdata
+    name: Netdata
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_netdata
+    value: state
+
+  - id: service_prometheus
+    name: Prometheus
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_prometheus
+    value: state
+
+  - id: service_pyrra
+    name: Pyrra
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_pyrra
+    value: state
+
+  - id: service_pyrra_filesystem
+    name: Pyrra Filesystem
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_pyrra_filesystem
+    value: state
+
+  - id: service_radarr
+    name: Radarr
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_radarr
+    value: state
+
+  - id: service_sabnzbd
+    name: SABnzbd
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_sabnzbd
+    value: state
+
+  - id: service_scrypted
+    name: Scrypted
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_scrypted
+    value: state
+
+  - id: service_seerr
+    name: Seerr
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_seerr
+    value: state
+
+  - id: service_sonarr
+    name: Sonarr
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_sonarr
+    value: state
+
+  - id: service_unraid_rmcp
+    name: Unraid MCP
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_unraid_rmcp
+    value: state
+
+  - id: service_vercel_exporter
+    name: Vercel Exporter
+    domain: switch
+    entity: switch.downstairs_cupboard_tower_container_vercel_exporter
+    value: state

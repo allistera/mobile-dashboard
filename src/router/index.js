@@ -6,6 +6,7 @@ import { createRouter, createWebHistory } from "vue-router";
 const HomeView = () => import("../views/HomeView.jsx");
 const RoomsView = () => import("../views/RoomsView.jsx");
 const SecurityView = () => import("../views/SecurityView.jsx");
+const UnraidView = () => import("../views/UnraidView.jsx");
 const ProfileView = () => import("../views/ProfileView.jsx");
 const RoomDetailView = () => import("../views/RoomDetailView.jsx");
 const HubsView = () => import("../views/HubsView.jsx");
@@ -26,6 +27,12 @@ const routes = [
     name: "security",
     component: SecurityView,
     meta: { section: "security", depth: 0 },
+  },
+  {
+    path: "/unraid",
+    name: "unraid",
+    component: UnraidView,
+    meta: { section: "unraid", depth: 0 },
   },
   {
     path: "/profile",

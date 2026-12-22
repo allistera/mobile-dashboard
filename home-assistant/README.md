@@ -13,6 +13,7 @@ their values for the views, store, and services.
 | `rooms.yaml`       | `/rooms`     | `RoomsView.jsx`      |
 | `room-detail.yaml` | `/rooms/:id` | `RoomDetailView.jsx` |
 | `security.yaml`    | `/security`  | `SecurityView.jsx`   |
+| `unraid.yaml`      | `/unraid`    | `UnraidView.jsx`     |
 | `profile.yaml`     | `/profile`   | `ProfileView.jsx`    |
 | `hubs.yaml`        | `/hubs`      | `HubsView.jsx`       |
 

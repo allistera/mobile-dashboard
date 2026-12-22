@@ -14,6 +14,7 @@ import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
 import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notificationPrefs.js";
 
 import { homeDisplay, homeRuntime, homeTiles, homeChips, homeStats } from "../data/homeSpec.js";
+import { unraidEntities, unraidStats } from "../data/unraidSpec.js";
 import { securityAlarm, securityCameras, securityZones } from "../data/securitySpec.js";
 
 /* Resolve several independent YAML mappings without assuming they share an
@@ -172,7 +173,7 @@ const brightnessPreviews = {}; // tile id → state before the current drag
    cadence (HomeView polls refreshStatsHistory every STATS_HISTORY_POLL_MS)
    while the value itself rides the normal 30s states poll + live push. */
 const SPARKLINE_POINTS = 48; // max points kept per stat's history series
-let statsHistoryBusy = false; // skip a poll if the previous fetch is slow
+const statsHistoryBusy = new Set(); // groups with a fetch in flight, so slow ones skip a poll
 
 /* Thin a numeric series to at most `limit` points, evenly spaced, always
    keeping the newest point so the sparkline's right edge is current. */
@@ -223,6 +224,10 @@ export const useDashboardStore = defineStore("dashboard", {
     // runtime fields the polls update: the current `value` (starts on the
     // YAML fallback) and the sparkline `history` series (empty until fetched).
     stats: homeStats.map((stat) => ({ ...stat, value: stat.fallback, history: [] })),
+    // Unraid page (unraid.yaml): its stat tiles, plus the raw state object of
+    // every other entity it shows (entity id → state; absent until fetched).
+    unraidStats: unraidStats.map((stat) => ({ ...stat, value: stat.fallback, history: [] })),
+    unraidStates: {},
     // Security zone cards, built from the YAML spec (securityZones). Each gets
     // the runtime fields the poll updates: `open` and its `status` label.
     zones: securityZones.map((zone) => ({ ...zone, open: false, status: zone.statOff })),
@@ -381,17 +386,31 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep current values
       }
     },
-    /* Refresh every quick-stat value from HA (called on mount + poll). */
-    refreshStats(map) {
-      for (const stat of this.stats) {
-        if (stat.entity) this.fetchStat(stat.id, map);
+    /* Refresh the Unraid page from HA. "unavailable" is stored as-is so the
+       page can say the server is offline instead of showing old readings. */
+    refreshUnraid(map) {
+      this.refreshStats(map, "unraidStats");
+      for (const entity of unraidEntities) this.fetchUnraidState(entity, map);
+    },
+    async fetchUnraidState(entity, map) {
+      try {
+        this.unraidStates[entity] = await stateOf(entity, map);
+      } catch {
+        // not connected / offline — keep the current state
+      }
+    },
+    /* Refresh every stat value in a group (`stats` = Home, `unraidStats`) from
+       HA (called on mount + poll). */
+    refreshStats(map, group = "stats") {
+      for (const stat of this[group]) {
+        if (stat.entity) this.fetchStat(stat.id, map, group);
       }
     },
     /* Pull one quick-stat's current sensor value from HA. Keeps the existing
        value (YAML fallback at first) when HA is unreachable or the state
        isn't numeric (e.g. "unavailable" mid-speedtest). */
-    async fetchStat(id, map) {
-      const stat = this.stats.find((s) => s.id === id);
+    async fetchStat(id, map, group = "stats") {
+      const stat = this[group].find((s) => s.id === id);
       if (!stat || !stat.entity) return;
       try {
         const state = await stateOf(stat.entity, map);
@@ -401,24 +420,25 @@ export const useDashboardStore = defineStore("dashboard", {
         // not connected / offline — keep the current value
       }
     },
-    /* Rebuild every quick-stat's sparkline series from HA history: one
+    /* Rebuild a group's sparkline series from HA history: one
        /api/history call for all stat entities over the widest configured
        window, then each stat keeps the numeric points inside its own
        `history_hours`, thinned to the sparkline's point budget. */
-    async refreshStatsHistory() {
-      const entities = [...new Set(this.stats.map((stat) => stat.entity).filter(Boolean))];
-      if (!entities.length || statsHistoryBusy) return; // nothing wired / fetch in flight
-      statsHistoryBusy = true;
+    async refreshStatsHistory(group = "stats") {
+      const stats = this[group];
+      const entities = [...new Set(stats.map((stat) => stat.entity).filter(Boolean))];
+      if (!entities.length || statsHistoryBusy.has(group)) return; // nothing wired / fetch in flight
+      statsHistoryBusy.add(group);
       try {
         const now = Date.now();
-        const windowMs = Math.max(...this.stats.map((stat) => stat.hours)) * 3600 * 1000;
+        const windowMs = Math.max(...stats.map((stat) => stat.hours)) * 3600 * 1000;
         const history = await fetchHistory(entities, new Date(now - windowMs).toISOString());
         const seriesByEntity = {};
         for (const series of history) {
           const entityId = series[0]?.entity_id;
           if (entityId) seriesByEntity[entityId] = series;
         }
-        for (const stat of this.stats) {
+        for (const stat of stats) {
           const series = seriesByEntity[stat.entity];
           if (!series) continue;
           const startMs = now - stat.hours * 3600 * 1000;
@@ -437,7 +457,7 @@ export const useDashboardStore = defineStore("dashboard", {
       } catch {
         // not connected / offline — keep the current series
       } finally {
-        statsHistoryBusy = false;
+        statsHistoryBusy.delete(group);
       }
     },
     /* Move the brightness bar while dragging — visual only, no HA write yet. */
@@ -833,6 +853,7 @@ export const useDashboardStore = defineStore("dashboard", {
         this.fetchMedia(map);
         this.refreshTiles(map);
         this.refreshStats(map);
+        this.refreshUnraid(map);
         this.fetchSceneStates(map);
         this.fetchAlarm(map);
         this.refreshZones(map);
@@ -886,6 +907,10 @@ export const useDashboardStore = defineStore("dashboard", {
       for (const stat of this.stats) {
         if (stat.entity === entityId) this.fetchStat(stat.id, mini);
       }
+      for (const stat of this.unraidStats) {
+        if (stat.entity === entityId) this.fetchStat(stat.id, mini, "unraidStats");
+      }
+      if (unraidEntities.includes(entityId)) this.fetchUnraidState(entityId, mini);
       for (const chip of homeChips) {
         if (chip.domain === "script" && chip.entity === entityId) {
           this.runningScenes[chip.id] = state.state === "on";

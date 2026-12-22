@@ -434,6 +434,22 @@ function validateRooms(spec, filename) {
   });
 }
 
+function validateStat(element, filename, path) {
+  if (element.domain !== "sensor") {
+    fail(filename, `${path}.domain`, "must be sensor for a stat_* element");
+  }
+  validateEntityId(element.entity, filename, `${path}.entity`, "sensor");
+  if ("decimals" in element && (!Number.isInteger(element.decimals) || element.decimals < 0)) {
+    fail(filename, `${path}.decimals`, "must be a non-negative integer");
+  }
+  if (
+    "history_hours" in element &&
+    (!Number.isFinite(element.history_hours) || element.history_hours <= 0)
+  ) {
+    fail(filename, `${path}.history_hours`, "must be a positive number");
+  }
+}
+
 function validateHomeActions(spec, filename) {
   (spec.chips ?? []).forEach((chip, index) => {
     const path = `chips[${index}]`;
@@ -451,19 +467,28 @@ function validateHomeActions(spec, filename) {
       }
       validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
     } else if (element.id.startsWith("stat_")) {
-      if (element.domain !== "sensor") {
-        fail(filename, `${path}.domain`, "must be sensor for a stat_* element");
+      validateStat(element, filename, path);
+    }
+  });
+}
+
+const UNRAID_PREFIX_DOMAINS = { health_: "sensor", disk_: "sensor", service_: "switch" };
+
+function validateUnraid(spec, filename) {
+  (spec.elements ?? []).forEach((element, index) => {
+    const path = `elements[${index}]`;
+    if (element.id.startsWith("stat_")) validateStat(element, filename, path);
+    for (const [prefix, domain] of Object.entries(UNRAID_PREFIX_DOMAINS)) {
+      if (!element.id.startsWith(prefix)) continue;
+      requireNonemptyString(element.name, filename, `${path}.name`);
+      validateEntityId(element.entity, filename, `${path}.entity`, domain);
+    }
+    if (element.id.startsWith("health_")) {
+      if (!Array.isArray(element.ok) || element.ok.length === 0) {
+        fail(filename, `${path}.ok`, "must be a nonempty array");
       }
-      validateEntityId(element.entity, filename, `${path}.entity`, "sensor");
-      if ("decimals" in element && (!Number.isInteger(element.decimals) || element.decimals < 0)) {
-        fail(filename, `${path}.decimals`, "must be a non-negative integer");
-      }
-      if (
-        "history_hours" in element &&
-        (!Number.isFinite(element.history_hours) || element.history_hours <= 0)
-      ) {
-        fail(filename, `${path}.history_hours`, "must be a positive number");
-      }
+      // unquoted YAML numbers would never match Home Assistant's string states
+      element.ok.forEach((state, i) => requireNonemptyString(state, filename, `${path}.ok[${i}]`));
     }
   });
 }
@@ -511,6 +536,7 @@ export function validateHomeAssistantSpec(spec, filename) {
   validateNumericRanges(spec, displayName);
 
   if (displayName === "home.yaml") validateHomeActions(spec, displayName);
+  if (displayName === "unraid.yaml") validateUnraid(spec, displayName);
   if (displayName === "hubs.yaml") validateHubs(spec, displayName);
   if (displayName === "profile.yaml") validateAutomationPolicy(spec, displayName);
   if (displayName === "security.yaml") validateSecurity(spec, displayName);

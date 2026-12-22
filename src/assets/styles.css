@@ -2026,6 +2026,59 @@ textarea.input {
   color: var(--ink-card);
 }
 
+/* ---- unraid --------------------------------------------------------- */
+.disk {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.disk:last-child {
+  border-bottom: 0;
+}
+.disk .nm,
+.disk .pct,
+.service .nm {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-card);
+}
+.disk-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tile-neutral);
+  overflow: hidden;
+}
+.disk-bar > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.disk-bar > .warn {
+  background: var(--danger-fg);
+}
+.services {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.service {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 9px 0;
+  min-width: 0;
+}
+.service > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.service .statusdot {
+  flex-shrink: 0;
+  transform: translateY(-1px);
+}
+
 .pill-status {
   display: flex;
   align-items: center;

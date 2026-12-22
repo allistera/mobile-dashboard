@@ -10,6 +10,7 @@ import { homeChips, homeMediaSources, homeRuntime } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
 import MediaDialog from "../components/MediaDialog.jsx";
 import Avatar from "../components/Avatar.jsx";
+import StatTile from "../components/StatTile.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
 const doorIds = ["zones_front_door", "zones_back_door"];
@@ -195,50 +196,6 @@ export default defineComponent({
         </div>
       );
 
-    // The sparkline behind a quick-stat tile: the history series normalised
-    // into a 100×30 viewBox (preserveAspectRatio=none stretches it to the
-    // tile), with a little headroom/footroom so the line never kisses the
-    // tile edges. Needs at least two points to draw a line.
-    const sparkPoints = (history) => {
-      if (!Array.isArray(history) || history.length < 2) return null;
-      const min = Math.min(...history);
-      const span = Math.max(...history) - min || 1;
-      const stepX = 100 / (history.length - 1);
-      return history
-        .map((v, i) => `${(i * stepX).toFixed(2)},${(27 - ((v - min) / span) * 24).toFixed(2)}`)
-        .join(" ");
-    };
-
-    // Read-only quick-stat tile: icon top-left, big value + unit and the
-    // label stacked in the top-right corner, so the sensor's history line
-    // graph across the bottom of the tile stays clear of the text (the SVG is
-    // hidden from screen readers; the value is the data).
-    const renderStat = (stat) => {
-      const points = sparkPoints(stat.history);
-      return (
-        <div class="tile stat-tile" key={stat.id}>
-          {points && (
-            <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-              <polygon class="area" points={`0,30 ${points} 100,30`} />
-              <polyline class="line" points={points} vector-effect="non-scaling-stroke" />
-            </svg>
-          )}
-          <div class="row-between">
-            <div class="ic on">
-              <Icon name={stat.icon} fill={stat.fill} />
-            </div>
-            <div class="statmeta">
-              <div class="val">
-                {stat.value == null ? "—" : Number(stat.value).toFixed(stat.decimals)}
-                {stat.unit && <span class="unit">{stat.unit}</span>}
-              </div>
-              <div class="name">{stat.name}</div>
-            </div>
-          </div>
-        </div>
-      );
-    };
-
     return () => (
       <section class="screen" id="screen-home">
         <div class="row-between" style="padding-top:4px">
@@ -402,7 +359,11 @@ export default defineComponent({
             <div class="row-between" style="margin-top:2px">
               <span class="section-head">Quick stats</span>
             </div>
-            <div class="tiles">{stats.value.map(renderStat)}</div>
+            <div class="tiles">
+              {stats.value.map((stat) => (
+                <StatTile key={stat.id} stat={stat} />
+              ))}
+            </div>
           </>
         )}
       </section>

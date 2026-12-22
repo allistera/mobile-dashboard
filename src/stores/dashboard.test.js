@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { createPinia, setActivePinia } from "pinia";
 import { getCommandAudit, saveConfig } from "../services/homeAssistant.js";
 import { homeRuntime } from "../data/homeSpec.js";
+import { unraidServices } from "../data/unraidSpec.js";
 import { useDashboardStore } from "./dashboard.js";
 
 function memoryStorage() {
@@ -390,6 +391,21 @@ describe("live push routing", () => {
 
     await store.fetchMedia({ [entity]: { entity_id: entity, state: "idle", attributes: {} } });
     expect(store.mediaArt).toBe("");
+  });
+});
+
+describe("Unraid live updates", () => {
+  it("routes pushes to the stat tiles and the raw page state", async () => {
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    const stat = store.unraidStats[0];
+    const { entity } = unraidServices[0];
+    store.applyStateChange(stat.entity, { state: "37.5", attributes: {} });
+    store.applyStateChange(entity, { state: "off", attributes: {} });
+    await vi.waitFor(() => {
+      expect(stat.value).toBe(37.5);
+      expect(store.unraidStates[entity].state).toBe("off");
+    });
   });
 });
 

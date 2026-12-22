@@ -2,6 +2,7 @@
    YAML so it is the single source of truth (no duplicated config in the store).
    See home-assistant/home.yaml + its README. */
 import homeSpec from "../../home-assistant/home.yaml";
+import { statSpecs } from "./statSpec.js";
 
 /* Map of element id → its full spec object, so views/store can read per-element
    options (display, brightness, …) straight from the YAML. */
@@ -77,25 +78,9 @@ export const homeTiles = (homeSpec.elements ?? [])
     statOff: element.statOff ?? "Off",
   }));
 
-/* The "Quick stats" grid, built from every `stat_*` element in the YAML (in
-   file order). Each stat is a read-only sensor value tile: `name` + `icon` +
-   the entity's numeric value (rounded to `decimals`, suffixed with `unit`),
-   drawn over a line graph of the sensor's last `history_hours` of history.
+/* The "Quick stats" grid, built from every `stat_*` element in the YAML.
    Adding a `stat_*` element to home.yaml is all it takes to add a stat. */
-export const homeStats = (homeSpec.elements ?? [])
-  .filter((element) => element.id.startsWith("stat_"))
-  .map((element) => ({
-    id: element.id,
-    name: element.name ?? element.label ?? element.id,
-    icon: element.icon ?? "monitoring",
-    fill: element.fill !== false,
-    entity: element.entity ?? null,
-    valuePath: element.value ?? "state",
-    unit: element.unit ?? "",
-    decimals: Number.isFinite(element.decimals) ? element.decimals : 0,
-    hours: Number.isFinite(element.history_hours) ? element.history_hours : 24,
-    fallback: Number.isFinite(element.fallback) ? element.fallback : null,
-  }));
+export const homeStats = statSpecs(homeSpec.elements);
 
 /* The scene chip row, straight from the YAML `chips:` list (label + icon are
    shown; domain + entity drive the tap action). Add/remove/reorder chips in

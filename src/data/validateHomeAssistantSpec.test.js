@@ -5,6 +5,7 @@ import profileSpec from "../../home-assistant/profile.yaml";
 import roomDetailSpec from "../../home-assistant/room-detail.yaml";
 import roomsSpec from "../../home-assistant/rooms.yaml";
 import securitySpec from "../../home-assistant/security.yaml";
+import unraidSpec from "../../home-assistant/unraid.yaml";
 import { validateHomeAssistantSpec } from "./validateHomeAssistantSpec.js";
 
 const currentSpecs = [
@@ -14,6 +15,7 @@ const currentSpecs = [
   ["security.yaml", securitySpec],
   ["profile.yaml", profileSpec],
   ["hubs.yaml", hubsSpec],
+  ["unraid.yaml", unraidSpec],
 ];
 
 function expectInvalid(filename, spec, path) {
@@ -35,6 +37,25 @@ describe("Home Assistant YAML validation", () => {
     ["rooms.yaml", { rooms: [{ id: "same" }, { id: "same" }] }, "rooms[1].id"],
   ])("rejects duplicate IDs in %s at the duplicate path", (filename, spec, path) => {
     expectInvalid(filename, spec, path);
+  });
+
+  it("rejects Unraid elements the page could not render", () => {
+    const sensor = "sensor.tower";
+    expectInvalid(
+      "unraid.yaml",
+      { elements: [{ id: "service_app", name: "App", entity: sensor }] },
+      "elements[0].entity",
+    );
+    expectInvalid(
+      "unraid.yaml",
+      { elements: [{ id: "health_alerts", name: "Alerts", entity: sensor, ok: [0] }] },
+      "elements[0].ok[0]",
+    );
+    expectInvalid(
+      "unraid.yaml",
+      { elements: [{ id: "stat_cpu", domain: "switch", entity: sensor }] },
+      "elements[0].domain",
+    );
   });
 
   it("rejects malformed IDs, entity IDs, and fully-qualified services", () => {
