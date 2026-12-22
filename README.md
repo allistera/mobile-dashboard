@@ -41,9 +41,12 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   CPU/memory/temperature/power with history graphs, storage, and a media search box
   (not connected to a search source yet).
 - **Profile** (`/profile`) — opened from the Home avatar; account header and links to
-  Home Assistant hubs, events, automations, and notification settings.
+  Home Assistant hubs, events, automations, notification settings, and integrations.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
   session, with opt-in persistent storage and an explicit disconnect action.
+- **Seerr** (`/integrations/seerr`) — the same verify-then-save form for a Seerr URL and API key,
+  under Integrations in Profile. Seerr sends no CORS headers and rejects preflight requests, so
+  its URL must go through a reverse proxy that answers them for the dashboard's origin.
 - **Events and automations** — live Home Assistant operational views, including automation
   detail and YAML-policy-validated AI-assisted creation.
 - **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant

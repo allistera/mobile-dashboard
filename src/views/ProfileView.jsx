@@ -31,6 +31,11 @@ const sections = [
       { id: "automations", icon: "tune", label: "Automations", to: "/automations" },
     ],
   },
+  {
+    id: "integrations",
+    label: "Integrations",
+    rows: [{ id: "seerr", icon: "movie", label: "Seerr", to: "/integrations/seerr" }],
+  },
 ];
 
 function appearanceIcon(preference) {

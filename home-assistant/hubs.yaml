@@ -6,6 +6,8 @@ description: >-
   users can explicitly keep them on the device and can disconnect at any time.
   The page verifies the exact Home Assistant API response before saving.
 
+# Protocols, timeout and credential storage also apply to the Seerr connection
+# (/integrations/seerr).
 connection:
   allowed_protocols:
     - "https:"
@@ -25,7 +27,7 @@ connection_check:
     endpoint: GET /api/
     expects: 'HTTP 200 with body {"message": "API running."}'
     notes: >-
-      HubsView delegates to the Home Assistant connection module, which permits
+      The form delegates to src/services/connection.js, which permits
       only the protocols above, applies the configured timeout, and verifies
       the JSON message before storing credentials.
 

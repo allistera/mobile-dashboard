@@ -6,78 +6,38 @@
    of design placeholders. */
 
 import { connectionPolicy } from "../data/hubsSpec.js";
+import { browserStorage, createConnection } from "./connection.js";
 import { commandPolicy, securityActiveStates } from "../data/securitySpec.js";
 
-const STORAGE_KEY = "homeAssistant";
 const COMMAND_AUDIT_KEY = "homeAssistantCommandAudit";
 
 export const COMMAND_AUDIT_EVENT = "home-assistant-command-audit";
 
-function browserStorage(name) {
-  try {
-    return globalThis[name] ?? null;
-  } catch {
-    return null;
-  }
-}
+const connection = createConnection({
+  name: "Home Assistant",
+  storageKey: "homeAssistant",
+  probe: {
+    path: "/api/",
+    headers: (token) => ({ Authorization: `Bearer ${token}` }),
+    identify: (body) => body?.message === connectionPolicy.expectedApiMessage,
+  },
+});
 
-function readStoredConfig(storage, persistent) {
-  try {
-    const stored = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
-    const url = normalizeHomeAssistantUrl(stored.url ?? "");
-    const token = (stored.token ?? "").trim();
-    if (!url || !token) return null;
-    return { url, token, persistent };
-  } catch {
-    return null;
-  }
-}
-
-export function normalizeHomeAssistantUrl(value) {
-  const input = String(value ?? "").trim();
-  if (!input) throw new Error("Enter a Home Assistant URL.");
-  let parsed;
-  try {
-    parsed = new URL(input);
-  } catch {
-    throw new Error("Enter a valid Home Assistant URL.");
-  }
-  if (!connectionPolicy.allowedProtocols.includes(parsed.protocol)) {
-    throw new Error("Use an http or https Home Assistant URL.");
-  }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("Use the Home Assistant base URL without credentials, a query, or a fragment.");
-  }
-  return parsed.href.replace(/\/+$/, "");
-}
+export const normalizeHomeAssistantUrl = connection.normalizeUrl;
+export const verifyConnection = connection.verify;
 
 /* Read the saved connection. Returns null when nothing is configured yet, so
    callers can fall back to their default/placeholder value silently. */
-export function getConfig() {
-  return (
-    readStoredConfig(browserStorage("sessionStorage"), false) ??
-    readStoredConfig(browserStorage("localStorage"), true)
-  );
-}
+export const getConfig = connection.get;
 
-export function saveConfig(config, options = {}) {
-  const url = normalizeHomeAssistantUrl(config?.url);
-  const token = String(config?.token ?? "").trim();
-  if (!token) throw new Error("Enter a Home Assistant API token.");
-  const requestedPersistent =
-    options.persist ?? connectionPolicy.defaultCredentialStorage === "persistent";
-  const persist = connectionPolicy.allowPersistentCredentials && requestedPersistent;
-  clearConfig();
-  const storage = browserStorage(persist ? "localStorage" : "sessionStorage");
-  if (!storage) throw new Error("Browser storage is unavailable.");
-  storage.setItem(STORAGE_KEY, JSON.stringify({ url, token }));
-  return { url, token, persistent: persist };
+export function saveConfig(config, options) {
+  const saved = connection.save(config, options);
+  resetStatesCache(); // never serve the previous hub's states
+  return saved;
 }
 
 export function clearConfig() {
-  browserStorage("sessionStorage")?.removeItem(STORAGE_KEY);
-  browserStorage("localStorage")?.removeItem(STORAGE_KEY);
-  // saveConfig runs through here too: never serve the previous hub's states
+  connection.clear();
   resetStatesCache();
 }
 
@@ -168,45 +128,6 @@ export async function executeCommand({ domain, service, data = {}, label, confir
     entry.error = err?.message ?? "Command failed.";
     updateCommandAudit(entry);
     throw err;
-  }
-}
-
-export async function verifyConnection({ url, token }) {
-  const normalizedUrl = normalizeHomeAssistantUrl(url);
-  const normalizedToken = String(token ?? "").trim();
-  if (!normalizedToken) throw new Error("Enter a Home Assistant API token.");
-  if (globalThis.location?.protocol === "https:" && normalizedUrl.startsWith("http://")) {
-    throw new Error("This https site requires an https Home Assistant URL.");
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), connectionPolicy.timeoutMs);
-  try {
-    const response = await fetch(`${normalizedUrl}/api/`, {
-      headers: { Authorization: `Bearer ${normalizedToken}` },
-      signal: controller.signal,
-    });
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("Connection refused — the API token was rejected.");
-    }
-    if (!response.ok) {
-      throw new Error(`Home Assistant responded with status ${response.status}.`);
-    }
-    let body;
-    try {
-      body = await response.json();
-    } catch {
-      throw new Error("The server did not identify itself as Home Assistant.");
-    }
-    if (body?.message !== connectionPolicy.expectedApiMessage) {
-      throw new Error("The server did not identify itself as Home Assistant.");
-    }
-    return { url: normalizedUrl, token: normalizedToken };
-  } catch (err) {
-    if (err?.name === "AbortError") throw new Error("Home Assistant connection timed out.");
-    throw err;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

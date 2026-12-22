@@ -10,6 +10,7 @@ const UnraidView = () => import("../views/UnraidView.jsx");
 const ProfileView = () => import("../views/ProfileView.jsx");
 const RoomDetailView = () => import("../views/RoomDetailView.jsx");
 const HubsView = () => import("../views/HubsView.jsx");
+const SeerrView = () => import("../views/SeerrView.jsx");
 const EventsView = () => import("../views/EventsView.jsx");
 const AutomationsView = () => import("../views/AutomationsView.jsx");
 const AutomationDetailView = () => import("../views/AutomationDetailView.jsx");
@@ -47,6 +48,12 @@ const routes = [
     meta: { section: "rooms", depth: 1, hideNav: true },
   },
   { path: "/hubs", name: "hubs", component: HubsView, meta: { section: "profile", depth: 1 } },
+  {
+    path: "/integrations/seerr",
+    name: "seerr",
+    component: SeerrView,
+    meta: { section: "profile", depth: 1 },
+  },
   {
     path: "/notifications",
     name: "notifications",
