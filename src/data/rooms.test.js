@@ -10,7 +10,6 @@ describe("rooms loader", () => {
     for (const room of rooms) {
       expect(room.id).toBeTruthy();
       expect(room.name).toEqual(expect.any(String));
-      expect(room.on).toEqual(expect.any(Boolean));
       expect(room.photo).toContain("background");
       expect(Array.isArray(room.secondaryLights)).toBe(true);
     }

@@ -32,7 +32,8 @@ elements:
       optimistic with a 6s poll guard, handle parked along the 252° arc. The
       centre number shows the room's temp_sensor (°C); while dragging — or for
       rooms without a temp_sensor — it shows the brightness %. Rooms with no
-      primary_light keep a display-only dial.
+      primary_light keep a display-only dial, and rooms with neither hide it.
+      Drags start on the ring only; the centre scrolls the page.
 
   # --- warmth segmented -------------------------------------------------
   - id: room_color_warmth
@@ -90,7 +91,7 @@ elements:
 
   # --- climate card -----------------------------------------------------
   - id: room_climate_target
-    label: Climate card target ("Target 23°" + big "23°")
+    label: Climate card target (hidden while climate_set_temp in home.yaml is unwired)
     location: ".climate-card"
     domain: climate
     entity: climate.<area>
@@ -98,7 +99,7 @@ elements:
     unit: "°"
 
   - id: room_climate_action
-    label: Climate card label ("HEATING")
+    label: Climate card label (hidden until a status is reported)
     location: ".climate-card .label"
     domain: climate
     entity: climate.<area>

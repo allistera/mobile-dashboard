@@ -11,6 +11,7 @@ import {
   sendRemoteKey,
   supportsFeature,
 } from "../services/mediaPlayer.js";
+import { cssUrl } from "../services/cssUrl.js";
 import { resolveTheme, setTheme } from "../services/theme.js";
 import Icon from "./Icon.jsx";
 
@@ -232,7 +233,7 @@ export default defineComponent({
 
       return (
         <div class="fp">
-          {props.art && <div class="fp-glow" style={{ backgroundImage: `url("${props.art}")` }} />}
+          {props.art && <div class="fp-glow" style={{ backgroundImage: cssUrl(props.art) }} />}
           <header class="fp-top">{button("home", "Close player", () => emit("close"))}</header>
 
           <div class="fp-chip">

@@ -88,9 +88,15 @@ export default defineConfig({
       registerType: "prompt",
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico,woff2}"],
-        // hls.js is lazy-loaded only when a camera stream opens, and streams
-        // need the network anyway — don't make every install pre-download it
-        globIgnores: ["**/hls*.js"],
+        globIgnores: [
+          // hls.js is lazy-loaded only when a camera stream opens, and streams
+          // need the network anyway — don't make every install pre-download it
+          "**/hls*.js",
+          // text fonts for scripts the app's own text never uses; a browser
+          // still fetches one on demand (say, for a track title)
+          "**/*-latin-ext-*.woff2",
+          "**/*-vietnamese-*.woff2",
+        ],
       },
       manifest: {
         name: "Smart Home Dashboard",

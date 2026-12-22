@@ -94,6 +94,55 @@ describe("optimistic command reliability", () => {
     expect(error).toBe("");
   });
 
+  it("restores the last accepted value when several writes in a row fail", async () => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      let value = 50;
+      const writes = [deferred(), deferred()];
+      const run = createOptimisticCommandRunner(() => {});
+      const commands = [80, 20].map((next, index) => {
+        const previous = value;
+        value = next;
+        return run({
+          keys: ["light.kitchen"],
+          execute: () => writes[index].promise,
+          rollback: () => {
+            value = previous;
+          },
+        });
+      });
+      for (const index of order) {
+        writes[index].reject(new Error("offline"));
+        await commands[index];
+      }
+      expect(value).toBe(50);
+    }
+  });
+
+  it("falls back to an earlier write that Home Assistant accepted", async () => {
+    let value = 50;
+    const run = createOptimisticCommandRunner(() => {});
+    value = 80;
+    await run({
+      keys: ["light.kitchen"],
+      execute: async () => [],
+      rollback: () => {
+        value = 50;
+      },
+    });
+    value = 20;
+    await run({
+      keys: ["light.kitchen"],
+      execute: () => Promise.reject(new Error("offline")),
+      rollback: () => {
+        value = 80;
+      },
+    });
+    expect(value).toBe(80);
+  });
+
   it("rolls back only resources that have not received newer intent", async () => {
     const values = { primary: "off", secondary: "off" };
     let error = "";

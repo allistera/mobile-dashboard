@@ -15,5 +15,4 @@ export const statSpecs = (elements) =>
       unit: element.unit ?? "",
       decimals: Number.isFinite(element.decimals) ? element.decimals : 0,
       hours: Number.isFinite(element.history_hours) ? element.history_hours : 24,
-      fallback: Number.isFinite(element.fallback) ? element.fallback : null,
     }));

@@ -97,23 +97,23 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--bg-page);
-  /* keep the dashboard fixed: no double-tap zoom, only scroll/tap gestures */
+  /* no double-tap zoom, which quick taps on controls trigger by accident;
+     pinch zoom stays available for anyone who needs larger text */
   touch-action: manipulation;
 }
 
-/* Material Symbols, self-hosted. The FILL + wght build (1.5 MB, opsz
-   fixed at 24, GRAD 0) stays under the 2 MiB service-worker precache limit;
-   the all-axes build is 5.4 MB. Declared here rather than via the package
-   CSS because that uses font-display: swap, which would flash ligature
-   names ("home") as text. The 300-600 weight range matches what Google
+/* Material Symbols, self-hosted and cut down to the icons the app uses
+   (about 50 kB instead of 1.5 MB): run `npm run icons` after using a new one;
+   a unit test fails until that is done. Declared here rather than via the
+   package CSS because that uses font-display: swap, which would flash
+   ligature names ("home") as text. The 300-600 weight range matches what Google
    Fonts served, so icons inside bold text stay clamped at 600. */
 @font-face {
   font-family: "Material Symbols Rounded";
   font-style: normal;
   font-weight: 300 600;
   font-display: block;
-  src: url("@fontsource-variable/material-symbols-rounded/files/material-symbols-rounded-latin-fill-normal.woff2")
-    format("woff2");
+  src: url("./material-symbols-rounded-subset.woff2") format("woff2");
 }
 
 /* Material Symbols helper */
@@ -654,15 +654,16 @@ a.section-link {
 .playbtn .mi {
   font-size: 22px;
 }
-
-.badge {
-  padding: 7px 12px;
-  border-radius: 11px;
-  background: var(--accent-tint);
-  color: var(--accent-deep);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
+.skipbtn {
+  width: 32px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 /* ---- control tiles grid (home) -------------------------------------- */
@@ -1078,6 +1079,9 @@ a.section-link {
   flex-direction: column;
   gap: 18px;
 }
+.sheet.no-dial {
+  padding-top: 24px;
+}
 
 /* ambient dial */
 .dial {
@@ -1097,6 +1101,15 @@ a.section-link {
   place-items: center;
   box-shadow: 0 18px 40px rgba(120, 60, 150, 0.3);
   position: relative;
+}
+
+/* the draggable part: the coloured ring, up to where the face covers it */
+.dial .ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
 }
 
 /* the arm rotates around the dial centre to park the handle at the current
@@ -1121,6 +1134,7 @@ a.section-link {
 }
 
 .dial .face {
+  position: relative; /* above the ring */
   width: 146px;
   height: 146px;
   border-radius: 999px;
@@ -2208,11 +2222,6 @@ textarea.input {
   font-weight: 700;
   color: var(--ink);
 }
-.profile-head .em {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: -8px;
-}
 
 .prow {
   display: flex;
@@ -2324,6 +2333,12 @@ textarea.input {
   transition:
     border-color 0.16s ease,
     box-shadow 0.16s ease;
+}
+/* iOS zooms the page when a field with smaller text gets the focus */
+@supports (-webkit-touch-callout: none) {
+  .input {
+    font-size: 16px;
+  }
 }
 .input::placeholder {
   color: var(--muted3);
@@ -3008,7 +3023,8 @@ body.dark-mode .tl-rail .line {
   cursor: pointer;
   z-index: 1;
 }
-.media-opener .playbtn {
+.media-opener .playbtn,
+.media-opener .skipbtn {
   position: relative;
   z-index: 2;
 }

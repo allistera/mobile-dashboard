@@ -13,14 +13,17 @@ test("room temperature follows pushes and catches up after a dropped socket", as
     route.fulfill({ json: [{ entity_id, state: temperature, attributes: {} }] }),
   );
   let live;
+  let drop;
   await page.routeWebSocket(/ha\.test/, (ws) => {
     ws.send(JSON.stringify({ type: "auth_required" }));
     ws.onMessage((raw) => {
       const message = JSON.parse(raw);
       if (message.type === "auth") ws.send(JSON.stringify({ type: "auth_ok" }));
-      if (message.type === "subscribe_events") {
+      if (message.type === "subscribe_entities") {
         ws.send(JSON.stringify({ type: "result", id: message.id, success: true }));
-        live = ws;
+        live = (event) => ws.send(JSON.stringify({ type: "event", id: message.id, event }));
+        live({ a: { [entity_id]: { s: temperature, a: {}, lc: Date.now() / 1000 } } });
+        drop = () => ws.close();
       }
     });
   });
@@ -29,17 +32,9 @@ test("room temperature follows pushes and catches up after a dropped socket", as
   const readout = page.locator(".dial .face .val");
   await expect(readout).toHaveText("20°");
   await expect.poll(() => Boolean(live)).toBe(true);
-  live.send(
-    JSON.stringify({
-      type: "event",
-      event: {
-        event_type: "state_changed",
-        data: { entity_id, new_state: { entity_id, state: "21" } },
-      },
-    }),
-  );
+  live({ c: { [entity_id]: { "+": { s: "21", lc: Date.now() / 1000 + 1 } } } });
   await expect(readout).toHaveText("21°");
   temperature = "22";
-  await live.close();
+  await drop();
   await expect(readout).toHaveText("22°");
 });

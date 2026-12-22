@@ -39,7 +39,7 @@ export default defineComponent({
     );
 
     const isRoomActive = (roomObj) => {
-      if (!haStates.value) return roomObj.on;
+      if (!haStates.value) return false; // nothing read yet
       // 1. Check primary light
       if (roomObj.primaryLight && haStates.value[roomObj.primaryLight]?.state === "on") {
         return true;
@@ -74,6 +74,7 @@ export default defineComponent({
         return {
           ...roomObj,
           on: active,
+          // lit rooms get the deep-accent icon; quiet rooms the neutral text colour
           iconColor: active ? "var(--accent-deep)" : "var(--text)",
         };
       });

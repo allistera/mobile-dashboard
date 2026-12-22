@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { computed } from "vue";
 import { saveConfig } from "../services/homeAssistant.js";
+import { createEditGuard } from "../services/editGuard.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import { useRoomLights } from "./useRoomLights.js";
 
@@ -31,7 +32,7 @@ describe("useRoomLights", () => {
       room,
       runOptimisticCommand: createOptimisticCommandRunner((message) => errors.push(message)),
       startDrag: () => true,
-      guardMs: 6000,
+      edits: createEditGuard(),
     });
   });
 
@@ -87,5 +88,32 @@ describe("useRoomLights", () => {
     lights.refreshSecondary({ "light.kitchen_floor_lamp": { state: "off", attributes: {} } });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(lamp.on).toBe(true);
+  });
+
+  it("reads a light again when a reading was ignored after a local edit", async () => {
+    vi.useFakeTimers();
+    try {
+      saveConfig({ url: "https://ha.example", token: "token" });
+      const requested = [];
+      vi.stubGlobal("fetch", async (url) => {
+        requested.push(url);
+        const state = { state: "off", attributes: {} };
+        return new Response(JSON.stringify(url.includes("/states/") ? state : []));
+      });
+      const [lamp] = lights.secLights.value;
+      lights.toggleSecondary(lamp);
+      await vi.advanceTimersByTimeAsync(1000);
+      lights.refreshSecondary({ "light.kitchen_floor_lamp": { state: "off", attributes: {} } });
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(lamp.on).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lamp.on).toBe(false);
+      // only the light in question is read
+      expect(requested.filter((url) => url.includes("/states/"))).toEqual([
+        "https://ha.example/api/states/light.kitchen_floor_lamp",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

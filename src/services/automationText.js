@@ -290,6 +290,13 @@ function dataSummary(data = {}) {
   return bits.join(", ");
 }
 
+/* A numeric trigger's bounds. Given both, HA fires on entering the range. */
+function numericBounds({ above, below }) {
+  if (above != null && below != null) return `goes between ${above} and ${below}`;
+  if (above != null) return `rises above ${above}`;
+  return below != null ? `drops below ${below}` : "changes";
+}
+
 export function describeTrigger(t, nameOf) {
   const kind = t.trigger ?? t.platform;
   const ent = asArray(t.entity_id).map(nameOf).join(", ");
@@ -305,13 +312,7 @@ export function describeTrigger(t, nameOf) {
       return { text };
     }
     case "numeric_state": {
-      const bounds = [
-        t.above != null ? `rises above ${t.above}` : "",
-        t.below != null ? `drops below ${t.below}` : "",
-      ]
-        .filter(Boolean)
-        .join(" or ");
-      let text = `${ent} ${bounds || "changes"}`;
+      let text = `${ent} ${numericBounds(t)}`;
       if (t.for) text += ` for ${duration(t.for)}`;
       return { text };
     }
@@ -392,7 +393,7 @@ export function describeCondition(c, nameOf) {
     case "and":
     case "or":
     case "not": {
-      const labels = { and: "all of:", or: "any of:", not: "none of:" };
+      const labels = { and: "all of", or: "any of", not: "none of" };
       return {
         text: labels[kind],
         children: asArray(c.conditions).map((sub) => describeCondition(sub, nameOf)),
@@ -401,6 +402,16 @@ export function describeCondition(c, nameOf) {
     default:
       return { text: truncate(JSON.stringify(c), 100) };
   }
+}
+
+/* A list of conditions as one phrase, with nested groups spelled out in
+   brackets so none of them is dropped. */
+function conditionPhrase(conditions, nameOf) {
+  const phrase = ({ text, children }) =>
+    children ? `${text} (${children.map(phrase).join("; ")})` : text;
+  return asArray(conditions)
+    .map((condition) => phrase(describeCondition(condition, nameOf)))
+    .join(" and ");
 }
 
 export function describeAction(a, nameOf) {
@@ -435,9 +446,7 @@ export function describeAction(a, nameOf) {
   if (a.condition) return { text: "Only continue if:", children: [describeCondition(a, nameOf)] };
   if (a.choose != null || a.default != null) {
     const children = asArray(a.choose).map((option) => ({
-      text: `If ${asArray(option.conditions)
-        .map((c) => describeCondition(c, nameOf).text)
-        .join(" and ")}:`,
+      text: `If ${conditionPhrase(option.conditions, nameOf)}:`,
       children: asArray(option.sequence).map((step) => describeAction(step, nameOf)),
     }));
     if (a.default) {
@@ -450,9 +459,7 @@ export function describeAction(a, nameOf) {
   }
   if (a.if) {
     const item = {
-      text: `If ${asArray(a.if)
-        .map((c) => describeCondition(c, nameOf).text)
-        .join(" and ")}:`,
+      text: `If ${conditionPhrase(a.if, nameOf)}:`,
       children: asArray(a.then).map((step) => describeAction(step, nameOf)),
     };
     if (a.else) {
@@ -474,9 +481,9 @@ export function describeAction(a, nameOf) {
     const label = r.count
       ? `Repeat ${r.count} times:`
       : r.while
-        ? "Repeat while:"
+        ? `Repeat while ${conditionPhrase(r.while, nameOf)}:`
         : r.until
-          ? "Repeat until:"
+          ? `Repeat until ${conditionPhrase(r.until, nameOf)}:`
           : "Repeat:";
     return {
       text: label,

@@ -20,12 +20,6 @@ const updateSW = registerSW({
   onRegisteredSW: (_url, registration) => scheduleUpdateChecks(registration),
 });
 
-// iOS Safari ignores `user-scalable=no`, so block its pinch-zoom gesture
-// directly. `touch-action: manipulation` (CSS) covers double-tap zoom.
-for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
-  document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-}
-
 // Apply persisted appearance preference (light | dark | system) before mounting
 initTheme();
 

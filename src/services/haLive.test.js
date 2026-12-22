@@ -128,9 +128,10 @@ describe("haLive liveness watchdog", () => {
     const receive = (msg) => socket.onmessage({ data: JSON.stringify(msg) });
     receive({ type: "auth_required" });
     receive({ type: "auth_ok" });
-    const subscribe = sent.find((msg) => msg.type === "subscribe_events");
+    const subscribe = sent.find((msg) => msg.type === "subscribe_entities");
     receive({ type: "result", id: subscribe.id, success: true });
-    return { sent, receive };
+    const push = (event) => receive({ type: "event", id: subscribe.id, event });
+    return { sent, receive, subscribe, push };
   }
 
   it("retries a stalled subscription and ignores events queued by the old socket", async () => {
@@ -147,6 +148,28 @@ describe("haLive liveness watchdog", () => {
     queued({ data: JSON.stringify({ type: "auth_invalid" }) });
     expect(isLive()).toBe(true);
     expect(sockets[1].closed).toBe(false);
+  });
+
+  it("subscribes to the configured entities only and reports changes, not the baseline", async () => {
+    const { onStateChange } = await loadModule();
+    const { liveEntities } = await import("../data/liveEntities.js");
+    const listener = vi.fn();
+    onStateChange(listener);
+    const { subscribe, push } = goLive(sockets[0]);
+    expect(subscribe.entity_ids).toEqual(liveEntities);
+    expect(liveEntities).toEqual(
+      expect.arrayContaining(["alarm_control_panel.alarmo", "binary_sensor.front_door_contact"]),
+    );
+
+    push({ a: { "binary_sensor.front_door_contact": { s: "on", a: { x: 1 }, lc: 1767261600 } } });
+    expect(listener).not.toHaveBeenCalled(); // already open: not news
+    push({ c: { "binary_sensor.front_door_contact": { "+": { s: "off", lc: 1767261601 } } } });
+    expect(listener.mock.calls).toEqual([
+      [
+        "binary_sensor.front_door_contact",
+        expect.objectContaining({ state: "off", attributes: { x: 1 } }),
+      ],
+    ]);
   });
 
   it("stays live while pongs keep arriving", async () => {

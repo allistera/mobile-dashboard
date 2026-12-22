@@ -204,15 +204,15 @@ test("rolls back a failed device command and shows the error banner", async ({ p
   });
 
   await page.goto("/");
-  const livingRoomToggle = page.getByRole("button", { name: "Toggle Living Room" });
-  await expect(livingRoomToggle).toHaveClass(/on/);
+  const livingRoomToggle = page.getByRole("switch", { name: "Toggle Living Room" });
+  await expect(livingRoomToggle).toBeChecked();
 
   await livingRoomToggle.click();
 
   await expect(page.getByRole("alert")).toContainText(
     "Home Assistant returned 503 for /api/services/light/turn_off.",
   );
-  await expect(livingRoomToggle).toHaveClass(/on/);
+  await expect(livingRoomToggle).toBeChecked();
   expect(commandBody).toEqual({ entity_id: "light.living_room_living_room" });
 });
 
@@ -296,7 +296,7 @@ test("shows the Kitchen light as an on/off control even when HA reports brightne
   await page.goto("/");
   const kitchen = page
     .locator(".tile")
-    .filter({ has: page.getByRole("button", { name: "Toggle Kitchen" }) });
+    .filter({ has: page.getByRole("switch", { name: "Toggle Kitchen" }) });
   await expect(kitchen.locator(".stat")).toHaveText("On");
   await expect(kitchen.getByRole("slider")).toHaveCount(0);
 });

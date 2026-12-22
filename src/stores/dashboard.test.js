@@ -167,6 +167,92 @@ describe("optimistic device commands", () => {
   });
 });
 
+describe("before Home Assistant has reported anything", () => {
+  it("claims no readings, alarm state, zone state or media", () => {
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    expect(store.currentTemp).toBeNull();
+    expect(store.setTemp).toBeNull();
+    expect(store.climateAction).toBeNull();
+    expect(store.securityMode).toBeNull();
+    expect(store.securityState).toBeNull();
+    expect(store.mediaTitle).toBe("Nothing playing");
+    expect(store.stats.map((stat) => stat.value)).toEqual(store.stats.map(() => null));
+    expect(new Set(store.zones.map((zone) => zone.status))).toEqual(new Set(["Unknown"]));
+  });
+});
+
+describe("readings ignored just after a local edit", () => {
+  let store;
+  let haState;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal("confirm", () => true);
+    setActivePinia(createPinia());
+    store = useDashboardStore();
+    saveConfig({ url: "https://ha.example", token: "token" });
+    vi.stubGlobal(
+      "fetch",
+      async (url) => new Response(JSON.stringify(url.includes("/states/") ? haState : [])),
+    );
+  });
+  afterEach(async () => {
+    await vi.runOnlyPendingTimersAsync(); // the timeline refresh is shared between stores
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the alarm as armed even when that push arrives right after the tap", async () => {
+    haState = { state: "armed_home", attributes: {} };
+    await store.setSecurityMode("Home");
+    await vi.advanceTimersByTimeAsync(1000);
+    store.applyStateChange("alarm_control_panel.alarmo", haState);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.securityState).toBe("arming");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.securityState).toBe("armed_home");
+  });
+
+  it("catches up with a tile switched elsewhere right after a tap", async () => {
+    haState = { state: "off", attributes: {} };
+    const tile = store.tiles.find((item) => item.domain === "switch");
+    await store.toggleTile(tile.id);
+    await vi.advanceTimersByTimeAsync(3000);
+    store.applyStateChange(tile.entity, haState);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tile.on).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(tile.on).toBe(false);
+  });
+});
+
+describe("brightness writes", () => {
+  it("returns to the real level when two writes in a row fail", async () => {
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    const tile = store.tiles.find((item) => item.brightness);
+    Object.assign(tile, { on: true, pct: 50 });
+    await Promise.all([store.setBrightness(tile.id, 80), store.setBrightness(tile.id, 20)]);
+    expect(tile).toMatchObject({ on: true, pct: 50 });
+  });
+
+  it("restores an abandoned drag without sending anything", () => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    const tile = store.tiles.find((item) => item.brightness);
+    Object.assign(tile, { on: true, pct: 50 });
+    store.previewBrightness(tile.id, 90);
+    store.cancelBrightnessPreview(tile.id);
+    expect(tile).toMatchObject({ on: true, pct: 50 });
+    expect(getCommandAudit()).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("cancelled confirmations", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -385,12 +471,14 @@ describe("live push routing", () => {
     const { homeRuntime } = await import("../data/homeSpec.js");
     const entity = homeRuntime.mediaPlayer.art.entity;
     store.mediaArt = "https://img.example/cover.jpg";
+    store.mediaTitle = "A song";
 
     await store.fetchMedia({ "sensor.unrelated": { state: "1", attributes: {} } });
     expect(store.mediaArt).toBe("https://img.example/cover.jpg");
 
     await store.fetchMedia({ [entity]: { entity_id: entity, state: "idle", attributes: {} } });
     expect(store.mediaArt).toBe("");
+    expect(store.mediaTitle).toBe("Nothing playing");
   });
 });
 

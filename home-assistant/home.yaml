@@ -51,7 +51,6 @@ elements:
     entity: sensor.average_indoor_temperature
     value: state
     unit: "°"
-    fallback: 21
     notes: >-
       Average indoor temperature sensor (HA averages every room's temperature sensor) — the temperature is the entity state (e.g. "20.2"), not a climate attribute. Wired live in src/stores/dashboard.js (fetchCurrentTemp) and rounded for the hero display.
 
@@ -61,12 +60,11 @@ elements:
     domain: input_number
     value: state
     unit: "°"
-    fallback: 23
     min: 15
     max: 25
     step: 0.5
     notes: >-
-      Unwired: the Home Assistant instance has no heating target helper, so the fallback value is shown. Set `entity` to an input_number to re-enable. Bidirectional when wired: src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
+      Unwired: the Home Assistant instance has no heating target helper, so the dial is hidden. Set `entity` to an input_number to show it. Bidirectional when wired: src/stores/dashboard.js (fetchSetTemp); the hero +/- stepper writes back via input_number.set_value (nudgeTemp). The helper bounds the value (min 15, max 25, step 0.5 °C) — the stepper mirrors those instead of hard-coding a clamp.
 
   - id: climate_action
     label: Heating/cooling label ("HEATING")
@@ -74,9 +72,8 @@ elements:
     domain: climate
     value: attributes.hvac_action
     value_fallback: state
-    fallback: heat
     notes: >-
-      Unwired: the Home Assistant instance has no climate entity, so the fallback is shown. hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: the previous entity did NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + HomeView hvacLabels.
+      Unwired: the Home Assistant instance has no climate entity, so the label is hidden. hvac_action is heating | cooling | idle | off — drives the label + icon. NOTE: the previous entity did NOT report hvac_action, so fetchClimateStatus falls back to the hvac mode (entity state: off | heat). Wired in src/stores/dashboard.js + src/services/hvacLabel.js.
 
   # --- running now: media -----------------------------------------------
   - id: media_now_playing_art
@@ -90,23 +87,21 @@ elements:
       entity_picture is a token-signed path on the HA instance; resolveImageUrl prepends the base URL. Rendered as an <img> that covers the fixed 50×50 rounded thumb, falling back to the "art" placeholder swatch when absent.
 
   - id: media_now_playing_title
-    label: Track title ("Golden Hour")
+    label: Track title ("Nothing playing" when idle)
     location: running-now list · first ".listrow" ".t"
     domain: media_player
     entity: media_player.living_room_apple_tv
     value: attributes.media_title
-    fallback: Golden Hour
     display: true
     notes: >-
-      Wired via fetchMedia. media_title is absent when nothing is playing, in which case the row keeps its last/placeholder title. Long titles marquee-scroll (useMarquee) when they overflow.
+      Wired via fetchMedia. media_title is absent when nothing is playing, in which case the row says "Nothing playing". Long titles marquee-scroll (useMarquee) when they overflow.
 
   - id: media_now_playing_source
-    label: Source/speaker label ("Kitchen speakers")
+    label: Source/speaker label
     location: running-now list · first ".listrow" ".s"
     domain: media_player
     entity: media_player.living_room_apple_tv
     value: attributes.friendly_name
-    fallback: Kitchen speakers
     display: true
     notes: friendly_name of this entity is "Apple TV".
 
@@ -116,31 +111,12 @@ elements:
     domain: media_player
     entity: media_player.living_room_apple_tv
     value: state
-    fallback: playing
     display: true
     # Sources offered in the full-screen player's Actions sheet, in this
     # order (names as the player's source_list spells them). Omit to list all.
     sources: [BBC iPlayer, Infuse, Music, YouTube]
     notes: >-
-      state is playing | paused | idle — picks pause vs play_arrow icon. Bidirectional: the play button calls media_player.media_play_pause (toggleMediaPlayer). display:false hides the whole transport block (the decorative skip_previous/skip_next icons go with it).
-
-  # --- running now: front door activity ---------------------------------
-  - id: front_door_lock_state
-    label: Door status ("Locked") + "Secured" badge
-    location: running-now list · second ".listrow"
-    domain: lock
-    value: state
-    display: false
-    notes: >-
-      Unwired: the Home Assistant instance has no front door lock. state is locked | unlocked. display controls the "Locked" text and the "Secured" badge.
-
-  - id: front_door_last_changed
-    label: Relative time ("2m ago")
-    location: running-now list · second ".listrow" ".s"
-    domain: lock
-    value: derived
-    derive: now() - entity.last_changed, formatted as a relative duration.
-    display: false
+      state is playing | paused | idle — picks pause vs play_arrow icon. Bidirectional: the play button calls media_player.media_play_pause (toggleMediaPlayer). display:false hides the whole transport block (the previous/next track buttons go with it).
 
   # --- quick controls tiles ---------------------------------------------
   # The "Quick controls" grid is built entirely from the `tile_*` elements below
@@ -223,9 +199,9 @@ elements:
   #
   # Render fields: `name` (display label), `icon` (Material Symbol), `entity`
   # (a sensor entity), `unit` (suffix shown after the value), optional
-  # `decimals` (default 0) to round the display value, optional
-  # `history_hours` (default 24) for the graph window, and optional
-  # `fallback` shown while Home Assistant is disconnected.
+  # `decimals` (default 0) to round the display value, and optional
+  # `history_hours` (default 24) for the graph window. A stat shows "—" until
+  # Home Assistant reports a value.
   - id: stat_internet_speed
     label: Internet download speed stat (line graph background)
     location: quick stats grid · "Internet Speed"
@@ -236,7 +212,6 @@ elements:
     value: state
     unit: Mbps
     decimals: 0
-    fallback: 118
 
   - id: stat_average_heating
     label: Average heating stat (line graph background)
@@ -248,7 +223,6 @@ elements:
     value: state
     unit: "°C"
     decimals: 1
-    fallback: 19
 
   - id: stat_disk_app_usage
     label: UnRAID Disk Usage stat (line graph background)
@@ -260,7 +234,6 @@ elements:
     value: state
     unit: "%"
     decimals: 0
-    fallback: 55
 
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:

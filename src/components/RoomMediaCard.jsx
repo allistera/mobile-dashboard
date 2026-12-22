@@ -12,7 +12,7 @@ export default defineComponent({
     title: { type: String, default: "Nothing playing" },
     source: { type: String, default: "" },
     art: { type: String, default: "" },
-    playing: { type: Boolean, default: false },
+    state: { type: String, default: "unknown" }, // the player's raw state
     entityId: { type: String, default: "" }, // the room's media_player
     sources: { type: Array, default: () => [] }, // rooms.yaml media_sources
     details: { type: Object, default: () => ({}) }, // the player's attributes
@@ -34,7 +34,7 @@ export default defineComponent({
           entityId={props.entityId}
           sources={props.sources}
           details={props.details}
-          state={props.playing ? "playing" : "paused"}
+          state={props.state}
           title={props.title}
           art={props.art}
           source={props.source}
@@ -55,7 +55,7 @@ export default defineComponent({
             aria-label="Play or pause"
             onClick={() => emit("toggle")}
           >
-            <Icon name={props.playing ? "pause" : "play_arrow"} fill />
+            <Icon name={props.state === "playing" ? "pause" : "play_arrow"} fill />
           </button>
         </div>
       </div>

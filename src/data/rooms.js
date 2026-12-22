@@ -67,13 +67,11 @@ function heroFallback(hue) {
 }
 
 export const rooms = (roomsSpec.rooms ?? []).map((room) => {
-  const on = room.active === true;
   return {
     id: room.id,
     name: room.label ?? room.id,
     floor: room.floor ?? null,
     icon: room.icon ?? "home_rooms",
-    on, // design-fallback seed; RoomsView derives the live value from HA states
     // the grid card swatch shows the same scene the detail hero uses
     photo: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
     hero: heroScenes[room.id] ?? heroFallback(room.hue ?? 0),
@@ -87,8 +85,6 @@ export const rooms = (roomsSpec.rooms ?? []).map((room) => {
     climate: room.climate ?? null,
     presenceSensor: room.presence_sensor ?? null,
     sceneSelect: room.scene_select ?? null, // Hue scene select backing the Moods
-    // lit rooms get the deep-accent icon; quiet rooms use the neutral text colour
-    iconColor: on ? "var(--accent-deep)" : "var(--text)",
   };
 });
 

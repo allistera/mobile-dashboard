@@ -1,8 +1,13 @@
-import { defineComponent, ref } from "vue";
+import { defineComponent, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.jsx";
 import Avatar from "../components/Avatar.jsx";
-import { fetchStatesMap, statesRefreshFailing } from "../services/homeAssistant.js";
+import {
+  fetchStatesMap,
+  fetchUserName,
+  getConfig,
+  statesRefreshFailing,
+} from "../services/homeAssistant.js";
 import { isLive } from "../services/haLive.js";
 import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { getStoredTheme, resolveTheme, setTheme } from "../services/theme.js";
@@ -76,6 +81,13 @@ export default defineComponent({
       }
     };
     usePollWhileVisible(checkConnection, 10000);
+
+    // The signed-in Home Assistant user's name, so no personal details ship in
+    // the (public) app itself.
+    const userName = ref("");
+    onMounted(async () => {
+      if (getConfig()) userName.value = await fetchUserName().catch(() => "");
+    });
 
     const renderRow = (row) => {
       if (row.id === "appearance") {
@@ -157,10 +169,7 @@ export default defineComponent({
       <section class="screen" id="screen-profile" style="gap:20px">
         <div class="profile-head">
           <Avatar />
-          <div style="text-align:center;display:flex;flex-direction:column;gap:10px">
-            <div class="nm">Allister Antosik</div>
-            <div class="em">allistera@gmail.com</div>
-          </div>
+          <div class="nm">{userName.value || "Settings"}</div>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:18px;margin-top:6px">

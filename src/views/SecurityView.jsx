@@ -13,13 +13,7 @@ import Icon from "../components/Icon.jsx";
 
 const modes = Object.keys(securityAlarm.modes);
 
-/* Design placeholder rows, shown only until real HA history arrives. */
-const fallbackActivity = [
-  { id: "a", node: "accent", title: "Front door locked", sub: "2 min ago · auto-lock" },
-  { id: "b", node: "warn", title: "Motion detected · Driveway", sub: "18 min ago · clip saved" },
-  { id: "c", node: "warn", title: "Garage door opened", sub: "1 hr ago · manual" },
-  { id: "d", node: "accent", title: "Away mode armed", sub: "3 hr ago · by Allister" },
-];
+const STATUS_UNKNOWN = "STATUS UNKNOWN";
 
 export default defineComponent({
   name: "SecurityView",
@@ -74,8 +68,13 @@ export default defineComponent({
       if (store.securityState === securityAlarm.triggeredState) return "ALARM TRIGGERED";
       if (store.securityState === "arming" || store.securityState === "pending")
         return "SYSTEM ARMING";
-      return store.securityMode === "Off" ? "SYSTEM DISARMED" : "SYSTEM ARMED";
+      if (store.securityState === securityAlarm.modes.Off?.state) return "SYSTEM DISARMED";
+      return securityAlarm.armedStates.includes(store.securityState)
+        ? "SYSTEM ARMED"
+        : STATUS_UNKNOWN; // not read yet, or the alarm panel is unavailable
     });
+
+    const statusKnown = computed(() => eyebrow.value !== STATUS_UNKNOWN);
 
     return () => (
       <section class="screen" id="screen-security" style="gap:18px">
@@ -108,13 +107,16 @@ export default defineComponent({
               </div>
               <div>
                 <div class="eyebrow2">{eyebrow.value}</div>
-                <div class="mode">{store.securityMode} mode</div>
+                <div class="mode">
+                  {store.securityMode ? <>{store.securityMode} mode</> : "Alarm"}
+                </div>
               </div>
             </div>
-            <div class="pulse"></div>
+            {statusKnown.value && <div class="pulse"></div>}
           </div>
           <div class="desc">
-            Protecting {store.zones.length} zones · {liveCameraCount.value} cameras live
+            {statusKnown.value && "Protecting "}
+            {store.zones.length} zones · {liveCameraCount.value} cameras live
           </div>
           <div class="armseg">
             {modes.map((mode) => (
@@ -148,9 +150,8 @@ export default defineComponent({
                 }
               >
                 <div class="scrim"></div>
-                {/* wired cameras earn the badge by streaming/recording;
-                    placeholder tiles keep it as part of the design */}
-                {(cam.live || !cam.entity) && (
+                {/* earned by streaming/recording */}
+                {cam.live && (
                   <div class="live">
                     <span class="ld"></span>
                     <span class="lt">LIVE</span>
@@ -188,7 +189,7 @@ export default defineComponent({
                   <Icon name={zone.icon} fill={zone.fill} />
                 </div>
                 <div class="nm">{zone.name}</div>
-                <div class={["pill-status", zone.open ? "warn" : "ok"]}>
+                <div class={["pill-status", zone.open ? "warn" : zone.known ? "ok" : "idle"]}>
                   <span class="pd"></span>
                   {zone.status}
                 </div>
@@ -203,23 +204,16 @@ export default defineComponent({
             <span class="section-head">Recent activity</span>
           </div>
           <div class="timeline">
-            {(store.activity.length
-              ? store.activity.map((item) => ({
-                  id: item.id,
-                  node: item.warn ? "warn" : "accent",
-                  title: item.title,
-                  sub: formatRelativeTime(item.when),
-                }))
-              : fallbackActivity
-            ).map((item, index, items) => (
+            {store.activity.length === 0 && <div class="subtle">No activity to show</div>}
+            {store.activity.map((item, index, items) => (
               <div class="tl-item" key={item.id}>
                 <div class="tl-rail">
-                  <div class={["node", item.node]}></div>
+                  <div class={["node", item.warn ? "warn" : "accent"]}></div>
                   {index < items.length - 1 && <div class="line"></div>}
                 </div>
                 <div class="tl-body">
                   <div class="t">{item.title}</div>
-                  <div class="s">{item.sub}</div>
+                  <div class="s">{formatRelativeTime(item.when)}</div>
                 </div>
               </div>
             ))}

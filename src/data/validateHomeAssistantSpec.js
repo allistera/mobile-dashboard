@@ -260,8 +260,6 @@ function validateSecurity(spec, filename) {
   if (!isObject(alarm.modes) || Object.keys(alarm.modes).length === 0) {
     fail(filename, "alarm.modes", "must be a nonempty object");
   }
-  if (!(alarm.initial_mode in alarm.modes))
-    fail(filename, "alarm.initial_mode", "must name a configured mode");
   const expectedServices = {
     disarmed: "alarm_disarm",
     armed_home: "alarm_arm_home",
@@ -286,9 +284,6 @@ function validateSecurity(spec, filename) {
     }
     requireNonemptyString(config.confirm, filename, `${path}.confirm`);
   }
-  if (alarm.modes[alarm.initial_mode].state !== alarm.initial_state) {
-    fail(filename, "alarm.initial_state", "must match the configured initial_mode state");
-  }
   const armedStates = alarm.armed_states;
   if (!Array.isArray(armedStates) || armedStates.length === 0) {
     fail(filename, "alarm.armed_states", "must be a nonempty array");
@@ -304,7 +299,6 @@ function validateSecurity(spec, filename) {
     seenArmedStates.add(state);
   });
   for (const requiredState of [
-    alarm.initial_state,
     alarm.triggered_state,
     ...Object.values(alarm.modes)
       .map((mode) => mode.state)

@@ -8,8 +8,6 @@ description: >-
 # `element: alarm_state`, so the entity id remains declared only once below.
 alarm:
   element: alarm_state
-  initial_mode: Away
-  initial_state: armed_away
   triggered_state: triggered
   # States treated as protected for zone-alert rules. Keep this explicit so
   # unavailable/unknown states never count as armed by accident.
@@ -52,23 +50,14 @@ active_states:
   - occupied
 
 # Actions shown over each camera's live viewer. Add/remove actions here; the
-# Vue view contains no camera-specific entity ids.
-camera_actions:
-  cameras_front_door:
-    - entity: light.downstairs_hallway_downstairs_hallway_light
-      name: Porch Light
-      icon: lightbulb
-      domain: light
-  cameras_front_garden:
-    - entity: light.downstairs_hallway_downstairs_hallway_light
-      name: Driveway Light
-      icon: lightbulb
-      domain: light
-  cameras_back_garden:
-    - entity: light.living_room_living_room
-      name: Garden Light
-      icon: lightbulb
-      domain: light
+# Vue view contains no camera-specific entity ids. None are configured: Home
+# Assistant has no outdoor light or door lock to control from a camera. Example:
+#   cameras_front_door:
+#     - entity: light.porch
+#       name: Porch Light
+#       icon: lightbulb
+#       domain: light # light | lock
+camera_actions: {}
 
 # Home Assistant can deliver these while the PWA is closed. Set notify_service
 # to a real HA notify service, then sync the automations from Notifications.
@@ -85,7 +74,7 @@ elements:
     entity: alarm_control_panel.alarmo
     value: state
     notes: >-
-      state is disarmed | armed_home | armed_away | armed_night | arming | pending | triggered. Maps to the Off/Home/Away/Night segmented control and the "SYSTEM ARMED" eyebrow. Wired live in src/stores/dashboard.js (fetchAlarm); the eyebrow derives from the raw state in SecurityView (triggered/arming/disarmed/armed).
+      state is disarmed | armed_home | armed_away | armed_night | arming | pending | triggered. Maps to the Off/Home/Away/Night segmented control and the "SYSTEM ARMED" eyebrow. Wired live in src/stores/dashboard.js (fetchAlarm); the eyebrow derives from the raw state in SecurityView (triggered/arming/disarmed/armed, or unknown until Home Assistant reports it).
 
   - id: alarm_mode_segment
     label: Armed-mode segmented control (Off / Home / Away / Night)
@@ -191,7 +180,7 @@ elements:
     derive: >-
       Last-day state changes for the alarm panel + every zones_* sensor (entity list derives from this file, so new zones appear automatically). Titles use the zone label + statOn/statOff ("Front Door open", "Hallway Motion detected"); alarm events read "Home mode armed" / "Alarm disarmed" / "Alarm triggered". Newest first, 6 max, latest event per zone/alarm only (busy motion sensors log hundreds of flips a day); open/triggered events get the warn node.
     notes: >-
-      Wired live in src/stores/dashboard.js (fetchActivity) via fetchHistory in the HA service (logbook REST only filters one entity, history accepts a comma-separated list). Event history, not a single entity state; design placeholder rows show until real data arrives.
+      Wired live in src/stores/dashboard.js (fetchActivity) via fetchHistory in the HA service (logbook REST only filters one entity, history accepts a comma-separated list). Event history, not a single entity state; the section says so when there is nothing to show.
 
 # Local / static design content — NOT Home Assistant state:
 not_state_backed:

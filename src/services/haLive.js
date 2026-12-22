@@ -1,13 +1,15 @@
 /* Live state push from Home Assistant over its WebSocket API.
 
-   One persistent connection subscribes to state_changed events and fans them
-   out to registered handlers, so lights flipped from a wall switch (or any
+   One persistent connection subscribes to the entities the screens show (see
+   data/liveEntities.js) and fans their changes out to registered handlers, so lights flipped from a wall switch (or any
    other app) update here in real time instead of waiting for the next 30s
    REST poll. The polling in the views stays as the initial load + fallback
    (slowed to a reconciliation pass while the socket is live) —
    this module fails silently and keeps retrying, matching the app's
    "unreachable HA never breaks the UI" rule. */
 
+import { liveEntities } from "../data/liveEntities.js";
+import { applyCompressedEvent } from "./compressedStates.js";
 import { expireStatesSnapshot, getConfig, recordLiveState } from "./homeAssistant.js";
 
 const RECONNECT_MIN_MS = 1000;
@@ -70,9 +72,8 @@ function start() {
   if (document.visibilityState !== "hidden") connect();
 }
 
-/* Foreground-gate the stream. Home Assistant pushes every state_changed event,
-   so holding the socket (and its 30s pings) open while the app is backgrounded
-   is work nobody is watching. Drop it when hidden; on return, reconnect from
+/* Foreground-gate the stream. Holding the socket (its updates and 30s pings) open
+   while the app is backgrounded is work nobody is watching. Drop it when hidden; on return, reconnect from
    scratch — the onLiveConnect handlers do a full refresh to catch the gap. */
 function handleVisibility() {
   if (!started) return;
@@ -130,6 +131,7 @@ function connect() {
   const ws = socket;
   nextId = 1;
   let subscribeId = null;
+  let states = null; // entity id → state object; null until the first event
 
   // The ping watchdog only starts once the subscription succeeds.
   handshakeTimer = setTimeout(scheduleReconnect, 15000);
@@ -153,7 +155,7 @@ function connect() {
     } else if (msg.type === "auth_ok") {
       subscribeId = nextId++;
       ws.send(
-        JSON.stringify({ id: subscribeId, type: "subscribe_events", event_type: "state_changed" }),
+        JSON.stringify({ id: subscribeId, type: "subscribe_entities", entity_ids: liveEntities }),
       );
     } else if (msg.type === "result" && msg.id === subscribeId) {
       if (!msg.success) return scheduleReconnect();
@@ -173,11 +175,17 @@ function connect() {
         }
       }, PING_MS);
       for (const handler of connectHandlers) handler();
-    } else if (msg.type === "event" && msg.event?.event_type === "state_changed") {
-      const { entity_id: entityId, new_state: newState } = msg.event.data ?? {};
-      if (!entityId || !newState) return; // removed entities aren't interesting here
-      recordLiveState(entityId, newState);
-      for (const handler of stateHandlers) handler(entityId, newState);
+    } else if (msg.type === "event" && msg.id === subscribeId) {
+      // The first event is where everything stands now, not something that
+      // just happened: it refreshes the snapshot but mustn't raise alerts.
+      const isBaseline = states === null;
+      states ??= new Map();
+      for (const entityId of applyCompressedEvent(states, msg.event)) {
+        const state = states.get(entityId);
+        recordLiveState(entityId, state);
+        if (isBaseline) continue;
+        for (const handler of stateHandlers) handler(entityId, state);
+      }
     }
   };
 }
