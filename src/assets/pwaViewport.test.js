@@ -14,6 +14,12 @@ describe("installed PWA viewport sizing", () => {
     expect(stylesheet).toMatch(/height:\s*var\(--app-shell-height\)/);
   });
 
+  it("leaves pinch zoom available", () => {
+    const page = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    expect(page).not.toMatch(/user-scalable|maximum-scale/);
+    expect(appEntrypoint).not.toMatch(/gesturestart/);
+  });
+
   it("offers new deploys through a prompt instead of reloading mid-task", () => {
     expect(viteConfig).toMatch(/registerType:\s*"prompt"/);
     expect(viteConfig).not.toMatch(/injectRegister\s*:/);
