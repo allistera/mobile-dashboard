@@ -13,6 +13,9 @@ This project uses [Vite+](https://viteplus.dev/) as its unified toolchain. `vp` 
 - `vp check` — format + lint + type-check; exactly what CI runs. `vp check --fix` to apply.
 - A pre-commit hook (`.vite-hooks/`, from the `staged:` block in `vite.config.js`) runs
   `vp check --fix` on staged files — commits auto-format.
+- Icons are Material Symbols names. The app ships only the ones it uses
+  (`src/assets/material-symbols-rounded-subset.woff2`); run `npm run icons` after using a new one
+  and commit the result (a unit test fails otherwise).
 - All lint/format config lives in `vite.config.js` (no rc files).
   `typescript/no-floating-promises` is deliberately **off**: store fetch/refresh actions are
   fire-and-forget and handle their own errors — do not add `void`/`await` at call sites.
