@@ -1,8 +1,9 @@
-import { defineComponent, ref } from "vue";
+import { computed, defineComponent, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { useEscape } from "../composables/useEscape.js";
 import { usePollWhileVisible } from "../composables/usePollWhileVisible.js";
+import { createEditGuard } from "../services/editGuard.js";
 import { executeCommand, fetchStatesMap, wsCommands } from "../services/homeAssistant.js";
 import { formatRelativeTime } from "../services/automationText.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
@@ -10,14 +11,14 @@ import Icon from "../components/Icon.jsx";
 
 const NBSP = " "; // non-breaking space; reserves the eyebrow line height
 const POLL_MS = 30000; // automations change rarely; refresh keeps last-run fresh
-const GUARD_MS = 6000; // ignore polled state briefly after a local toggle
-const toggledAt = {}; // entity_id → timestamp of the last local toggle
 
 export default defineComponent({
   name: "AutomationsView",
   setup() {
     const router = useRouter();
     const store = useDashboardStore();
+    const edits = createEditGuard();
+    onBeforeUnmount(() => edits.dispose());
     const runOptimisticCommand = createOptimisticCommandRunner((message) => {
       store.lastCommandError = message;
     });
@@ -73,11 +74,10 @@ export default defineComponent({
             };
           })
           .sort((a, b) => a.name.localeCompare(b.name));
-        const now = Date.now();
+        const currentById = new Map(automations.value.map((a) => [a.id, a]));
         automations.value = list.map((item) => {
-          const guarded = now - (toggledAt[item.id] ?? 0) < GUARD_MS;
-          const current = automations.value.find((a) => a.id === item.id);
-          return guarded && current ? { ...item, on: current.on } : item;
+          const current = currentById.get(item.id);
+          return edits.blocks(item.id, refresh) && current ? { ...item, on: current.on } : item;
         });
         error.value = "";
       } catch (err) {
@@ -97,7 +97,7 @@ export default defineComponent({
     // Bucket the automations by category name (A→Z); anything without a
     // category lands in "Other" — or one unlabelled group when no categories
     // exist at all.
-    const grouped = () => {
+    const grouped = computed(() => {
       const buckets = new Map();
       for (const item of automations.value) {
         const category = categoryOf.value[item.id] ?? "Other";
@@ -110,13 +110,13 @@ export default defineComponent({
       return [...buckets.entries()]
         .sort(([a], [b]) => (a === "Other") - (b === "Other") || a.localeCompare(b))
         .map(([label, items]) => ({ label, items }));
-    };
+    });
 
     /* Flip an automation on/off optimistically, then tell HA. */
     const toggle = (item) => {
       const previous = item.on;
       item.on = !item.on;
-      toggledAt[item.id] = Date.now();
+      edits.touch(item.id);
       const enabled = item.on;
       runOptimisticCommand({
         keys: [item.id],
@@ -173,7 +173,7 @@ export default defineComponent({
           <p class="subtle">No automations found.</p>
         )}
 
-        {grouped().map((group) => (
+        {grouped.value.map((group) => (
           <div class="group" key={group.label} style="margin-bottom:2px">
             <div class="ghead">
               <span class="gt">{group.label}</span>

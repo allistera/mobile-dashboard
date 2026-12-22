@@ -38,11 +38,18 @@ export function resolveTheme(preference = getStoredTheme()) {
   return theme;
 }
 
+const THEME_COLORS = {
+  light: "#fffdfa",
+  dark: "#141923",
+};
+
 export function applyResolvedTheme(resolved) {
   if (!globalThis.document) return resolved;
   const mode = resolved === "dark" ? "dark" : "light";
   document.body.classList.toggle("dark-mode", mode === "dark");
   document.body.classList.toggle("light-mode", mode === "light");
+  const meta = document.querySelector?.('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_COLORS[mode]);
   return mode;
 }
 

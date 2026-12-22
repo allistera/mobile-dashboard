@@ -84,6 +84,7 @@ export const securityZones = (securitySpec.elements ?? [])
     icon: element.icon ?? "sensors",
     fill: element.fill !== false, // filled icon variant unless explicitly disabled
     separator: element.separator === true, // bold group divider above this zone
+    homeWarning: element.home_warning === true, // show alert banner on Home when open
     statOn: element.statOn ?? "Open",
     statOff: element.statOff ?? "Closed",
     activeStates: [...(element.active_states ?? securityActiveStates)],

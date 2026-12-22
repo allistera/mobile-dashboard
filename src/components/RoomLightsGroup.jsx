@@ -53,6 +53,10 @@ export default defineComponent({
                             <button
                               type="button"
                               class="color-badge"
+                              aria-label={`Choose ${light.name} colour`}
+                              aria-expanded={
+                                activeColorPicker.value === light.entity ? "true" : "false"
+                              }
                               style={{
                                 background: light.hsColor
                                   ? `hsl(${light.hsColor[0]}, ${light.hsColor[1]}%, 60%)`

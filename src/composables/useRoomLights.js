@@ -128,7 +128,8 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, edits }) 
 
   const setPresetColor = (light, hs) => {
     const previous = light.hsColor ? [...light.hsColor] : null;
-    light.hsColor = hs;
+    const nextColor = [...hs];
+    light.hsColor = nextColor;
     edits.touch(light.entity);
     runOptimisticCommand({
       keys: [light.entity],
@@ -136,7 +137,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, edits }) 
         executeCommand({
           domain: "light",
           service: "turn_on",
-          data: { entity_id: light.entity, hs_color: hs },
+          data: { entity_id: light.entity, hs_color: nextColor },
           label: `Set ${light.name} colour`,
         }),
       rollback: () => {

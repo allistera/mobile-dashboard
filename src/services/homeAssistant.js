@@ -70,11 +70,6 @@ function publishCommandAudit(entries) {
   }
 }
 
-function updateCommandAudit(entry) {
-  const entries = getCommandAudit().filter((item) => item.id !== entry.id);
-  publishCommandAudit([entry, ...entries]);
-}
-
 export function clearCommandAudit() {
   browserStorage("localStorage")?.removeItem(COMMAND_AUDIT_KEY);
   browserStorage("sessionStorage")?.removeItem(COMMAND_AUDIT_KEY);
@@ -101,7 +96,12 @@ export async function executeCommand({ domain, service, data = {}, label, confir
     status: "requested",
     error: "",
   };
-  updateCommandAudit(entry);
+  let entries = getCommandAudit().filter((item) => item.id !== entry.id);
+  const saveEntry = () => {
+    entries = [entry, ...entries.filter((item) => item.id !== entry.id)];
+    publishCommandAudit(entries);
+  };
+  saveEntry();
 
   if (confirmation) {
     const accepted =
@@ -109,24 +109,24 @@ export async function executeCommand({ domain, service, data = {}, label, confir
     if (!accepted) {
       entry.completedAt = new Date().toISOString();
       entry.status = "cancelled";
-      updateCommandAudit(entry);
+      saveEntry();
       return { cancelled: true };
     }
     entry.confirmed = true;
-    updateCommandAudit(entry);
+    saveEntry();
   }
 
   try {
     const result = await callService(domain, service, data);
     entry.completedAt = new Date().toISOString();
     entry.status = "succeeded";
-    updateCommandAudit(entry);
+    saveEntry();
     return result;
   } catch (err) {
     entry.completedAt = new Date().toISOString();
     entry.status = "failed";
     entry.error = err?.message ?? "Command failed.";
-    updateCommandAudit(entry);
+    saveEntry();
     throw err;
   }
 }
@@ -161,7 +161,7 @@ async function haFetch(path, options = {}) {
 /* Fetch a single entity's state object from the REST API.
    GET /api/states/<entity_id> → { state, attributes, last_changed, ... }. */
 export function fetchState(entityId) {
-  return haFetch(`/api/states/${entityId}`);
+  return haFetch(`/api/states/${encodeURIComponent(entityId)}`);
 }
 
 /* Call a Home Assistant service to change device state.
@@ -210,6 +210,10 @@ export function statesRefreshFailing() {
 // Keep the newer value in both cases, without extending the snapshot's lifetime.
 export function recordLiveState(entityId, state) {
   if (statesCache) statesCache.map[entityId] = state;
+}
+
+export function removeLiveState(entityId) {
+  if (statesCache) delete statesCache.map[entityId];
 }
 
 export function expireStatesSnapshot() {
@@ -364,7 +368,7 @@ export async function fetchUserName() {
    GET /api/logbook/<start> → [{ when, name, message, entity_id, state,
    domain, … }]. */
 export function fetchLogbook(startIso) {
-  return haFetch(`/api/logbook/${startIso}`);
+  return haFetch(`/api/logbook/${encodeURIComponent(startIso)}`);
 }
 
 /* Fetch recent state changes for a set of entities.

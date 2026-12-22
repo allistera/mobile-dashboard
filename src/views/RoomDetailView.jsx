@@ -188,6 +188,24 @@ export default defineComponent({
       });
     };
 
+    const onDialKey = (event) => {
+      if (!room.value.primaryLight) return;
+      const base = dialPct.value ?? 0;
+      const targets = {
+        ArrowUp: base + 5,
+        ArrowRight: base + 5,
+        ArrowDown: base - 5,
+        ArrowLeft: base - 5,
+        Home: 0,
+        End: 100,
+      };
+      if (!(event.key in targets)) return;
+      event.preventDefault();
+      dialPreviewPct = dialPct.value;
+      dialPct.value = Math.min(100, Math.max(0, targets[event.key]));
+      commitDial();
+    };
+
     // Centre readout: the room temperature by default; brightness while
     // dragging (live feedback) or when the room has no temperature sensor.
     const showTemp = computed(() => !dragging.value && roomTemp.value != null);
@@ -373,7 +391,20 @@ export default defineComponent({
                 face covers the ring's middle, so touching it changes nothing */}
             {hasDial && (
               <div class="dial" ref={dialEl}>
-                {room.value.primaryLight && <div class="ring" onPointerdown={onDialDown}></div>}
+                {room.value.primaryLight && (
+                  <div
+                    class="ring"
+                    role="slider"
+                    tabindex="0"
+                    aria-label={`${room.value.name} brightness`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={dialPct.value ?? undefined}
+                    aria-valuetext={dialPct.value === null ? "Unknown" : `${dialPct.value}%`}
+                    onPointerdown={onDialDown}
+                    onKeydown={onDialKey}
+                  ></div>
+                )}
                 {dialPct.value !== null && (
                   <div class="handle-arm" style={`transform:rotate(${handleAngle.value}deg)`}>
                     <div class="handle"></div>

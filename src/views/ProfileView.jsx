@@ -146,6 +146,8 @@ export default defineComponent({
           <div class="lbl">{row.label}</div>
           {row.id === "hubs" && isHubConnected.value !== null && (
             <div
+              role="status"
+              aria-label={isHubConnected.value ? "Connected" : "Disconnected"}
               style={{
                 width: "8px",
                 height: "8px",

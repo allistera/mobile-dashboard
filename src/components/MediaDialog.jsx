@@ -1,5 +1,10 @@
-import { defineComponent, ref, onBeforeUnmount } from "vue";
-import { formatTime as time, playbackPosition } from "../services/mediaPlayer.js";
+import { defineComponent, ref, useId, watch, onBeforeUnmount } from "vue";
+import {
+  MEDIA_FEATURES as F,
+  formatTime as time,
+  playbackPosition,
+  supportsFeature,
+} from "../services/mediaPlayer.js";
 import FullMediaPlayer from "./FullMediaPlayer.jsx";
 import Icon from "./Icon.jsx";
 
@@ -23,12 +28,26 @@ export default defineComponent({
   emits: ["control", "toggle"],
   setup(props, { emit, expose }) {
     const control = (service, data) => emit("control", service, data);
+    const headingId = `player-name-${useId()}`;
     const dialog = ref(null);
     const full = ref(false);
+    const isOpen = ref(false);
     const now = ref(Date.now());
     let timer;
-    const stop = () => clearInterval(timer);
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const syncTimer = () => {
+      stop();
+      if (isOpen.value && props.state === "playing") {
+        now.value = Date.now();
+        timer = setInterval(() => (now.value = Date.now()), 1000);
+      }
+    };
+    watch(() => props.state, syncTimer);
     const onClose = () => {
+      isOpen.value = false;
       stop();
       full.value = false;
     };
@@ -36,9 +55,9 @@ export default defineComponent({
     expose({
       open() {
         dialog.value.showModal();
+        isOpen.value = true;
         now.value = Date.now();
-        stop();
-        timer = setInterval(() => (now.value = Date.now()), 1000);
+        syncTimer();
       },
     });
     const button = (icon, label, action, disabled = false) => (
@@ -48,7 +67,7 @@ export default defineComponent({
     );
     return () => {
       const a = props.details;
-      const supports = (flag) => Boolean(a.supported_features & flag);
+      const supports = (flag) => supportsFeature(a, flag);
       const playing = props.state === "playing";
       const { duration, position } = playbackPosition(a, playing, now.value);
       const volume = Math.round((a.volume_level ?? 0) * 100);
@@ -56,7 +75,7 @@ export default defineComponent({
         <dialog
           ref={dialog}
           class={["media-dialog", { full: full.value }]}
-          aria-labelledby="player-name"
+          aria-labelledby={headingId}
           onClose={onClose}
           onClick={(e) => {
             if (e.target === dialog.value) dialog.value.close();
@@ -65,6 +84,7 @@ export default defineComponent({
           {full.value ? (
             <FullMediaPlayer
               entityId={props.entityId}
+              headingId={headingId}
               sources={props.sources}
               details={a}
               state={props.state}
@@ -79,7 +99,7 @@ export default defineComponent({
           ) : (
             <div class="player-body">
               <header>
-                <strong id="player-name">{a.friendly_name || "Media player"}</strong>
+                <strong id={headingId}>{a.friendly_name || "Media player"}</strong>
                 {button("open_in_full", "Open full screen player", () => (full.value = true))}
               </header>
               <div class="player-track">
@@ -99,19 +119,19 @@ export default defineComponent({
                   "skip_previous",
                   "Previous track",
                   () => control("media_previous_track"),
-                  !supports(16),
+                  !supports(F.PREVIOUS_TRACK),
                 )}
                 {button(
                   playing ? "pause" : "play_arrow",
                   playing ? "Pause" : "Play",
                   () => emit("toggle"),
-                  !supports(playing ? 1 : 16384),
+                  !supports(playing ? F.PAUSE : F.PLAY),
                 )}
                 {button(
                   "skip_next",
                   "Next track",
                   () => control("media_next_track"),
-                  !supports(32),
+                  !supports(F.NEXT_TRACK),
                 )}
               </div>
               {duration > 0 && a.media_position != null && (
@@ -123,7 +143,7 @@ export default defineComponent({
                     min="0"
                     max={duration}
                     value={Math.floor(position)}
-                    disabled={!supports(2)}
+                    disabled={!supports(F.SEEK)}
                     onChange={(e) =>
                       control("media_seek", { seek_position: Number(e.target.value) })
                     }
@@ -137,7 +157,7 @@ export default defineComponent({
                     a.is_volume_muted ? "volume_off" : "volume_up",
                     a.is_volume_muted ? "Unmute" : "Mute",
                     () => control("volume_mute", { is_volume_muted: !a.is_volume_muted }),
-                    !supports(8),
+                    !supports(F.VOLUME_MUTE),
                   )}
                   <input
                     aria-label="Volume"
@@ -145,7 +165,7 @@ export default defineComponent({
                     min="0"
                     max="100"
                     value={volume}
-                    disabled={!supports(4)}
+                    disabled={!supports(F.VOLUME_SET)}
                     onChange={(e) =>
                       control("volume_set", { volume_level: Number(e.target.value) / 100 })
                     }

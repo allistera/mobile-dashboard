@@ -200,4 +200,14 @@ describe("getStoredTheme / setTheme / resolveTheme", () => {
     const result = applyTheme("system");
     expect(result).toEqual({ preference: "system", resolved: "dark" });
   });
+
+  it("updates meta theme-color when present", () => {
+    const attrs = new Map();
+    const meta = { setAttribute: (name, value) => attrs.set(name, value) };
+    vi.stubGlobal("document", { body, querySelector: () => meta });
+    setTheme("dark");
+    expect(attrs.get("content")).toBe("#141923");
+    setTheme("light");
+    expect(attrs.get("content")).toBe("#fffdfa");
+  });
 });

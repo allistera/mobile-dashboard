@@ -9,13 +9,14 @@ import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
 import { usePointerDrag } from "../composables/usePointerDrag.js";
 import { homeChips, homeMediaSources, homeRuntime } from "../data/homeSpec.js";
+import { securityZones } from "../data/securitySpec.js";
 import Icon from "../components/Icon.jsx";
 import MediaDialog from "../components/MediaDialog.jsx";
 import Avatar from "../components/Avatar.jsx";
 import StatTile from "../components/StatTile.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
-const doorIds = ["zones_front_door", "zones_back_door"];
+const doorIds = securityZones.filter((zone) => zone.homeWarning).map((zone) => zone.id);
 
 export default defineComponent({
   name: "HomeView",
@@ -37,8 +38,10 @@ export default defineComponent({
     } = storeToRefs(store);
     const doorWarning = computed(() => {
       const openDoors = store.zones.filter((zone) => doorIds.includes(zone.id) && zone.open);
-      if (openDoors.length === 2) return "Front and back doors are open";
-      return openDoors.length ? `${openDoors[0].name} is open` : "";
+      if (openDoors.length === 0) return "";
+      if (openDoors.length === 1) return `${openDoors[0].name} is open`;
+      if (openDoors.length === 2) return `${openDoors[0].name} and ${openDoors[1].name} are open`;
+      return `${openDoors.length} doors are open`;
     });
     const player = ref(null);
     const mediaEntity = homeRuntime.mediaPlayer.state.entity ?? "";
@@ -310,7 +313,7 @@ export default defineComponent({
                   <button
                     type="button"
                     class="playbtn"
-                    aria-label="Play or pause"
+                    aria-label={mediaState.value === "playing" ? "Pause" : "Play"}
                     onClick={() => store.toggleMediaPlayer()}
                   >
                     <Icon name={mediaState.value === "playing" ? "pause" : "play_arrow"} fill />

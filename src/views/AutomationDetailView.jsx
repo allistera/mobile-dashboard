@@ -39,8 +39,14 @@ export default defineComponent({
       const body = JSON.stringify(config);
       let hash = 5381;
       for (let i = 0; i < body.length; i += 1) hash = ((hash * 33) ^ body.charCodeAt(i)) >>> 0;
-      const cacheKey = `aiSummary:${String(route.params.id)}:${hash}`;
-      const cached = localStorage.getItem(cacheKey);
+      const idPrefix = `aiSummary:${String(route.params.id)}:`;
+      const cacheKey = `${idPrefix}${hash}`;
+      let cached = null;
+      try {
+        cached = localStorage.getItem(cacheKey);
+      } catch {
+        // storage unavailable — generate without cache
+      }
       if (cached) {
         summary.value = cached;
         return;
@@ -57,6 +63,11 @@ export default defineComponent({
         );
         summary.value = text.trim();
         try {
+          // Prune prior hashes for this automation so edits don't accumulate stale entries.
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const key = localStorage.key(i);
+            if (key?.startsWith(idPrefix) && key !== cacheKey) localStorage.removeItem(key);
+          }
           localStorage.setItem(cacheKey, summary.value);
         } catch {
           // storage full — fine, it just regenerates next visit
@@ -91,13 +102,18 @@ export default defineComponent({
           ? `Last run ${new Date(last).toLocaleString("en-GB")}`
           : "Never triggered";
 
-        try {
-          const config = await fetchAutomationConfig(me.attributes?.id);
-          sections.value = describeAutomation(config, nameOf);
-          describeWithAi(config);
-        } catch {
+        if (!me.attributes?.id) {
           note.value =
             "This automation's full config isn't readable over the API (it is likely YAML-defined), so only its status is shown.";
+        } else {
+          try {
+            const config = await fetchAutomationConfig(me.attributes.id);
+            sections.value = describeAutomation(config, nameOf);
+            describeWithAi(config);
+          } catch {
+            note.value =
+              "This automation's full config isn't readable over the API (it is likely YAML-defined), so only its status is shown.";
+          }
         }
       } catch (err) {
         error.value = err.message;

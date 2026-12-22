@@ -130,11 +130,13 @@ elements:
     label: Front Door
     icon: door_front
     entity: binary_sensor.front_door_contact
+    home_warning: true
 
   - id: zones_back_door
     label: Back Door
     icon: door_back
     entity: binary_sensor.back_door_contact
+    home_warning: true
 
   - id: zones_hallway_motion
     label: Hallway Motion

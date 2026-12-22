@@ -609,6 +609,9 @@ a.section-link {
     overflow: hidden;
     animation: none;
   }
+  .swatch-particles {
+    display: none;
+  }
   .tile .ic.spin .mi {
     animation: none;
   }
@@ -2773,7 +2776,8 @@ body.dark-mode {
   }
 }
 
-/* Structural changes applied when body has .dark-mode */
+/* Structural changes applied when body has .dark-mode (initTheme sets
+   .dark-mode / .light-mode synchronously before mount). */
 body.dark-mode {
   background: var(--bg-page);
   color: var(--text);
@@ -2849,86 +2853,6 @@ body.dark-mode .thermo-dial .dial-handle {
 }
 body.dark-mode .tl-rail .line {
   background: oklch(0.24 0.02 245) !important;
-}
-
-/* System preference matches dark and user has not forced light mode */
-@media (prefers-color-scheme: dark) {
-  body:not(.light-mode) {
-    background: var(--bg-page);
-    color: var(--text);
-  }
-  body:not(.light-mode) .phone {
-    border-color: oklch(0.25 0.02 245) !important;
-    box-shadow:
-      0 30px 70px rgba(0, 0, 0, 0.6),
-      inset 0 0 0 2px oklch(0.32 0.02 245) !important;
-  }
-  /* No backdrop-filter on these: they sit on solid surfaces (the page,
-     the phone frame), where a blur is invisible but still re-samples
-     every scrolled frame. The translucent fill alone gives the same look. */
-  body:not(.light-mode) .card,
-  body:not(.light-mode) .prow,
-  body:not(.light-mode) .devrow,
-  body:not(.light-mode) .listrow,
-  body:not(.light-mode) .roomcard,
-  body:not(.light-mode) .climate-card,
-  body:not(.light-mode) .bottomnav,
-  body:not(.light-mode) .subpage {
-    background: var(--card) !important;
-    border-color: var(--card-border) !important;
-  }
-  /* Full-screen scroller: opaque equivalent of the 70% card fill over the
-     phone background, so nothing behind it needs compositing. */
-  body:not(.light-mode) .subpage {
-    background: #0b131b !important;
-  }
-  body:not(.light-mode) .bottomnav {
-    background: oklch(0.18 0.015 240 / 0.8) !important;
-  }
-  body:not(.light-mode) .switch.on {
-    box-shadow: 0 0 10px var(--accent-deep);
-  }
-  body:not(.light-mode) .statusdot.on {
-    box-shadow: 0 0 8px var(--accent);
-  }
-  body:not(.light-mode) .chip.active {
-    box-shadow: 0 0 12px var(--accent-deep);
-  }
-  body:not(.light-mode) .tile {
-    background: var(--card) !important;
-    border: 1px solid var(--card-border) !important;
-  }
-  body:not(.light-mode) .ic.on {
-    background: var(--accent-tint2) !important;
-    color: var(--accent) !important;
-    box-shadow: 0 0 10px var(--accent-deep);
-  }
-  body:not(.light-mode) .brightness-slider .fill,
-  body:not(.light-mode) .trackhit .fill {
-    background: linear-gradient(90deg, var(--accent), oklch(0.78 0.13 325)) !important;
-    box-shadow: 0 0 8px var(--accent);
-  }
-  body:not(.light-mode) .color-picker-drawer {
-    background: oklch(0.24 0.06 320 / 0.25) !important;
-    border-color: oklch(0.26 0.06 320 / 0.4) !important;
-  }
-  body:not(.light-mode) .dial .face,
-  body:not(.light-mode) .thermo-dial .dial-face {
-    background: oklch(0.16 0.015 240) !important;
-    box-shadow:
-      inset 0 0 0 1px oklch(0.24 0.02 245),
-      0 4px 10px rgba(0, 0, 0, 0.4) !important;
-  }
-  body:not(.light-mode) .dial .face .mi {
-    color: var(--accent) !important;
-  }
-  body:not(.light-mode) .thermo-dial .dial-handle {
-    stroke: var(--accent);
-    filter: drop-shadow(0 0 4px var(--accent-deep));
-  }
-  body:not(.light-mode) .tl-rail .line {
-    background: oklch(0.24 0.02 245) !important;
-  }
 }
 
 /* Direct Action Overlays on Camera Viewer */

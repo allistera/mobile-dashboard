@@ -10,7 +10,12 @@
 
 import { liveEntities } from "../data/liveEntities.js";
 import { applyCompressedEvent } from "./compressedStates.js";
-import { expireStatesSnapshot, getConfig, recordLiveState } from "./homeAssistant.js";
+import {
+  expireStatesSnapshot,
+  getConfig,
+  recordLiveState,
+  removeLiveState,
+} from "./homeAssistant.js";
 
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
@@ -186,6 +191,7 @@ function connect() {
         if (isBaseline) continue;
         for (const handler of stateHandlers) handler(entityId, state);
       }
+      for (const entityId of msg.event.r ?? []) removeLiveState(entityId);
     }
   };
 }

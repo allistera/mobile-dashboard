@@ -97,9 +97,8 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior() {
-    return { top: 0 };
-  },
+  // Screens scroll inside `.screen` / `.subpage` / `.detail-scroll` (not
+  // window), and keyed route mounts start at scrollTop 0 automatically.
 });
 
 /* Reactive transition name, read by <App>. Computed from the depth delta so

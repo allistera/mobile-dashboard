@@ -151,7 +151,8 @@ export function useCameraViewer({ cameras, actions = cameraActions }) {
   const actionPending = ref({});
   const actionError = ref("");
   let actionsPoller = null;
-  const actionEditedAt = {}; // entity -> ms of the last user toggle
+  let actionRereadTimer = null;
+  let actionEditedAt = {}; // entity -> ms of the last user toggle
 
   // Skip entities with a write in flight or edited within the guard window,
   // so a poll can't flip the button back mid-command.
@@ -275,13 +276,15 @@ export function useCameraViewer({ cameras, actions = cameraActions }) {
     if (event.key === "ArrowRight") stepCamera(1);
     if (event.key === "ArrowLeft") stepCamera(-1);
   };
+  let stopChanges = null;
   onMounted(() => {
     window.addEventListener("keydown", onViewerKey);
-    const stopChanges = onStateChange(applyActionChange);
-    onUnmounted(() => {
-      window.removeEventListener("keydown", onViewerKey);
-      stopChanges();
-    });
+    stopChanges = onStateChange(applyActionChange);
+  });
+  onUnmounted(() => {
+    window.removeEventListener("keydown", onViewerKey);
+    stopChanges?.();
+    stopChanges = null;
   });
 
   const toggleAction = async (action) => {
@@ -332,7 +335,11 @@ export function useCameraViewer({ cameras, actions = cameraActions }) {
       // outlast it, and HA may not report the new state for a moment
       actionEditedAt[action.entity] = Date.now();
       // re-read once the post-edit guard has lapsed
-      setTimeout(loadActionStates, ACTION_EDIT_GUARD_MS + 100);
+      clearTimeout(actionRereadTimer);
+      actionRereadTimer = setTimeout(() => {
+        actionRereadTimer = null;
+        loadActionStates();
+      }, ACTION_EDIT_GUARD_MS + 100);
     }
   };
 
@@ -345,6 +352,9 @@ export function useCameraViewer({ cameras, actions = cameraActions }) {
     activeActions.value = [];
     actionPending.value = {};
     actionError.value = "";
+    actionEditedAt = {};
+    clearTimeout(actionRereadTimer);
+    actionRereadTimer = null;
     actionsPoller?.stop();
     actionsPoller = null;
   };

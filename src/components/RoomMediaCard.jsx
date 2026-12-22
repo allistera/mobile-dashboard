@@ -52,7 +52,7 @@ export default defineComponent({
           <button
             type="button"
             class="playbtn"
-            aria-label="Play or pause"
+            aria-label={props.state === "playing" ? "Pause" : "Play"}
             onClick={() => emit("toggle")}
           >
             <Icon name={props.state === "playing" ? "pause" : "play_arrow"} fill />

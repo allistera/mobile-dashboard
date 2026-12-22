@@ -32,6 +32,7 @@ function setVisibility(state) {
 async function loadModule() {
   vi.doMock("./homeAssistant.js", () => ({
     recordLiveState: vi.fn(),
+    removeLiveState: vi.fn(),
     expireStatesSnapshot: vi.fn(),
     getConfig: () => ({ url: "http://ha.local", token: "tok" }),
   }));

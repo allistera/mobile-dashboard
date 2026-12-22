@@ -1,7 +1,21 @@
 /* Cloudflare Worker in front of Seerr's API. Seerr sends no CORS headers and
    answers preflight with 405, so browsers block the dashboard; this adds both
    for the origins below. Seerr still does all authentication. */
-const ALLOWED_ORIGINS = ["https://mobile.home.allisterantosik.com", "http://localhost:5173"];
+const ALLOWED_ORIGINS = [
+  "https://mobile.home.allisterantosik.com",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+];
+
+function addVaryOrigin(headers) {
+  const existing = headers.get("Vary");
+  if (!existing) {
+    headers.set("Vary", "Origin");
+    return;
+  }
+  const values = existing.split(",").map((value) => value.trim().toLowerCase());
+  if (!values.includes("origin")) headers.append("Vary", "Origin");
+}
 
 export default {
   async fetch(request) {
@@ -27,7 +41,7 @@ export default {
     const upstream = await fetch(request);
     const response = new Response(upstream.body, upstream);
     response.headers.set("Access-Control-Allow-Origin", origin);
-    response.headers.append("Vary", "Origin");
+    addVaryOrigin(response.headers);
     return response;
   },
 };

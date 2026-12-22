@@ -512,6 +512,30 @@ describe("live push routing", () => {
     expect(store.mediaArt).toBe("");
     expect(store.mediaTitle).toBe("Nothing playing");
   });
+
+  it("does not fire duplicate alerts when two sensors in one zone push in the same batch", async () => {
+    const alerts = await import("../services/alerts.js");
+    const alertSpy = vi.spyOn(alerts, "securityAlert").mockImplementation(() => {});
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ enabled: true, alarm: true, zones: {} }),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    const zone = store.zones.find((item) => item.sensors.length > 1);
+    const [first, second] = zone.sensors;
+    zone.open = false;
+    store.securityState = "armed_away";
+    store.refreshZones(Object.fromEntries(zone.sensors.map((s) => [s, { state: "off" }])));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    store.applyStateChange(first, { entity_id: first, state: zone.activeStates[0] });
+    store.applyStateChange(second, { entity_id: second, state: zone.activeStates[0] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(zone.open).toBe(true);
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    alertSpy.mockRestore();
+  });
 });
 
 describe("Unraid live updates", () => {

@@ -30,6 +30,7 @@ export default defineComponent({
     const token = ref("");
     const verifying = ref(false);
     const saved = ref(false);
+    const connected = ref(false);
     const error = ref("");
     const persist = ref(connectionPolicy.defaultCredentialStorage === "persistent");
 
@@ -40,6 +41,7 @@ export default defineComponent({
         token.value = stored.token;
         persist.value = stored.persistent;
         saved.value = true;
+        connected.value = true;
       }
     });
 
@@ -61,6 +63,7 @@ export default defineComponent({
         props.connection.save(verified, { persist: persist.value });
         url.value = verified.url;
         saved.value = true;
+        connected.value = true;
         props.changed();
       } catch (err) {
         error.value = err.message;
@@ -81,6 +84,7 @@ export default defineComponent({
       token.value = "";
       persist.value = false;
       saved.value = false;
+      connected.value = false;
       error.value = "";
       props.changed();
     };
@@ -163,7 +167,7 @@ export default defineComponent({
             </div>
           )}
 
-          {props.connection.get() && (
+          {connected.value && (
             <button type="button" class="btn-quiet" onClick={disconnect}>
               <Icon name="link_off" />
               Disconnect {props.name}

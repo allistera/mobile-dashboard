@@ -27,6 +27,7 @@ export default defineComponent({
   name: "FullMediaPlayer",
   props: {
     entityId: { type: String, default: "" },
+    headingId: { type: String, default: "player-name" },
     details: { type: Object, default: () => ({}) },
     state: { type: String, default: "" },
     title: { type: String, default: "" },
@@ -229,7 +230,8 @@ export default defineComponent({
       const volume = Math.round((a.volume_level ?? 0) * 100);
       const name = a.friendly_name || "Media player";
       const repeat = a.repeat ?? "off";
-      const art = props.art ? <img src={props.art} alt="" /> : <Icon name="music_note" />;
+      const renderArt = () =>
+        props.art ? <img src={props.art} alt="" /> : <Icon name="music_note" />;
 
       return (
         <div class="fp">
@@ -237,8 +239,8 @@ export default defineComponent({
           <header class="fp-top">{button("home", "Close player", () => emit("close"))}</header>
 
           <div class="fp-chip">
-            <span class="fp-chip-art">{art}</span>
-            <strong id="player-name">{name}</strong>
+            <span class="fp-chip-art">{renderArt()}</span>
+            <strong id={props.headingId}>{name}</strong>
           </div>
 
           {remoteMode.value ? (
@@ -246,7 +248,7 @@ export default defineComponent({
           ) : (
             <div class="fp-art">
               {a.app_name && <span class="fp-badge">{a.app_name}</span>}
-              {art}
+              {renderArt()}
             </div>
           )}
           {remoteMode.value && remoteError.value && (

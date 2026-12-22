@@ -42,13 +42,17 @@ export default defineComponent({
     ); // pushes cover alarm, zones, cameras, timeline
     // While live, pushes are the freshness signal for the status line (polls
     // are minutes apart then). Throttled: HA can push several events a second.
+    let stopStateChanges = null;
     onMounted(() => {
-      const unsubscribe = onStateChange(() => {
+      stopStateChanges = onStateChange(() => {
         if (syncedAt.value && Date.now() - syncedAt.value.getTime() < 5000) return;
         offline.value = false;
         syncedAt.value = new Date();
       });
-      onUnmounted(unsubscribe);
+    });
+    onUnmounted(() => {
+      stopStateChanges?.();
+      stopStateChanges = null;
     });
 
     const statusLine = computed(() => {

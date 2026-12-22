@@ -89,12 +89,12 @@ export default defineComponent({
     const activeCount = computed(() => activeRooms.value.filter((room) => room.on).length);
 
     const renderParticles = () => (
-      <div class="swatch-particles">
-        {[...Array(6)].map((_, i) => {
-          const left = `${15 + i * 14 + (i % 2 === 0 ? 2 : -2)}%`;
+      <div class="swatch-particles" aria-hidden="true">
+        {[...Array(3)].map((_, i) => {
+          const left = `${22 + i * 26 + (i % 2 === 0 ? 2 : -2)}%`;
           const size = `${4 + (i % 3) * 2.5}px`;
           const duration = `${7 + i * 2.5}s`;
-          const delay = `${i * -1.8}s`;
+          const delay = `${i * -2.3}s`;
           const drift = `${(i % 2 === 0 ? 1 : -1) * (8 + i * 4)}px`;
           return (
             <span

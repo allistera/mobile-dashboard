@@ -11,9 +11,10 @@ export function useDragScroll() {
   let moved = false;
   let startX = 0;
   let startScroll = 0;
+  let resetMovedTimer = null;
 
   const onPointerDown = (event) => {
-    if (event.pointerType === "touch" || event.button !== 0) return;
+    if (!el.value || event.pointerType === "touch" || event.button !== 0) return;
     dragging = true;
     moved = false;
     startX = event.clientX;
@@ -21,7 +22,7 @@ export function useDragScroll() {
   };
 
   const onPointerMove = (event) => {
-    if (!dragging) return;
+    if (!dragging || !el.value) return;
     const dx = event.clientX - startX;
     if (Math.abs(dx) > 4) moved = true;
     el.value.scrollLeft = startScroll - dx;
@@ -32,7 +33,9 @@ export function useDragScroll() {
     // The suppressing click fires synchronously after pointerup; if the drag
     // ended off the row no click comes at all, so clear the flag on the next
     // tick rather than leaving it armed to swallow the user's next real tap.
-    setTimeout(() => {
+    clearTimeout(resetMovedTimer);
+    resetMovedTimer = setTimeout(() => {
+      resetMovedTimer = null;
       moved = false;
     }, 0);
   };
@@ -51,10 +54,13 @@ export function useDragScroll() {
     node.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
     node.addEventListener("click", onClickCapture, true);
   });
 
   onBeforeUnmount(() => {
+    clearTimeout(resetMovedTimer);
+    resetMovedTimer = null;
     const node = el.value;
     if (node) {
       node.removeEventListener("pointerdown", onPointerDown);
@@ -62,6 +68,7 @@ export function useDragScroll() {
     }
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
   });
 
   return el;

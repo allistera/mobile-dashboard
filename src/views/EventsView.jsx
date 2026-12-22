@@ -68,12 +68,15 @@ export default defineComponent({
     useEscape(close);
 
     const events = ref([]); // newest first: { id, when, name, label, sub, icon, active }
+    const hasAuditEntries = ref(false);
     const error = ref("");
     const loaded = ref(false);
     let homeAssistantEvents = [];
 
     const refreshCombinedEvents = () => {
-      const commandEvents = getCommandAudit().map((entry) => ({
+      const audit = getCommandAudit();
+      hasAuditEntries.value = audit.length > 0;
+      const commandEvents = audit.map((entry) => ({
         id: `command-${entry.id}`,
         when: new Date(entry.completedAt ?? entry.requestedAt),
         name: entry.label,
@@ -141,11 +144,13 @@ export default defineComponent({
     };
     usePollWhileVisible(refresh, POLL_MS);
 
+    const onAudit = () => refreshCombinedEvents();
     onMounted(() => {
       refreshCombinedEvents();
-      const onAudit = () => refreshCombinedEvents();
       window.addEventListener(COMMAND_AUDIT_EVENT, onAudit);
-      onUnmounted(() => window.removeEventListener(COMMAND_AUDIT_EVENT, onAudit));
+    });
+    onUnmounted(() => {
+      window.removeEventListener(COMMAND_AUDIT_EVENT, onAudit);
     });
 
     // Group the feed by day, each group a security-style timeline: coloured
@@ -205,7 +210,7 @@ export default defineComponent({
 
         <div class="row-between">
           <p class="subtle">Home Assistant activity plus confirmed dashboard commands.</p>
-          {getCommandAudit().length > 0 && (
+          {hasAuditEntries.value && (
             <button
               type="button"
               class="btn-quiet"

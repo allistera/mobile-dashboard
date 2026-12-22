@@ -34,7 +34,8 @@ export default defineComponent({
     });
 
     const handle = computed(() => {
-      const angleRad = (ARC_START_DEG + pct.value * ARC_SWEEP_DEG) * (Math.PI / 180);
+      // ARC_START_DEG is measured clockwise from 12 o'clock; SVG cos/sin start at 3 o'clock.
+      const angleRad = (ARC_START_DEG - 90 + pct.value * ARC_SWEEP_DEG) * (Math.PI / 180);
       return { cx: 50 + 40 * Math.cos(angleRad), cy: 50 + 40 * Math.sin(angleRad) };
     });
 

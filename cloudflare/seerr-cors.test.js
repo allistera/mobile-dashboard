@@ -47,4 +47,21 @@ describe("Seerr CORS worker", () => {
     expect(seerr).toHaveBeenCalledWith(request);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
+
+  it("does not duplicate Vary: Origin when upstream already sends it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { headers: { Vary: "Origin" } })),
+    );
+    const response = await worker.fetch(new Request(URL, { headers: { Origin: DASHBOARD } }));
+    expect(response.headers.get("Vary")).toBe("Origin");
+  });
+
+  it("allows local 127.0.0.1 dev server origin", async () => {
+    stubSeerr();
+    const origin = "http://127.0.0.1:5173";
+    const response = await worker.fetch(preflight(origin));
+    expect(response.status).toBe(204);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+  });
 });
