@@ -48,6 +48,11 @@ test("shows the Unraid server from the bottom nav", async ({ page }) => {
     "40",
   );
   await expect(screen.getByText("5.3 TB of 13.0 TB · 36°C")).toBeVisible();
+  await expect(screen.getByText("Media", { exact: true })).toBeVisible();
+  const search = screen.getByRole("searchbox", { name: "Search Movies & Series" });
+  await expect(search).toHaveAttribute("placeholder", "Search Movies & Series");
+  await search.fill("Dune");
+  await expect(search).toHaveValue("Dune");
   await expect(screen.getByText("Services", { exact: true })).toHaveCount(0);
   expect(await screen.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

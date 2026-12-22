@@ -130,6 +130,16 @@ export default defineComponent({
 
         <span class="section-head">Storage</span>
         <div class="zones">{unraidDisks.map(renderDisk)}</div>
+
+        <span class="section-head">Media</span>
+        <input
+          type="search"
+          class="input"
+          aria-label="Search Movies & Series"
+          placeholder="Search Movies & Series"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
       </section>
     );
   },
