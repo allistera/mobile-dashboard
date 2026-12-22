@@ -53,7 +53,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   as the URL. The Worker is deployed separately from the app: redeploy it after editing the file,
   and add a route for any new Seerr endpoint the dashboard calls.
 - **SABnzbd** (`/integrations/sabnzbd`) — the same form for a SABnzbd URL and API key. SABnzbd
-  allows browser calls itself, so it needs no Worker, but an https dashboard needs an https URL.
+  allows browser calls itself, so it needs no Worker, but an https dashboard needs an https URL:
+  `https://sab.allisterantosik.com`, a Cloudflare tunnel hostname that publishes only `/api`.
 - **Events and automations** — live Home Assistant operational views, including automation
   detail and YAML-policy-validated AI-assisted creation.
 - **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant
