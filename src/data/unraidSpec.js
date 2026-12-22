@@ -13,15 +13,6 @@ export const unraidServer = {
   upSince: entityOf("server_up_since"),
 };
 
-export const unraidHealth = withPrefix("health_").map((element) => ({
-  id: element.id,
-  name: element.name,
-  icon: element.icon ?? "monitor_heart",
-  entity: element.entity,
-  suffix: element.suffix ?? "",
-  ok: [...element.ok],
-}));
-
 export const unraidStats = statSpecs(elements);
 
 const nameAndEntity = ({ id, name, entity }) => ({ id, name, entity });
@@ -31,5 +22,5 @@ export const unraidServices = withPrefix("service_").map(nameAndEntity);
 /* Entities whose raw state the page reads (the stat tiles track their own). */
 export const unraidEntities = [
   ...Object.values(unraidServer),
-  ...[...unraidHealth, ...unraidDisks, ...unraidServices].map(({ entity }) => entity),
+  ...[...unraidDisks, ...unraidServices].map(({ entity }) => entity),
 ].filter(Boolean);

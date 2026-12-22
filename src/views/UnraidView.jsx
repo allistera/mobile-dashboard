@@ -2,7 +2,7 @@ import { computed, defineComponent } from "vue";
 import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
-import { unraidDisks, unraidHealth, unraidServer, unraidServices } from "../data/unraidSpec.js";
+import { unraidDisks, unraidServer, unraidServices } from "../data/unraidSpec.js";
 import Icon from "../components/Icon.jsx";
 import StatTile from "../components/StatTile.jsx";
 
@@ -56,27 +56,6 @@ export default defineComponent({
     const runningCount = computed(
       () => unraidServices.filter(({ entity }) => reading(entity) === "on").length,
     );
-
-    const renderHealth = (item) => {
-      const state = reading(item.entity);
-      const ok = item.ok.includes(state);
-      return (
-        <div class="zone" key={item.id}>
-          <div class={["ic", state === null || ok ? "neutral" : "alert"]}>
-            <Icon name={item.icon} fill />
-          </div>
-          <div class="nm">{item.name}</div>
-          {state === null ? (
-            <span class="subtle">—</span>
-          ) : (
-            <div class={["pill-status", ok ? "ok" : "warn"]}>
-              <span class="pd"></span>
-              {[capitalize(state), item.suffix].filter(Boolean).join(" ")}
-            </div>
-          )}
-        </div>
-      );
-    };
 
     const renderDisk = (disk) => {
       const state = reading(disk.entity);
@@ -158,9 +137,6 @@ export default defineComponent({
           </div>
           <div class="desc">{summary.value}</div>
         </div>
-
-        <span class="section-head">Health</span>
-        <div class="zones">{unraidHealth.map(renderHealth)}</div>
 
         <span class="section-head">Performance</span>
         <div class="tiles">

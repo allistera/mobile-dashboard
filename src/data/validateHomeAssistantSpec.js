@@ -472,7 +472,7 @@ function validateHomeActions(spec, filename) {
   });
 }
 
-const UNRAID_PREFIX_DOMAINS = { health_: "sensor", disk_: "sensor", service_: "switch" };
+const UNRAID_PREFIX_DOMAINS = { disk_: "sensor", service_: "switch" };
 
 function validateUnraid(spec, filename) {
   (spec.elements ?? []).forEach((element, index) => {
@@ -482,13 +482,6 @@ function validateUnraid(spec, filename) {
       if (!element.id.startsWith(prefix)) continue;
       requireNonemptyString(element.name, filename, `${path}.name`);
       validateEntityId(element.entity, filename, `${path}.entity`, domain);
-    }
-    if (element.id.startsWith("health_")) {
-      if (!Array.isArray(element.ok) || element.ok.length === 0) {
-        fail(filename, `${path}.ok`, "must be a nonempty array");
-      }
-      // unquoted YAML numbers would never match Home Assistant's string states
-      element.ok.forEach((state, i) => requireNonemptyString(state, filename, `${path}.ok[${i}]`));
     }
   });
 }

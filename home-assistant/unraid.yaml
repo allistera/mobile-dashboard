@@ -6,8 +6,6 @@ description: >-
 
 # Sections are built from the element id prefix, in file order. Adding,
 # removing or reordering an element is a YAML-only change:
-#   health_*  → Health row. `ok` lists the states shown as healthy; anything
-#               else is highlighted. Optional `suffix` follows the value.
 #   stat_*    → Performance tile with a history graph (same fields as home.yaml).
 #   disk_*    → Storage bar. The state is % used; the size, temperature and
 #               status come from the sensor's attributes.
@@ -34,33 +32,6 @@ elements:
     domain: sensor
     entity: sensor.downstairs_cupboard_tower_up_since
     value: state
-
-  # --- health -------------------------------------------------------------
-  - id: health_array
-    name: Array
-    icon: database
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_array_state
-    value: state
-    ok: ["started"]
-
-  - id: health_alerts
-    name: Alerts
-    icon: notifications
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_notifications_unread_alert
-    value: state
-    suffix: unread
-    ok: ["0"]
-
-  - id: health_container_updates
-    name: Container updates
-    icon: deployed_code_update
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_container_updates_available
-    value: state
-    suffix: available
-    ok: ["0"]
 
   # --- performance --------------------------------------------------------
   - id: stat_cpu

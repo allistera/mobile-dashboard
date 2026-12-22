@@ -48,11 +48,6 @@ describe("Home Assistant YAML validation", () => {
     );
     expectInvalid(
       "unraid.yaml",
-      { elements: [{ id: "health_alerts", name: "Alerts", entity: sensor, ok: [0] }] },
-      "elements[0].ok[0]",
-    );
-    expectInvalid(
-      "unraid.yaml",
       { elements: [{ id: "stat_cpu", domain: "switch", entity: sensor }] },
       "elements[0].domain",
     );

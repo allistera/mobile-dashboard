@@ -22,8 +22,6 @@ test("shows the Unraid server from the bottom nav", async ({ page }) => {
         entity("sensor.system_status", "online"),
         entity("sensor.unraid_version", "7.3.6"),
         entity("sensor.up_since", new Date(Date.now() - 3.5 * 86400_000).toISOString()),
-        entity("sensor.array_state", "started"),
-        entity("sensor.notifications_unread_alert", "4"),
         entity("sensor.cpu_usage", "12.4"),
         entity("sensor.disk_data_usage", "40.4", {
           used: "5.3 TB",
@@ -45,8 +43,7 @@ test("shows the Unraid server from the bottom nav", async ({ page }) => {
   const screen = page.locator("#screen-unraid");
   await expect(screen.locator(".mode")).toHaveText("Online");
   await expect(screen.locator(".desc")).toHaveText("Unraid 7.3.6 · Up 3 days");
-  await expect(screen.locator(".zone").filter({ hasText: "Array" })).toContainText("Started");
-  await expect(screen.locator(".pill-status.warn")).toHaveText("4 unread");
+  await expect(screen.getByText("Health", { exact: true })).toHaveCount(0);
   await expect(screen.locator(".stat-tile").first().locator(".val")).toHaveText("12%");
   await expect(screen.getByRole("meter", { name: "Data storage used" })).toHaveAttribute(
     "aria-valuenow",

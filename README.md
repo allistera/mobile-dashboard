@@ -37,7 +37,7 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   and groups the TV backlight and front lights under “TV Lighting”.
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
-- **Unraid** (`/unraid`) — read-only server overview: status, version and uptime, health,
+- **Unraid** (`/unraid`) — read-only server overview: status, version and uptime,
   CPU/memory/temperature/power with history graphs, storage, and Docker/VM services.
 - **Profile** (`/profile`) — opened from the Home avatar; account header and links to
   Home Assistant hubs, events, automations, and notification settings.
