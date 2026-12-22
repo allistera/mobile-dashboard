@@ -39,7 +39,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   4-camera live grid, a zones list, and a recent-activity timeline.
 - **Unraid** (`/unraid`) — read-only server overview: status, version and uptime,
   CPU/memory/temperature/power with history graphs, storage, and a media search
-  that looks up movies and series in the connected Seerr on Enter.
+  that lists the top five movies and series from the connected Seerr on Enter, each with a
+  Request button or its current status.
 - **Profile** (`/profile`) — opened from the Home avatar; account header and links to
   Home Assistant hubs, events, automations, notification settings, and integrations.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
@@ -47,7 +48,7 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - **Seerr** (`/integrations/seerr`) — the same verify-then-save form for a Seerr URL and API key,
   under Integrations in Profile. Seerr sends no CORS headers and rejects
   preflight requests, so the Cloudflare Worker in `cloudflare/seerr-cors.js` adds them on
-  `media.allisterantosik.com` for `/api/v1/auth/me*` and `/api/v1/search*`. Use that https address
+  `media.allisterantosik.com` for `/api/v1/auth/me*`, `/api/v1/search*` and `/api/v1/request`. Use that https address
   as the URL. The Worker is deployed separately from the app: redeploy it after editing the file,
   and add a route for any new Seerr endpoint the dashboard calls.
 - **Events and automations** — live Home Assistant operational views, including automation

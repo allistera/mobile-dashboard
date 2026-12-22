@@ -24,7 +24,8 @@ describe("Seerr CORS worker", () => {
     const response = await worker.fetch(preflight(DASHBOARD));
     expect(response.status).toBe(204);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(DASHBOARD);
-    expect(response.headers.get("Access-Control-Allow-Headers")).toBe("X-Api-Key");
+    expect(response.headers.get("Access-Control-Allow-Headers")).toBe("X-Api-Key, Content-Type");
+    expect(response.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST");
     expect(seerr).not.toHaveBeenCalled();
   });
 

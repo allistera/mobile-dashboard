@@ -1,10 +1,10 @@
 import { defineComponent, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { searchMedia, seerrConnection } from "../services/seerr.js";
+import { requestMedia, searchMedia, seerrConnection } from "../services/seerr.js";
 import Icon from "./Icon.jsx";
 
 /* Search box that looks up movies and series in Seerr on Enter and lists the
-   matches underneath. */
+   matches underneath, each with its library status or a Request button. */
 export default defineComponent({
   name: "MediaSearch",
   setup() {
@@ -13,6 +13,8 @@ export default defineComponent({
     const results = ref(null); // null until a search has finished
     const searching = ref(false);
     const error = ref("");
+    const requesting = ref([]); // ids of results with a request in flight
+    const requested = ref(""); // announced once a request succeeds
     let latest = 0; // only the newest search may update the list
 
     const onSubmit = async (event) => {
@@ -21,6 +23,7 @@ export default defineComponent({
       const text = query.value.trim();
       results.value = null;
       error.value = "";
+      requested.value = "";
       searching.value = Boolean(text);
       if (!text) return;
       try {
@@ -30,6 +33,20 @@ export default defineComponent({
         if (search === latest) error.value = err.message;
       } finally {
         if (search === latest) searching.value = false;
+      }
+    };
+
+    const request = async (item) => {
+      error.value = "";
+      requested.value = "";
+      requesting.value.push(item.id);
+      try {
+        item.status = await requestMedia(item);
+        requested.value = `Requested ${item.title}.`;
+      } catch (err) {
+        error.value = `Could not request ${item.title}. ${err.message}`;
+      } finally {
+        requesting.value = requesting.value.filter((id) => id !== item.id);
       }
     };
 
@@ -48,11 +65,21 @@ export default defineComponent({
           <div class="t">{item.title}</div>
           <div class="s">{[item.type, item.year].filter(Boolean).join(" · ")}</div>
         </div>
-        {item.status && (
+        {item.status ? (
           <div class={["pill-status", item.status.available ? "ok" : "warn"]}>
             <span class="pd"></span>
             {item.status.label}
           </div>
+        ) : (
+          <button
+            type="button"
+            class="request-btn"
+            aria-label={`Request ${item.title}`}
+            disabled={requesting.value.includes(item.id)}
+            onClick={() => request(item)}
+          >
+            {requesting.value.includes(item.id) ? "Requesting…" : "Request"}
+          </button>
         )}
       </li>
     );
@@ -84,7 +111,7 @@ export default defineComponent({
             ? "Searching…"
             : results.value?.length === 0
               ? "No movies or series found."
-              : ""}
+              : requested.value}
         </p>
         {connected && error.value && (
           <div class="form-error" role="alert">

@@ -16,8 +16,8 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET",
-          "Access-Control-Allow-Headers": "X-Api-Key",
+          "Access-Control-Allow-Methods": "GET, POST",
+          "Access-Control-Allow-Headers": "X-Api-Key, Content-Type",
           "Access-Control-Max-Age": "86400",
           Vary: "Origin",
         },

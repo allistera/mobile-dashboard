@@ -78,16 +78,27 @@ export function createConnection({ name, storageKey, probe }) {
     return { url, token, persistent: persist };
   }
 
-  /* Authenticated GET with a hard timeout; resolves with the parsed JSON body,
-     or null when the response isn't JSON. */
-  async function request({ url, token }, path) {
+  /* Authenticated request with a hard timeout; resolves with the parsed JSON
+     body, or null when the response isn't JSON. Passing `payload` POSTs it. */
+  async function request({ url, token }, path, payload) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), connectionPolicy.timeoutMs);
     try {
       const response = await fetch(`${url}${path}`, {
-        headers: probe.headers(token),
+        ...(payload
+          ? {
+              method: "POST",
+              headers: { ...probe.headers(token), "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            }
+          : { headers: probe.headers(token) }),
         signal: controller.signal,
       });
+      if (payload && !response.ok) {
+        // a refused write says why (quota, permission, duplicate)
+        const refusal = await response.json().catch(() => null);
+        if (refusal?.message) throw new Error(refusal.message);
+      }
       if (response.status === 401 || response.status === 403) {
         throw new Error("Connection refused — the API token was rejected.");
       }
@@ -132,5 +143,12 @@ export function createConnection({ name, storageKey, probe }) {
     return request(config, path);
   }
 
-  return { normalizeUrl, get, save, clear, verify, fetchJson };
+  /* POST JSON to the saved connection. */
+  async function postJson(path, payload) {
+    const config = get();
+    if (!config) throw new Error(`${name} is not connected.`);
+    return request(config, path, payload);
+  }
+
+  return { normalizeUrl, get, save, clear, verify, fetchJson, postJson };
 }

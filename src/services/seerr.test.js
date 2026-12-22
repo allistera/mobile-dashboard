@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { searchMedia, seerrConnection } from "./seerr.js";
+import { requestMedia, searchMedia, seerrConnection } from "./seerr.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -83,13 +83,24 @@ describe("Seerr connection", () => {
     await expect(searchMedia("the matrix & more")).resolves.toEqual([
       {
         id: "movie-603",
+        mediaType: "movie",
+        mediaId: 603,
         title: "The Matrix",
         type: "Movie",
         year: "1999",
         poster: "https://image.tmdb.org/t/p/w154/matrix.jpg",
         status: { label: "Available", available: true },
       },
-      { id: "tv-603", title: "Matrix", type: "Series", year: "", poster: "", status: null },
+      {
+        id: "tv-603",
+        mediaType: "tv",
+        mediaId: 603,
+        title: "Matrix",
+        type: "Series",
+        year: "",
+        poster: "",
+        status: null,
+      },
     ]);
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://seerr.example/api/v1/search?query=the%20matrix%20%26%20more&page=1",
@@ -100,5 +111,40 @@ describe("Seerr connection", () => {
     const fetchMock = respondWith("{}");
     await expect(searchMedia("dune")).rejects.toThrow("Seerr is not connected.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns only the five best matches, after dropping people", async () => {
+    seerrConnection.save(credentials);
+    const movies = [1, 2, 3, 4, 5, 6].map((id) => ({ id, mediaType: "movie", title: `${id}` }));
+    respondWith(JSON.stringify({ results: [{ id: 9, mediaType: "person" }, ...movies] }));
+    const found = await searchMedia("dune");
+    expect(found.map((item) => item.mediaId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it.each([
+    ["movie", { mediaType: "movie", mediaId: 603 }],
+    ["tv", { mediaType: "tv", mediaId: 603, seasons: "all" }],
+  ])("requests a %s", async (mediaType, payload) => {
+    seerrConnection.save(credentials);
+    const fetchMock = respondWith('{"id":7}', 201);
+    await expect(requestMedia({ mediaType, mediaId: 603, title: "Matrix" })).resolves.toEqual({
+      label: "Requested",
+      available: false,
+    });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://seerr.example/api/v1/request");
+    expect(options.method).toBe("POST");
+    expect(options.headers).toEqual({ "X-Api-Key": "key", "Content-Type": "application/json" });
+    expect(JSON.parse(options.body)).toEqual(payload);
+  });
+
+  it.each([
+    ["a quota", 403, '{"message":"Movie Quota exceeded."}', "Movie Quota exceeded."],
+    ["nothing left to request", 202, '{"message":"No seasons available"}', "No seasons available"],
+    ["a rejected key", 403, '{"status":403,"error":"No"}', "the API token was rejected"],
+  ])("reports a request refused for %s", async (_case, status, body, message) => {
+    seerrConnection.save(credentials);
+    respondWith(body, status);
+    await expect(requestMedia({ mediaType: "tv", mediaId: 1 })).rejects.toThrow(message);
   });
 });

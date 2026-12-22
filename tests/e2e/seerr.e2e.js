@@ -109,3 +109,43 @@ test("points to the Seerr settings when it is not connected", async ({ page }) =
   await page.getByRole("link", { name: "Connect Seerr" }).click();
   await expect(page).toHaveURL(/\/integrations\/seerr$/);
 });
+
+test("requests a search result that is not in the library yet", async ({ page }) => {
+  await page.addInitScript((url) => {
+    sessionStorage.setItem("seerr", JSON.stringify({ url, token: "good-key" }));
+  }, SEERR_URL);
+  await page.route(`${SEERR_URL}/api/v1/search?**`, (route) =>
+    route.fulfill({
+      json: {
+        results: [
+          { id: 1, mediaType: "movie", title: "Dune", mediaInfo: { status: 2 } },
+          { id: 2, mediaType: "tv", name: "Prophecy" },
+        ],
+      },
+    }),
+  );
+  const sent = [];
+  await page.route(`${SEERR_URL}/api/v1/request`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return sent.length === 1
+      ? route.fulfill({ status: 403, json: { message: "Series Quota exceeded." } })
+      : route.fulfill({ status: 201, json: { id: 7 } });
+  });
+  await page.goto("/unraid");
+  const box = page.getByRole("searchbox", { name: "Search Movies & Series" });
+  await box.fill("dune");
+  await box.press("Enter");
+
+  const rows = page.getByRole("list", { name: "Search results" }).getByRole("listitem");
+  await expect(rows.nth(0)).toContainText("Requested");
+  await expect(rows.nth(0).getByRole("button")).toHaveCount(0);
+
+  const button = page.getByRole("button", { name: "Request Prophecy" });
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("Series Quota exceeded.");
+  await button.click();
+  await expect(rows.nth(1)).toContainText("Requested");
+  await expect(button).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(sent).toEqual(Array(2).fill({ mediaType: "tv", mediaId: 2, seasons: "all" }));
+});
