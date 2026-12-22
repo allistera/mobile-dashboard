@@ -45,8 +45,11 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
   session, with opt-in persistent storage and an explicit disconnect action.
 - **Seerr** (`/integrations/seerr`) — the same verify-then-save form for a Seerr URL and API key,
-  under Integrations in Profile. Seerr sends no CORS headers and rejects preflight requests, so
-  its URL must go through a reverse proxy that answers them for the dashboard's origin.
+  under Integrations in Profile. Seerr sends no CORS headers and rejects
+  preflight requests, so the Cloudflare Worker in `cloudflare/seerr-cors.js` adds them on
+  `media.allisterantosik.com` for `/api/v1/auth/me*` and `/api/v1/search*`. Use that https address
+  as the URL. The Worker is deployed separately from the app: redeploy it after editing the file,
+  and add a route for any new Seerr endpoint the dashboard calls.
 - **Events and automations** — live Home Assistant operational views, including automation
   detail and YAML-policy-validated AI-assisted creation.
 - **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant
