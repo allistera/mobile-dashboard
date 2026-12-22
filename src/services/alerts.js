@@ -22,15 +22,18 @@ export function ensureNotifyPermission() {
 
 /* Fire a security alert: vibrate (where supported) and show a notification.
    Android Chrome only allows notifications through the service worker
-   registration, so try that first and fall back to the page constructor. */
-export async function securityAlert(title, body) {
+   registration, so try that first and fall back to the page constructor.
+   `subject` names what the alert is about: a repeat for one subject replaces
+   its earlier notification (and sounds again, through `renotify`), while
+   different subjects never replace each other. */
+export async function securityAlert(subject, title, body) {
   try {
     navigator.vibrate?.(VIBRATE_PATTERN);
   } catch {
     // vibration unsupported — fine
   }
   if (!canNotify() || Notification.permission !== "granted") return;
-  const options = { body, tag: "security", icon: "/favicon.png" };
+  const options = { body, tag: `security-${subject}`, renotify: true, icon: "/favicon.png" };
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration?.showNotification) {

@@ -10,6 +10,7 @@ import {
 } from "../services/homeAssistant.js";
 import { onLiveConnect, onStateChange } from "../services/haLive.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
+import { createEditGuard } from "../services/editGuard.js";
 import { ensureNotifyPermission, securityAlert } from "../services/alerts.js";
 import { getPrefs, shouldNotifyAlarm, shouldNotifyZone } from "../services/notificationPrefs.js";
 
@@ -49,9 +50,9 @@ const CURRENT_TEMP_ENTITY = homeRuntime.currentTemperature.entity;
 const CURRENT_TEMP_PATH = homeRuntime.currentTemperature.value;
 
 /* Optimistic writes share one versioned runner per store instance (see
-   uiCommandReliability.js): each write is keyed by the control it changes,
-   and only the latest write for a key may roll back or report an error, so a
-   stale failure can't undo something the user has since changed. A cancelled
+   uiCommandReliability.js): each write is keyed by the control it changes, a
+   failure can't undo something the user has since changed, and several
+   failures in a row return to the last value HA accepted. A cancelled
    confirmation (YAML command_policy) rolls back silently. The alarm keeps its
    own flow because it also tracks a pending mode and re-syncs from HA. */
 const commandRunners = new WeakMap();
@@ -66,12 +67,23 @@ function runStoreCommand(store, key, { execute, rollback, failureMessage }) {
   return run({ keys: [key], execute, rollback, failureMessage, cancellationMessage: "" });
 }
 
+/* After a local edit, readings of that control are ignored for a moment so a
+   poll can't revert it mid-write, then it is read again (see editGuard.js).
+   Keys: "climate", "media", "alarm" and `tile:<id>`. */
+const editGuards = new WeakMap();
+function editsOf(store) {
+  let edits = editGuards.get(store);
+  if (!edits) {
+    edits = createEditGuard();
+    editGuards.set(store, edits);
+  }
+  return edits;
+}
+
 /* Live HA mapping for the climate hero's target temperature ("Set to 23°").
    Spec: home-assistant/home.yaml → climate_set_temp. The stepper writes back
    via input_number.set_value, so polling must not clobber an edit mid-flight. */
 const SET_TEMP_PATH = homeRuntime.targetTemperature.value;
-const SET_TEMP_GUARD_MS = 6000; // ignore polled value briefly after a local edit
-let setTempEditedAt = 0;
 let setTempPreview = null; // target before the current dial drag (null when idle)
 // Read at call time (not frozen into a const) so the climate actions see the
 // YAML mapping as it is now; home.yaml currently leaves it unset (null).
@@ -104,16 +116,13 @@ const MEDIA_ENTITIES = new Set(
     .map((mapping) => mapping.entity)
     .filter(Boolean),
 );
-const MEDIA_GUARD_MS = 6000; // ignore polled play-state briefly after a tap
-let mediaEditedAt = 0;
+const NOTHING_PLAYING = "Nothing playing";
 
 /* Live HA mapping for the Security page's armed hero + mode segmented control.
    Spec: home-assistant/security.yaml → alarm_state / alarm_mode_segment.
    Alarmo reports code_arm_required: false and no code_format, so the segments
    arm/disarm directly without a code prompt. */
 const ALARM_ENTITY = securityAlarm.entity;
-const ALARM_GUARD_MS = 6000; // ignore polled state briefly after a local edit
-let alarmEditedAt = 0;
 let alarmCommandId = 0; // latest optimistic arm/disarm
 let alarmInFlight = 0; // alarm commands sent and not yet settled
 // HA alarm state → segment label. Transitional states (arming/pending) aren't
@@ -134,13 +143,10 @@ const ALARM_MODE_TO_SERVICE = Object.fromEntries(
    round trip per sensor, and also asks REST while a sibling is still unknown. */
 const zoneSensorStates = new Map(); // sensor entity_id → last-known state object
 /* Record a sensor's state unless the cache already holds a newer one — a slow
-   poll response must not overwrite a push that arrived while it was in flight.
-   HA's last_updated is a fixed-format UTC ISO string, so it compares as text. */
+   poll response must not overwrite a push that arrived while it was in flight. */
 function rememberZoneSensor(entityId, state) {
   const known = zoneSensorStates.get(entityId);
-  if (state?.last_updated && known?.last_updated && state.last_updated < known.last_updated) {
-    return;
-  }
+  if (Date.parse(state?.last_updated) < Date.parse(known?.last_updated)) return;
   zoneSensorStates.set(entityId, state);
 }
 
@@ -163,8 +169,6 @@ let activityPushTimer = null;
    brightness fill bar) or a `switch` (on/off, e.g. a fan). The tile actions
    below (toggleTile / previewBrightness / setBrightness / fetchTile) are keyed
    by tile id and dispatch on `domain`, so a new tile needs no code — just YAML. */
-const TILE_GUARD_MS = 6000; // ignore polled state briefly after a local edit
-const tileEditedAt = {}; // tile id → timestamp of the last local edit
 const brightnessPreviews = {}; // tile id → state before the current drag
 
 /* Quick-stat tiles (homeStats / home.yaml `stat_*` elements) are read-only
@@ -193,25 +197,27 @@ let liveWired = false; // connectLive() runs once per app load
    the views and src/data; anything the user can toggle or step lives here so
    it survives navigation between screens. */
 export const useDashboardStore = defineStore("dashboard", {
+  // Readings start out empty (null) and the screens say so: a made-up value
+  // can't be told apart from a real one.
   state: () => ({
     outdoorTemp: null,
-    currentTemp: homeRuntime.currentTemperature.fallback,
-    setTemp: homeRuntime.targetTemperature.fallback,
+    currentTemp: null,
+    setTemp: null,
     setTempMin: homeRuntime.targetTemperature.min,
     setTempMax: homeRuntime.targetTemperature.max,
     setTempStep: homeRuntime.targetTemperature.step,
     scene: DEFAULT_SCENE, // selected scene chip id (scene-type chips)
     runningScenes: {}, // chip id → true while its script runs (script chips only)
     roomFilter: "all", // all | upstairs | downstairs (floor filter on the Rooms grid)
-    securityMode: securityAlarm.initialMode,
-    securityState: securityAlarm.initialState,
+    securityMode: null,
+    securityState: null, // raw HA alarm state
     // climate hero status (climate_action / climate_area_name in home.yaml)
-    climateAction: CLIMATE_STATUS.action.fallback,
+    climateAction: null,
     // home "Running now" media row (media_* elements in home.yaml)
-    mediaTitle: MEDIA_RUNTIME.title.fallback,
-    mediaSource: MEDIA_RUNTIME.source.fallback,
-    mediaArt: MEDIA_RUNTIME.art.fallback, // resolved URL; "" falls back to the placeholder
-    mediaState: MEDIA_RUNTIME.state.fallback,
+    mediaTitle: NOTHING_PLAYING,
+    mediaSource: "",
+    mediaArt: "", // resolved URL; "" falls back to the placeholder
+    mediaState: "unknown",
     mediaDetails: {},
     // Per-element visibility, sourced directly from home-assistant/home.yaml
     // (element id → boolean). Set `display: false` on an element in that YAML to
@@ -221,21 +227,27 @@ export const useDashboardStore = defineStore("dashboard", {
     // runtime fields the UI toggles: `on` and (for brightness lights) `pct`.
     tiles: homeTiles.map((tile) => ({ ...tile, on: false, pct: 0 })),
     // Quick-stat tiles, built from the YAML spec (homeStats). Each gets the
-    // runtime fields the polls update: the current `value` (starts on the
-    // YAML fallback) and the sparkline `history` series (empty until fetched).
-    stats: homeStats.map((stat) => ({ ...stat, value: stat.fallback, history: [] })),
+    // runtime fields the polls update: the current `value` (null until read)
+    // and the sparkline `history` series (empty until fetched).
+    stats: homeStats.map((stat) => ({ ...stat, value: null, history: [] })),
     // Unraid page (unraid.yaml): its stat tiles, plus the raw state object of
     // every other entity it shows (entity id → state; absent until fetched).
-    unraidStats: unraidStats.map((stat) => ({ ...stat, value: stat.fallback, history: [] })),
+    unraidStats: unraidStats.map((stat) => ({ ...stat, value: null, history: [] })),
     unraidStates: {},
     // Security zone cards, built from the YAML spec (securityZones). Each gets
-    // the runtime fields the poll updates: `open` and its `status` label.
-    zones: securityZones.map((zone) => ({ ...zone, open: false, status: zone.statOff })),
+    // the runtime fields the poll updates: `open`, its `status` label, and
+    // `known` (false until a sensor has been read).
+    zones: securityZones.map((zone) => ({
+      ...zone,
+      open: false,
+      known: false,
+      status: "Unknown",
+    })),
     // Security camera tiles (securityCameras). Wired tiles get a live flag and
     // a resolved still-image URL; unwired ones keep the placeholder gradient.
     cameras: securityCameras.map((camera) => ({ ...camera, live: false, img: "" })),
     // Recent security activity from HA history ({ id, when, title, warn });
-    // empty until fetched — the view keeps its design placeholder rows then.
+    // empty until fetched.
     activity: [],
     pendingCommand: "",
     lastCommandError: "",
@@ -274,7 +286,7 @@ export const useDashboardStore = defineStore("dashboard", {
        Assistant. Skips overwriting setTemp for a moment after a local edit so a
        poll landing mid-write can't visibly revert the value the user just set. */
     async fetchSetTemp(map) {
-      if (!setTempEntity()) return; // unwired in YAML — keep the fallback
+      if (!setTempEntity()) return; // unwired in YAML
       try {
         const state = await stateOf(setTempEntity(), map);
         const min = Number(state.attributes?.min);
@@ -284,7 +296,7 @@ export const useDashboardStore = defineStore("dashboard", {
         if (Number.isFinite(max)) this.setTempMax = max;
         if (Number.isFinite(step) && step > 0) this.setTempStep = step;
 
-        if (Date.now() - setTempEditedAt < SET_TEMP_GUARD_MS) return;
+        if (editsOf(this).blocks("climate", () => this.fetchSetTemp())) return;
         const value = Number(readValue(state, SET_TEMP_PATH));
         if (Number.isFinite(value)) this.setTemp = value;
       } catch {
@@ -293,16 +305,17 @@ export const useDashboardStore = defineStore("dashboard", {
     },
     /* Step the target temperature by one helper-step in `direction` (+1/-1). */
     nudgeTemp(direction) {
+      if (this.setTemp === null) return; // not read yet — nothing to step from
       this.setClimateTemp(this.setTemp + direction * (this.setTempStep || 0.5));
     },
     /* Move the target while dragging the dial — visual only, no HA write yet.
        The edit guard keeps a poll from reverting the value mid-drag. An
-       unwired target (no entity in YAML) leaves the dial display-only. */
+       unwired or not yet read target leaves the dial display-only. */
     previewClimateTemp(targetValue) {
-      if (!setTempEntity()) return;
+      if (!setTempEntity() || this.setTemp === null) return;
       setTempPreview ??= this.setTemp;
       this.setTemp = snapClimateTemp(this, targetValue);
-      setTempEditedAt = Date.now();
+      editsOf(this).touch("climate");
     },
     /* Abandon an uncommitted preview (interrupted gesture, dial unmounted
        mid-drag): restore the value from before it and send nothing. */
@@ -310,7 +323,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (setTempPreview === null) return;
       this.setTemp = setTempPreview;
       setTempPreview = null;
-      setTempEditedAt = 0;
+      editsOf(this).clear("climate");
     },
     /* Commit the target temperature (stepper, keyboard, or dial release),
        optimistically, then push it to HA once. No-op when the target isn't
@@ -320,7 +333,7 @@ export const useDashboardStore = defineStore("dashboard", {
       const previous = setTempPreview ?? this.setTemp;
       setTempPreview = null;
       this.setTemp = snapClimateTemp(this, targetValue);
-      setTempEditedAt = Date.now();
+      editsOf(this).touch("climate");
       if (this.setTemp === previous) return;
       return runStoreCommand(this, "climate-target", {
         execute: () =>
@@ -352,13 +365,14 @@ export const useDashboardStore = defineStore("dashboard", {
         map,
       );
       if (details !== undefined) this.mediaDetails = details ?? {};
-      if (title != null) this.mediaTitle = String(title);
-      if (source != null) this.mediaSource = String(source);
-      // null = player read but no artwork (playback stopped) → placeholder;
-      // undefined = player not in this map → keep the current image
+      // null = player read but the attribute is absent (playback stopped);
+      // undefined = player not in this map → keep the current value
+      if (title !== undefined) this.mediaTitle = String(title ?? NOTHING_PLAYING);
+      if (source !== undefined) this.mediaSource = String(source ?? "");
       if (art !== undefined) this.mediaArt = resolveImageUrl(art);
-      if (Date.now() - mediaEditedAt < MEDIA_GUARD_MS) return;
-      if (state != null) this.mediaState = String(state);
+      if (state == null) return;
+      if (editsOf(this).blocks("media", () => this.fetchMedia())) return;
+      this.mediaState = String(state);
     },
     /* Refresh every wired quick-control tile from HA (called on mount + poll). */
     refreshTiles(map) {
@@ -375,7 +389,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (!tile || !tile.entity) return;
       try {
         const state = await stateOf(tile.entity, map);
-        if (Date.now() - (tileEditedAt[id] ?? 0) < TILE_GUARD_MS) return;
+        if (editsOf(this).blocks(`tile:${id}`, () => this.fetchTile(id))) return;
         tile.on = state.state === "on";
         if (tile.brightness) {
           const brightness = Number(state.attributes?.brightness);
@@ -407,8 +421,8 @@ export const useDashboardStore = defineStore("dashboard", {
       }
     },
     /* Pull one quick-stat's current sensor value from HA. Keeps the existing
-       value (YAML fallback at first) when HA is unreachable or the state
-       isn't numeric (e.g. "unavailable" mid-speedtest). */
+       value when HA is unreachable or the state isn't numeric (e.g.
+       "unavailable" mid-speedtest). */
     async fetchStat(id, map, group = "stats") {
       const stat = this[group].find((s) => s.id === id);
       if (!stat || !stat.entity) return;
@@ -467,7 +481,18 @@ export const useDashboardStore = defineStore("dashboard", {
       brightnessPreviews[id] ??= { on: tile.on, pct: tile.pct };
       tile.pct = Math.min(100, Math.max(0, Math.round(pct)));
       tile.on = true;
-      tileEditedAt[id] = Date.now();
+      editsOf(this).touch(`tile:${id}`);
+    },
+    /* Abandon an uncommitted brightness preview (the browser took the gesture,
+       or the view unmounted mid-drag): restore it and send nothing. */
+    cancelBrightnessPreview(id) {
+      const tile = this.tiles.find((t) => t.id === id);
+      const previous = brightnessPreviews[id];
+      if (!tile || !previous) return;
+      delete brightnessPreviews[id];
+      tile.on = previous.on;
+      tile.pct = previous.pct;
+      editsOf(this).clear(`tile:${id}`);
     },
     /* Commit a brightness level to HA (light.turn_on with brightness_pct; 0
        turns it off). Called on release / keyboard adjust. */
@@ -479,7 +504,7 @@ export const useDashboardStore = defineStore("dashboard", {
       const value = Math.min(100, Math.max(0, Math.round(pct)));
       tile.pct = value;
       tile.on = value > 0;
-      tileEditedAt[id] = Date.now();
+      editsOf(this).touch(`tile:${id}`);
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
         value > 0 ? { entity_id: tile.entity, brightness_pct: value } : { entity_id: tile.entity };
@@ -509,7 +534,7 @@ export const useDashboardStore = defineStore("dashboard", {
     toggleMediaPlayer() {
       const previous = this.mediaState;
       this.mediaState = this.mediaState === "playing" ? "paused" : "playing";
-      mediaEditedAt = Date.now();
+      editsOf(this).touch("media");
       return runStoreCommand(this, "media", {
         execute: () =>
           executeCommand({
@@ -598,7 +623,7 @@ export const useDashboardStore = defineStore("dashboard", {
     async fetchAlarm(map) {
       try {
         const state = await stateOf(ALARM_ENTITY, map);
-        if (Date.now() - alarmEditedAt < ALARM_GUARD_MS) return;
+        if (editsOf(this).blocks("alarm", () => this.fetchAlarm())) return;
         this.securityState = state.state;
         const mode =
           ALARM_STATE_TO_MODE[state.state] ?? ALARM_STATE_TO_MODE[state.attributes?.arm_mode];
@@ -724,6 +749,7 @@ export const useDashboardStore = defineStore("dashboard", {
         .filter((state) => state !== "unavailable" && state !== "unknown");
       if (!states.length) return; // offline / all unavailable — keep current values
       zone.open = states.some((state) => zone.activeStates.includes(state));
+      zone.known = true;
       zone.status = zone.open ? zone.statOn : zone.statOff;
     },
     /* Tap a segment: optimistically select it, then arm/disarm Alarmo through
@@ -742,7 +768,7 @@ export const useDashboardStore = defineStore("dashboard", {
       if (mode !== "Off") ensureNotifyPermission();
       this.securityMode = mode;
       this.securityState = mode === "Off" ? config.state : "arming";
-      alarmEditedAt = Date.now();
+      editsOf(this).touch("alarm");
       // only the latest tap may roll back or clear the pending state, so a
       // stale failure can't overwrite a newer mode the user already chose
       const commandId = ++alarmCommandId;
@@ -781,7 +807,7 @@ export const useDashboardStore = defineStore("dashboard", {
         // tap, which may itself have been an optimistic value from a command
         // that also failed. Once nothing is in flight, re-read the real state.
         if (failed && alarmInFlight === 0) {
-          alarmEditedAt = 0;
+          editsOf(this).clear("alarm");
           this.fetchAlarm();
         }
       }
@@ -798,7 +824,7 @@ export const useDashboardStore = defineStore("dashboard", {
       tile.on = !tile.on;
       if (!tile.on && tile.brightness) tile.pct = 0; // off → empty the bar
       if (!tile.entity || (tile.domain !== "light" && tile.domain !== "switch")) return;
-      tileEditedAt[id] = Date.now();
+      editsOf(this).touch(`tile:${id}`);
       return runStoreCommand(this, `tile:${id}`, {
         execute: () =>
           executeCommand({
@@ -832,10 +858,10 @@ export const useDashboardStore = defineStore("dashboard", {
       });
     },
     /* Start the live push connection (App.jsx calls this once on mount).
-       Pushed state_changed events land in the same fetch actions the polls
-       use; each (re)connect does a full refresh to catch changes that
-       happened while the socket was down. The views' 30s polls stay as the
-       initial load + offline fallback. */
+       Pushed state changes land in the same fetch actions the polls use; each
+       (re)connect does a full refresh to catch changes that happened while the
+       socket was down. The views' 30s polls stay as the initial load + offline
+       fallback. */
     connectLive() {
       if (liveWired) return;
       liveWired = true;
@@ -894,7 +920,7 @@ export const useDashboardStore = defineStore("dashboard", {
           this.securityState !== securityAlarm.triggeredState &&
           shouldNotifyAlarm(getPrefs())
         ) {
-          securityAlert("Alarm triggered", "The security system has been triggered.");
+          securityAlert("alarm", "Alarm triggered", "The security system has been triggered.");
         }
         this.fetchAlarm(mini);
         this.scheduleActivityRefresh(); // arm/disarm/trigger shows up in the timeline
@@ -929,6 +955,7 @@ export const useDashboardStore = defineStore("dashboard", {
           shouldNotifyZone(getPrefs(), zone.id, armed)
         ) {
           securityAlert(
+            zone.id,
             `${zone.name} ${zone.statOn.toLowerCase()}`,
             armed ? "The security system is armed." : "Zone activity.",
           );

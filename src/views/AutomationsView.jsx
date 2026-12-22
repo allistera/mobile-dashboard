@@ -36,15 +36,16 @@ export default defineComponent({
     // rarely change; a failed fetch just leaves one ungrouped list.
     const loadCategories = async (ids) => {
       try {
-        const [cats, ...entries] = await wsCommands([
+        const [cats, entries] = await wsCommands([
           { type: "config/category_registry/list", scope: "automation" },
-          ...ids.map((id) => ({ type: "config/entity_registry/get", entity_id: id })),
+          // entity id → registry entry, or null for one without an entry
+          { type: "config/entity_registry/get_entries", entity_ids: ids },
         ]);
         const names = Object.fromEntries(cats.map((cat) => [cat.category_id, cat.name]));
         const map = {};
-        for (const entry of entries) {
+        for (const [id, entry] of Object.entries(entries)) {
           const categoryId = entry?.categories?.automation;
-          if (categoryId && names[categoryId]) map[entry.entity_id] = names[categoryId];
+          if (categoryId && names[categoryId]) map[id] = names[categoryId];
         }
         categoryOf.value = map;
         categoriesLoaded = true;

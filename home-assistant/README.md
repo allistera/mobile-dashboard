@@ -1,9 +1,9 @@
 # Home Assistant state mappings
 
 One YAML file per app page. These files are the dashboard's runtime source of
-truth for Home Assistant entities, UI catalogues, fallback values, and local
-security policy. Vite loads them at build time; `src/data/*Spec.js` normalizes
-their values for the views, store, and services.
+truth for Home Assistant entities, UI catalogues, and local security policy.
+Vite loads them at build time; `src/data/*Spec.js` normalizes their values for
+the views, store, and services.
 
 ## File per page
 
@@ -89,8 +89,8 @@ Wired in `src/data/homeSpec.js` (`homeChips`) → `src/stores/dashboard.js`
 
 ## Runtime policies
 
-- `home.yaml` contains the home climate/media/lock entity mappings and fallback
-  values as well as the chip and tile catalogues.
+- `home.yaml` contains the home climate/media entity mappings as well as
+  the chip and tile catalogues.
 - `security.yaml` contains alarm modes, active-state semantics, camera actions,
   confirmation rules, command-audit limits, and background-notification sync
   policy. The same per-zone active states drive the UI, activity, browser alerts,
@@ -109,5 +109,7 @@ either copy. Sensitive commands named in `security.yaml` require confirmation;
 all dashboard commands are recorded in the local Events command audit.
 
 Set `entity` / `entities` to ids that exist in your Home Assistant instance.
-Runtime fallbacks keep the UI usable while disconnected, but commands are only
-sent when a verified connection is configured.
+Until Home Assistant reports a value the UI shows it as unknown rather than
+filling in an example. Commands are only sent when a verified connection is
+configured. Live updates are requested for exactly the entities named in these
+files (`src/data/liveEntities.js`).

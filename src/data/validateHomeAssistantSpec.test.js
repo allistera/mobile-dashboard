@@ -185,8 +185,8 @@ describe("Home Assistant YAML validation", () => {
     expectInvalid("security.yaml", badMode, "alarm.modes.Away.service");
 
     const badState = structuredClone(securitySpec);
-    badState.alarm.initial_state = "disarmed";
-    expectInvalid("security.yaml", badState, "alarm.initial_state");
+    badState.alarm.armed_states = ["armed_home"];
+    expectInvalid("security.yaml", badState, "alarm.armed_states");
 
     const malformedActiveState = structuredClone(securitySpec);
     malformedActiveState.active_states[0] = "not a state";
@@ -213,7 +213,9 @@ describe("Home Assistant YAML validation", () => {
     expectInvalid("security.yaml", unknownCamera, "camera_actions.cameras_missing");
 
     const mismatchedDomain = structuredClone(securitySpec);
-    mismatchedDomain.camera_actions.cameras_front_door[0].domain = "lock";
+    mismatchedDomain.camera_actions.cameras_front_door = [
+      { entity: "light.porch", domain: "lock", name: "Porch", icon: "lightbulb" },
+    ];
     expectInvalid("security.yaml", mismatchedDomain, "camera_actions.cameras_front_door[0].domain");
   });
 

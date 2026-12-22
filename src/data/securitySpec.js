@@ -12,8 +12,6 @@ const alarmElement = securityElements[alarmSpec.element];
 
 export const securityAlarm = {
   entity: alarmElement?.entity ?? null,
-  initialMode: alarmSpec.initial_mode ?? "Off",
-  initialState: alarmSpec.initial_state ?? "disarmed",
   triggeredState: alarmSpec.triggered_state ?? "triggered",
   armedStates: [
     ...(alarmSpec.armed_states ?? ["armed_home", "armed_away", "armed_night", "triggered"]),

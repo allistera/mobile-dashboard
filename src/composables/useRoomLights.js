@@ -30,9 +30,9 @@ function lightIcon(entityId) {
    secondary_lights): per-light toggle, brightness bar (drag or arrow keys)
    and, for colour-capable lights, a colour wheel + presets. Writes are
    optimistic through the view's versioned `runOptimisticCommand`; a poll or
-   push within `guardMs` of a local edit is ignored so it can't snap a light
-   back mid-write. Rendered by components/RoomLightsGroup.jsx. */
-export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }) {
+   push just after a local edit is ignored so it can't snap a light back
+   mid-write (`edits`, the view's edit guard, keyed by entity). Rendered by components/RoomLightsGroup.jsx. */
+export function useRoomLights({ room, runOptimisticCommand, startDrag, edits }) {
   const secLights = ref(
     room.value.secondaryLights.map((entity) => ({
       entity,
@@ -44,7 +44,6 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
       hsColor: null,
     })),
   );
-  const lightEditedAt = {}; // entity → timestamp of the last local toggle
 
   const activeColorPicker = ref(null);
   const toggleColorPicker = (entityId) => {
@@ -94,7 +93,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
       const sRounded = Math.round(s);
 
       light.hsColor = [hRounded, sRounded];
-      lightEditedAt[light.entity] = Date.now();
+      edits.touch(light.entity);
     };
 
     const commit = () => {
@@ -121,6 +120,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
       end: commit,
       cancel: () => {
         light.hsColor = previous;
+        edits.clear(light.entity);
       },
     });
     if (started) apply(event.clientX, event.clientY);
@@ -129,7 +129,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
   const setPresetColor = (light, hs) => {
     const previous = light.hsColor ? [...light.hsColor] : null;
     light.hsColor = hs;
-    lightEditedAt[light.entity] = Date.now();
+    edits.touch(light.entity);
     runOptimisticCommand({
       keys: [light.entity],
       execute: () =>
@@ -147,31 +147,32 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
     });
   };
 
+  const refreshLight = async (light, map) => {
+    try {
+      const state = await stateOf(light.entity, map);
+      if (state.attributes?.friendly_name)
+        light.name = lightName(light.entity, state.attributes.friendly_name);
+      if (edits.blocks(light.entity, () => refreshLight(light))) return;
+      light.on = state.state === "on";
+      const brightness = Number(state.attributes?.brightness);
+      light.pct = light.on
+        ? Number.isFinite(brightness)
+          ? Math.max(1, Math.round((brightness / 255) * 100))
+          : 100
+        : 0;
+
+      const modes = state.attributes?.supported_color_modes ?? [];
+      light.supportsColor = modes.some((m) => ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(m));
+      if (light.supportsColor) {
+        light.hsColor = state.attributes?.hs_color ?? null;
+      }
+    } catch {
+      // not connected / offline — keep current values
+    }
+  };
   const refreshSecondary = (map) => {
     for (const light of secLights.value) {
-      if (map && !map[light.entity]) continue;
-      stateOf(light.entity, map)
-        .then((state) => {
-          if (state.attributes?.friendly_name)
-            light.name = lightName(light.entity, state.attributes.friendly_name);
-          if (Date.now() - (lightEditedAt[light.entity] ?? 0) < guardMs) return;
-          light.on = state.state === "on";
-          const brightness = Number(state.attributes?.brightness);
-          light.pct = light.on
-            ? Number.isFinite(brightness)
-              ? Math.max(1, Math.round((brightness / 255) * 100))
-              : 100
-            : 0;
-
-          const modes = state.attributes?.supported_color_modes ?? [];
-          light.supportsColor = modes.some((m) => ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(m));
-          if (light.supportsColor) {
-            light.hsColor = state.attributes?.hs_color ?? null;
-          }
-        })
-        .catch(() => {
-          // not connected / offline — keep current values
-        });
+      if (!map || map[light.entity]) refreshLight(light, map);
     }
   };
 
@@ -183,12 +184,12 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
     secondaryPreviews[light.entity] ??= { on: light.on, pct: light.pct };
     light.pct = Math.min(100, Math.max(0, Math.round(pct)));
     light.on = light.pct > 0;
-    lightEditedAt[light.entity] = Date.now();
+    edits.touch(light.entity);
   };
   const commitSecondary = (light) => {
     const previous = secondaryPreviews[light.entity] ?? { on: light.on, pct: light.pct };
     delete secondaryPreviews[light.entity];
-    lightEditedAt[light.entity] = Date.now();
+    edits.touch(light.entity);
     const pct = light.pct;
     runOptimisticCommand({
       keys: [light.entity],
@@ -216,7 +217,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
     if (!previous) return;
     light.on = previous.on;
     light.pct = previous.pct;
-    lightEditedAt[light.entity] = 0;
+    edits.clear(light.entity);
   };
   const onLightBar = (light) => (event) => {
     const el = event.currentTarget;
@@ -250,7 +251,7 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
     const previous = { on: light.on, pct: light.pct };
     light.on = !light.on;
     if (!light.on) light.pct = 0;
-    lightEditedAt[light.entity] = Date.now();
+    edits.touch(light.entity);
     const on = light.on;
     runOptimisticCommand({
       keys: [light.entity],
@@ -272,7 +273,6 @@ export function useRoomLights({ room, runOptimisticCommand, startDrag, guardMs }
 
   return {
     secLights,
-    lightEditedAt,
     refreshSecondary,
     toggleSecondary,
     onLightBar,

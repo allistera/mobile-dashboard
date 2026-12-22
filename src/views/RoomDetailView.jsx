@@ -1,6 +1,6 @@
-import { defineComponent, ref, computed } from "vue";
+import { computed, defineComponent, onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useDashboardStore } from "../stores/dashboard.js";
+import { isClimateTargetWired, useDashboardStore } from "../stores/dashboard.js";
 import { findRoom } from "../data/rooms.js";
 import { useEscape } from "../composables/useEscape.js";
 import { useRoomStates } from "../composables/useRoomStates.js";
@@ -13,6 +13,8 @@ import {
   resolveImageUrl,
   stateOf,
 } from "../services/homeAssistant.js";
+import { createEditGuard } from "../services/editGuard.js";
+import { hvacLabel } from "../services/hvacLabel.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import Icon from "../components/Icon.jsx";
 import PresenceBanner from "../components/PresenceBanner.jsx";
@@ -26,7 +28,6 @@ const warmths = ["Warm", "Neutral", "Cool"]; // kelvin per option: room-detail.y
    top, clockwise) and sweeps 252°, so 0% brightness = 218° and 100% = 110°. */
 const DIAL_START_DEG = 218;
 const DIAL_SWEEP_DEG = 252;
-const DIAL_GUARD_MS = 6000; // ignore polled state briefly after a drag
 
 const moods = [
   {
@@ -76,9 +77,13 @@ export default defineComponent({
     }
 
     const room = computed(() => findRoom(roomId));
+    // Readings just after a local edit are ignored, then taken again. Keys:
+    // "dial", "media", "warmth", "mood" and each secondary light's entity id.
+    const edits = createEditGuard();
+    onBeforeUnmount(() => edits.dispose());
     // Warmth + Moods: primary light colour temperature and the Hue scene select
     const { warmth, warmthSupported, setWarmth, mood, moodAvailable, setMood, refreshAmbience } =
-      useRoomAmbience({ room, runOptimisticCommand, guardMs: DIAL_GUARD_MS });
+      useRoomAmbience({ room, runOptimisticCommand, edits });
 
     const close = () => router.push("/rooms");
     useEscape(close);
@@ -88,11 +93,11 @@ export default defineComponent({
 
     /* --- dial: primary-light brightness + room temperature ------------- */
     const dialEl = ref(null);
-    const dialPct = ref(70); // design placeholder until the light reports in
+    /** @type {import("vue").Ref<number | null>} null until the light reports in */
+    const dialPct = ref(null);
     const roomTemp = ref(null); // °C from temp_sensor; null → show brightness
     const dragging = ref(false);
-    let dialEditedAt = 0;
-    let dialPreviewPct = dialPct.value;
+    let dialPreviewPct = null;
 
     // Pull the primary light's brightness and the room temperature; the drag
     // guard keeps a poll from snapping the dial back mid-adjustment.
@@ -110,7 +115,8 @@ export default defineComponent({
       if (primaryLight && (!map || map[primaryLight])) {
         try {
           const state = await stateOf(primaryLight, map);
-          if (dragging.value || Date.now() - dialEditedAt < DIAL_GUARD_MS) return;
+          if (dragging.value) edits.touch("dial"); // however long it is held
+          if (edits.blocks("dial", refreshDial)) return;
           if (state.state === "on") {
             const brightness = Number(state.attributes?.brightness);
             dialPct.value = Number.isFinite(brightness)
@@ -141,25 +147,25 @@ export default defineComponent({
       if (!room.value.primaryLight) return; // unwired room — dial is display-only
       const started = startDrag(event, {
         move: (e) => {
-          dialEditedAt = Date.now();
+          edits.touch("dial");
           dialPct.value = pctFromPointer(e);
         },
         end: commitDial,
         cancel: () => {
           dragging.value = false;
           dialPct.value = dialPreviewPct;
-          dialEditedAt = 0;
+          edits.clear("dial");
         },
       });
       if (!started) return;
       dialPreviewPct = dialPct.value;
       dragging.value = true;
-      dialEditedAt = Date.now();
+      edits.touch("dial");
       dialPct.value = pctFromPointer(event);
     };
     const commitDial = () => {
       dragging.value = false;
-      dialEditedAt = Date.now();
+      edits.touch("dial");
       const pct = dialPct.value;
       const previous = dialPreviewPct;
       runOptimisticCommand({
@@ -186,20 +192,27 @@ export default defineComponent({
     // dragging (live feedback) or when the room has no temperature sensor.
     const showTemp = computed(() => !dragging.value && roomTemp.value != null);
     const handleAngle = computed(() => DIAL_START_DEG + (dialPct.value / 100) * DIAL_SWEEP_DEG);
+    const dialReadout = computed(() => {
+      if (showTemp.value) return `${Math.round(roomTemp.value)}°`;
+      if (dialPct.value === null) return "—";
+      return dialPct.value === 0 && !dragging.value ? "Off" : `${dialPct.value}%`;
+    });
+    // nothing to show in a room with neither a light nor a sensor wired
+    const hasDial = Boolean(room.value.primaryLight || room.value.tempSensor);
+    const hvac = computed(() => hvacLabel(store.climateAction));
 
     /* --- lights group: the room's secondary_lights (see useRoomLights) --- */
-    const lights = useRoomLights({ room, runOptimisticCommand, startDrag, guardMs: DIAL_GUARD_MS });
-    const { secLights, lightEditedAt, refreshSecondary } = lights;
+    const lights = useRoomLights({ room, runOptimisticCommand, startDrag, edits });
+    const { secLights, refreshSecondary } = lights;
 
     /* --- media card: the room's media_player (only when defined) -------- */
     const media = ref({
       title: "Nothing playing",
       source: "",
       art: "",
-      playing: false,
+      state: "unknown", // the player's raw state
       details: {}, // full attributes, for the player dialog
     });
-    let mediaEditedAt = 0;
 
     const refreshMedia = async (map) => {
       if (!room.value.mediaPlayer) return;
@@ -209,8 +222,8 @@ export default defineComponent({
         media.value.title = state.attributes?.media_title ?? "Nothing playing";
         media.value.art = resolveImageUrl(state.attributes?.entity_picture);
         media.value.details = state.attributes ?? {};
-        if (Date.now() - mediaEditedAt < DIAL_GUARD_MS) return;
-        media.value.playing = state.state === "playing";
+        if (edits.blocks("media", refreshMedia)) return;
+        media.value.state = state.state;
       } catch {
         // not connected / offline — keep current values
       }
@@ -218,9 +231,9 @@ export default defineComponent({
 
     /* Play/pause the room's player, optimistically flipping the icon. */
     const toggleRoomMedia = () => {
-      const previous = media.value.playing;
-      media.value.playing = !media.value.playing;
-      mediaEditedAt = Date.now();
+      const previous = media.value.state;
+      media.value.state = previous === "playing" ? "paused" : "playing";
+      edits.touch("media");
       runOptimisticCommand({
         keys: [room.value.mediaPlayer],
         execute: () =>
@@ -231,7 +244,7 @@ export default defineComponent({
             label: `Toggle ${room.value.name} media`,
           }),
         rollback: () => {
-          media.value.playing = previous;
+          media.value.state = previous;
         },
         cancellationMessage: `${room.value.name} media command cancelled.`,
         failureMessage: `${room.value.name} media command failed.`,
@@ -300,12 +313,12 @@ export default defineComponent({
       const previousLights = new Map(
         secLights.value.map((light) => [light.entity, { on: light.on, pct: light.pct }]),
       );
-      dialPct.value = 0;
-      dialEditedAt = Date.now();
+      if (room.value.primaryLight) dialPct.value = 0;
+      edits.touch("dial");
       for (const light of secLights.value) {
         light.on = false;
         light.pct = 0;
-        lightEditedAt[light.entity] = Date.now();
+        edits.touch(light.entity);
       }
       runOptimisticCommand({
         keys: targets,
@@ -347,7 +360,7 @@ export default defineComponent({
           </div>
 
           {/* sheet */}
-          <div class="sheet">
+          <div class={["sheet", { "no-dial": !hasDial }]}>
             {/* presence detection info bar */}
             {room.value.presenceSensor && (
               <PresenceBanner
@@ -356,28 +369,25 @@ export default defineComponent({
               />
             )}
 
-            {/* dial — drag around the ring to set the primary light */}
-            <div
-              class="dial"
-              ref={dialEl}
-              style={room.value.primaryLight ? "touch-action:none" : undefined}
-              onPointerdown={onDialDown}
-            >
-              <div class="handle-arm" style={`transform:rotate(${handleAngle.value}deg)`}>
-                <div class="handle"></div>
+            {/* dial — drag around the ring to set the primary light; the
+                face covers the ring's middle, so touching it changes nothing */}
+            {hasDial && (
+              <div class="dial" ref={dialEl}>
+                {room.value.primaryLight && <div class="ring" onPointerdown={onDialDown}></div>}
+                {dialPct.value !== null && (
+                  <div class="handle-arm" style={`transform:rotate(${handleAngle.value}deg)`}>
+                    <div class="handle"></div>
+                  </div>
+                )}
+                <div class="face">
+                  <Icon name={showTemp.value ? "device_thermostat" : "wb_incandescent"} fill />
+                  <span class="val">{dialReadout.value}</span>
+                  <span class="cap">
+                    {showTemp.value || !room.value.primaryLight ? "Temperature" : "Brightness"}
+                  </span>
+                </div>
               </div>
-              <div class="face">
-                <Icon name={showTemp.value ? "device_thermostat" : "wb_incandescent"} fill />
-                <span class="val">
-                  {showTemp.value
-                    ? `${Math.round(roomTemp.value)}°`
-                    : dialPct.value === 0 && !dragging.value
-                      ? "Off"
-                      : `${dialPct.value}%`}
-                </span>
-                <span class="cap">{showTemp.value ? "Temperature" : "Brightness"}</span>
-              </div>
-            </div>
+            )}
 
             {/* warmth segmented */}
             <div class="segmented">
@@ -427,7 +437,7 @@ export default defineComponent({
                 title={media.value.title}
                 source={media.value.source || room.value.name}
                 art={media.value.art}
-                playing={media.value.playing}
+                state={media.value.state}
                 entityId={room.value.mediaPlayer}
                 sources={room.value.mediaSources}
                 details={media.value.details}
@@ -439,27 +449,28 @@ export default defineComponent({
             {/* lights group — the room's secondary_lights from rooms.yaml */}
             <RoomLightsGroup lights={lights} />
 
-            {room.value.id !== "living-room" && (
+            {isClimateTargetWired() && room.value.id !== "living-room" && (
               <div
                 class="climate-card"
                 style="align-items: center; justify-content: center; gap: 8px; padding: 20px;"
               >
-                <div class="label" style="align-self: flex-start;">
-                  <Icon name="mode_heat" fill />
-                  HEATING · {room.value.name}
-                </div>
+                {hvac.value && (
+                  <div class="label" style="align-self: flex-start;">
+                    <Icon name={hvac.value.icon} fill />
+                    {hvac.value.text} · {room.value.name}
+                  </div>
+                )}
 
-                <ThermostatDial large statusLabel="Heating" />
+                <ThermostatDial large statusLabel={hvac.value?.text} />
 
-                <div
-                  class="subtle"
-                  style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;"
-                >
-                  Indoor temperature is{" "}
-                  {roomTemp.value != null
-                    ? `${Math.round(roomTemp.value)}°`
-                    : `${store.currentTemp}°`}
-                </div>
+                {(roomTemp.value ?? store.currentTemp) !== null && (
+                  <div
+                    class="subtle"
+                    style="font-size: 12.5px; color: var(--muted2); margin-top: 4px;"
+                  >
+                    Indoor temperature is {Math.round(roomTemp.value ?? store.currentTemp)}°
+                  </div>
+                )}
               </div>
             )}
           </div>

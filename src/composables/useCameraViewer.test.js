@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ref } from "vue";
 import { saveConfig } from "../services/homeAssistant.js";
-import { cameraActions } from "../data/securitySpec.js";
 import { actionButtonState, isActionable, stateLabel, useCameraViewer } from "./useCameraViewer.js";
 
 function memoryStorage() {
@@ -114,15 +113,23 @@ describe("useCameraViewer", () => {
   const front = { id: "cameras_front_door", entity: "camera.front", name: "Front", img: "/f.jpg" };
   const garden = { id: "cameras_back_garden", entity: "camera.back", name: "Back", img: "/b.jpg" };
   const side = { id: "cameras_front_garden", entity: "camera.side", name: "Side", img: "/s.jpg" };
+  const actions = {
+    [front.id]: [light],
+    [garden.id]: [{ entity: "light.garden", name: "Garden", icon: "lightbulb", domain: "light" }],
+  };
   const placeholder = { id: "cameras_placeholder", name: "Garage", bg: "x" };
   let camera;
 
   beforeEach(() => {
     vi.stubGlobal("sessionStorage", memoryStorage());
     vi.stubGlobal("localStorage", memoryStorage());
-    vi.stubGlobal("document", { visibilityState: "hidden" });
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    camera = useCameraViewer({ cameras: ref([front, placeholder, garden, side]) });
+    camera = useCameraViewer({ cameras: ref([front, placeholder, garden, side]), actions });
   });
 
   afterEach(() => {
@@ -149,7 +156,7 @@ describe("useCameraViewer", () => {
       src: "/f.jpg",
       video: false,
     });
-    expect(camera.activeActions.value).toEqual(cameraActions[front.id]);
+    expect(camera.activeActions.value).toEqual(actions[front.id]);
   });
 
   it("falls back to MJPEG when the stream resolves but video setup fails", async () => {
@@ -190,7 +197,7 @@ describe("useCameraViewer", () => {
 
   it("records an unreadable action as unknown instead of guessing", async () => {
     await camera.openCamera(front);
-    const [action] = cameraActions[front.id];
+    const [action] = actions[front.id];
     await vi.waitFor(() =>
       expect(camera.actionStates.value[action.entity]).toEqual({
         state: "unavailable",

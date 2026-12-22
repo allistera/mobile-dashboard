@@ -331,18 +331,32 @@ export function fetchAutomationConfig(automationId) {
 /* Create (or overwrite) an automation. POST /api/config/automation/config/<id>
    with the config JSON — HA validates the shape, stores it in
    automations.yaml, and reloads automations automatically. */
-export function saveAutomationConfig(automationId, config) {
-  return haFetch(`/api/config/automation/config/${encodeURIComponent(automationId)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(config),
-  });
+export async function saveAutomationConfig(automationId, config) {
+  const result = await haFetch(
+    `/api/config/automation/config/${encodeURIComponent(automationId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    },
+  );
+  expireStatesSnapshot(); // automations aren't pushed (see liveEntities.js)
+  return result;
 }
 
-export function deleteAutomationConfig(automationId) {
-  return haFetch(`/api/config/automation/config/${encodeURIComponent(automationId)}`, {
-    method: "DELETE",
-  });
+export async function deleteAutomationConfig(automationId) {
+  const result = await haFetch(
+    `/api/config/automation/config/${encodeURIComponent(automationId)}`,
+    { method: "DELETE" },
+  );
+  expireStatesSnapshot();
+  return result;
+}
+
+/* The name of the Home Assistant user the saved token belongs to. */
+export async function fetchUserName() {
+  const [user] = await wsCommands([{ type: "auth/current_user" }]);
+  return user?.name ?? "";
 }
 
 /* Fetch the logbook: every individual event (state change, automation

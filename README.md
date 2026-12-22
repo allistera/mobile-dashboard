@@ -78,8 +78,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 `home-assistant/*.yaml` is the runtime source of truth, not just documentation. The loaders in
 `src/data/` normalize it for the views and store:
 
-- `home.yaml` and `rooms.yaml` define entities, display flags, chips, device lists, and fallback
-  values used when Home Assistant is unavailable.
+- `home.yaml` and `rooms.yaml` define entities, display flags, chips, and device lists. A value
+  Home Assistant has not reported is shown as unknown.
 - `security.yaml` defines alarm modes, camera actions, active states, command confirmations,
   audit limits, and background-notification policy. Background sync removes previously installed
   dashboard automations that no longer correspond to a YAML zone.
@@ -94,13 +94,16 @@ See `home-assistant/README.md` for the schemas and runtime mapping.
 
 The REST client shares a pending Home Assistant snapshot across views and reuses it for
 five seconds after it resolves. The live connection updates that snapshot and expires it
-when the connection drops. The dashboard store handles shared controls. Room views use
+when the connection drops. It asks Home Assistant only for the entities named in the YAML
+(`src/data/liveEntities.js`), not for every change in the house. The dashboard store handles
+shared controls. Room views use
 `useRoomStates` to subscribe to their own entities and refresh on reconnect. They poll
 every 30 seconds while visible, slowing to five minutes while live updates are connected.
 
 ## Design system
 
-- **Type** — Bricolage Grotesque (display), Plus Jakarta Sans (UI), Material Symbols Rounded (icons)
+- **Type** — Bricolage Grotesque (display), Plus Jakarta Sans (UI), Material Symbols Rounded (icons;
+  only those in use ship, so run `npm run icons` after using a new one)
 - **Palette** — warm off-white surfaces with a purple (`oklch(0.59 0.16 320)`) accent, defined as
   CSS custom properties in `src/assets/styles.css`
 - **Shape** — soft 20–24px card radii, a 54px device-frame radius

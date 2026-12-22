@@ -5,13 +5,16 @@ import {
   resolveImageUrl,
   wsCommands,
 } from "../services/homeAssistant.js";
+import { onStateChange } from "../services/haLive.js";
 import { stepIndex, swipeDirection } from "../services/gestures.js";
 import { cameraActions } from "../data/securitySpec.js";
 import { useEscape } from "./useEscape.js";
+import { createVisiblePoller, LIVE_RECONCILE_MS } from "./usePollWhileVisible.js";
 
 // How long after a user toggle the action poll leaves that entity alone, so a
 // poll can't revert an in-flight write (matches the store's post-edit guard).
 export const ACTION_EDIT_GUARD_MS = 6000;
+const ACTION_POLL_MS = 30000; // only while the live connection is down
 const isUnknownState = (state) => state === "unavailable" || state === "unknown";
 // Only these states have an obvious opposite to toggle to. Anything else
 // (jammed, locking, unlocking, open, unavailable...) is shown as-is and the
@@ -62,9 +65,10 @@ export function actionButtonState(action, stateObj, pending) {
 
    Also owns the per-camera action buttons (security.yaml camera_actions),
    swipe / arrow-key / dot navigation between wired cameras, and closing on
-   Esc or unmount. `cameras` is the screen's camera list (a ref/computed).
+   Esc or unmount. `cameras` is the screen's camera list (a ref/computed);
+   `actions` maps a camera id to its buttons.
    Rendered by components/CameraViewer.jsx. */
-export function useCameraViewer({ cameras }) {
+export function useCameraViewer({ cameras, actions = cameraActions }) {
   const viewer = ref(null); // { name, src, video } | null
   const videoEl = ref(null);
   // Clearing src before unmount makes the browser drop the MJPEG connection
@@ -146,7 +150,7 @@ export function useCameraViewer({ cameras }) {
   const actionStates = ref({});
   const actionPending = ref({});
   const actionError = ref("");
-  let actionsTimer = null;
+  let actionsPoller = null;
   const actionEditedAt = {}; // entity -> ms of the last user toggle
 
   // Skip entities with a write in flight or edited within the guard window,
@@ -155,25 +159,33 @@ export function useCameraViewer({ cameras }) {
     actionPending.value[entity] ||
     Date.now() - (actionEditedAt[entity] ?? 0) < ACTION_EDIT_GUARD_MS;
 
+  const showActionState = (action, state) => {
+    actionStates.value[action.entity] = {
+      state: state.state,
+      name: state.attributes?.friendly_name ?? action.name,
+    };
+  };
+  const applyActionChange = (entity, state) => {
+    const action = activeActions.value.find((item) => item.entity === entity);
+    if (action && !isActionGuarded(entity)) showActionState(action, state);
+  };
+
   const loadActionStates = async () => {
     if (!activeActions.value.length) return;
-    const actions = activeActions.value;
-    const promises = actions.map(async (action) => {
+    const shown = activeActions.value;
+    const promises = shown.map(async (action) => {
       if (isActionGuarded(action.entity)) return;
       try {
         const state = await fetchState(action.entity);
         // viewer switched camera or a write started while fetching
-        if (activeActions.value !== actions || isActionGuarded(action.entity)) return;
-        actionStates.value[action.entity] = {
-          state: state.state,
-          name: state.attributes?.friendly_name ?? action.name,
-        };
+        if (activeActions.value !== shown || isActionGuarded(action.entity)) return;
+        showActionState(action, state);
       } catch {
         // Never invent a lock/light state. A transient failure keeps the
         // last known value (same as the screen's "last known state" mode);
         // with nothing known yet, record it as unknown so the button is
         // disabled rather than offering a guessed action.
-        if (activeActions.value !== actions) return;
+        if (activeActions.value !== shown) return;
         if (actionStates.value[action.entity] === undefined) {
           actionStates.value[action.entity] = { state: "unavailable", name: action.name };
         }
@@ -189,16 +201,20 @@ export function useCameraViewer({ cameras }) {
     stopHls();
     autoplayBlocked.value = false;
     if (streamImg.value) streamImg.value.src = "";
-    activeActions.value = cameraActions[cam.id] || [];
+    activeActions.value = actions[cam.id] ?? [];
     actionStates.value = {};
     actionPending.value = {};
     actionError.value = "";
 
-    loadActionStates();
-    if (actionsTimer) clearInterval(actionsTimer);
-    actionsTimer = setInterval(() => {
-      if (document.visibilityState === "visible") loadActionStates();
-    }, 4000);
+    actionsPoller?.stop();
+    actionsPoller = null;
+    if (activeActions.value.length) {
+      // changes arrive as pushes; the poll covers the time without them
+      actionsPoller = createVisiblePoller(loadActionStates, ACTION_POLL_MS, {
+        liveMs: LIVE_RECONCILE_MS,
+      });
+      actionsPoller.start();
+    }
 
     viewer.value = { id: cam.id, name: cam.name, src: cam.img, video: false };
     try {
@@ -261,7 +277,11 @@ export function useCameraViewer({ cameras }) {
   };
   onMounted(() => {
     window.addEventListener("keydown", onViewerKey);
-    onUnmounted(() => window.removeEventListener("keydown", onViewerKey));
+    const stopChanges = onStateChange(applyActionChange);
+    onUnmounted(() => {
+      window.removeEventListener("keydown", onViewerKey);
+      stopChanges();
+    });
   });
 
   const toggleAction = async (action) => {
@@ -325,10 +345,8 @@ export function useCameraViewer({ cameras }) {
     activeActions.value = [];
     actionPending.value = {};
     actionError.value = "";
-    if (actionsTimer) {
-      clearInterval(actionsTimer);
-      actionsTimer = null;
-    }
+    actionsPoller?.stop();
+    actionsPoller = null;
   };
   onUnmounted(closeViewer);
   useEscape(closeViewer);

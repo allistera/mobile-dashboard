@@ -13,7 +13,8 @@ const KEY_COMMIT_DELAY_MS = 600; // pause after the last key press before writin
 /* Radial heating-target dial shared by the Home climate hero and the Room
    detail climate card. Reads/writes the store's climate target: dragging
    previews locally and commits once on release (like the brightness bars);
-   keys preview and commit once typing pauses. Display-only while unwired. */
+   keys preview and commit once typing pauses. Display-only until Home Assistant
+   has reported the target. */
 export default defineComponent({
   name: "ThermostatDial",
   props: {
@@ -23,6 +24,7 @@ export default defineComponent({
   },
   setup(props) {
     const store = useDashboardStore();
+    const isReady = () => isClimateTargetWired() && store.setTemp !== null;
 
     const bounds = () => ({ min: store.setTempMin || 15, max: store.setTempMax || 25 });
 
@@ -39,7 +41,7 @@ export default defineComponent({
     const startDrag = usePointerDrag();
 
     const onPointerdown = (event) => {
-      if (!isClimateTargetWired()) return;
+      if (!isReady()) return;
       const rect = event.currentTarget.getBoundingClientRect();
       const { min, max } = bounds();
       let temp;
@@ -80,7 +82,7 @@ export default defineComponent({
     };
 
     const onKeydown = (event) => {
-      if (!isClimateTargetWired()) return;
+      if (!isReady()) return;
       const step = store.setTempStep || 0.5;
       const { min, max } = bounds();
       const targets = {
@@ -106,18 +108,18 @@ export default defineComponent({
       const gradientId = props.large ? "thermostat-gradient-large" : "thermostat-gradient";
       const strokeWidth = props.large ? "5.5" : "6.5";
       const { min, max } = bounds();
-      const wired = isClimateTargetWired();
+      const ready = isReady();
       return (
         <div
           class={["thermo-dial", { large: props.large }]}
           role="slider"
-          tabindex={wired ? 0 : undefined}
-          aria-disabled={wired ? undefined : "true"}
+          tabindex={ready ? 0 : undefined}
+          aria-disabled={ready ? undefined : "true"}
           aria-label={props.label}
           aria-valuemin={min}
           aria-valuemax={max}
-          aria-valuenow={store.setTemp}
-          aria-valuetext={`${store.setTemp} °C`}
+          aria-valuenow={store.setTemp ?? undefined}
+          aria-valuetext={ready ? `${store.setTemp} °C` : "Unknown"}
           onPointerdown={onPointerdown}
           onKeydown={onKeydown}
           onBlur={commitKeys}
@@ -158,7 +160,7 @@ export default defineComponent({
             />
           </svg>
           <div class="dial-face">
-            <span class="target-val">{store.setTemp}°</span>
+            <span class="target-val">{store.setTemp === null ? "—" : <>{store.setTemp}°</>}</span>
             <span class="status-lbl">{props.statusLabel}</span>
           </div>
         </div>

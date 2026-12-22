@@ -22,16 +22,15 @@ export function sceneForMood(mood, options, scenes = moodScenes) {
    select) for the room detail screen. Wiring comes from rooms.yaml
    (primary_light, scene_select) and room-detail.yaml (kelvin buckets, mood
    scene names). Writes are optimistic through the view's versioned
-   `runOptimisticCommand`; polls within `guardMs` of a local edit are ignored. */
-export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
+   `runOptimisticCommand`; readings just after a local edit are ignored (`edits`,
+   the view's edit guard). */
+export function useRoomAmbience({ room, runOptimisticCommand, edits }) {
   const warmth = ref(null); // "Warm" | "Neutral" | "Cool" | null (off / unknown)
   const warmthSupported = ref(false);
   let kelvinRange = { min: 0, max: Infinity };
-  let warmthEditedAt = 0;
 
   const mood = ref(null);
   const sceneOptions = ref([]); // scene names the room's select offers
-  let moodEditedAt = 0;
 
   const refreshAmbience = async (map) => {
     const { primaryLight, sceneSelect } = room.value;
@@ -44,7 +43,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
           min: Number(attrs.min_color_temp_kelvin) || 0,
           max: Number(attrs.max_color_temp_kelvin) || Infinity,
         };
-        if (Date.now() - warmthEditedAt >= guardMs) {
+        if (!edits.blocks("warmth", refreshAmbience)) {
           const kelvin = Number(attrs.color_temp_kelvin);
           warmth.value =
             state.state === "on" && Number.isFinite(kelvin) && kelvin > 0
@@ -59,7 +58,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
       try {
         const state = await stateOf(sceneSelect, map);
         sceneOptions.value = [...(state.attributes?.options ?? [])];
-        if (Date.now() - moodEditedAt >= guardMs) {
+        if (!edits.blocks("mood", refreshAmbience)) {
           const matched = Object.keys(moodScenes).find((id) =>
             moodScenes[id].includes(state.state),
           );
@@ -77,7 +76,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
     if (!primaryLight || !warmthSupported.value || !target) return;
     const previous = warmth.value;
     warmth.value = option;
-    warmthEditedAt = Date.now();
+    edits.touch("warmth");
     const kelvin = Math.round(Math.min(kelvinRange.max, Math.max(kelvinRange.min, target)));
     runOptimisticCommand({
       keys: [`${primaryLight}:warmth`],
@@ -102,7 +101,7 @@ export function useRoomAmbience({ room, runOptimisticCommand, guardMs }) {
     if (!sceneSelect || !scene) return;
     const previous = mood.value;
     mood.value = id;
-    moodEditedAt = Date.now();
+    edits.touch("mood");
     runOptimisticCommand({
       keys: [sceneSelect],
       execute: () =>

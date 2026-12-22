@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { computed } from "vue";
 import { saveConfig } from "../services/homeAssistant.js";
+import { createEditGuard } from "../services/editGuard.js";
 import { createOptimisticCommandRunner } from "../services/uiCommandReliability.js";
 import { nearestWarmth, sceneForMood, useRoomAmbience } from "./useRoomAmbience.js";
 
@@ -66,7 +67,7 @@ describe("useRoomAmbience", () => {
     ambience = useRoomAmbience({
       room,
       runOptimisticCommand: createOptimisticCommandRunner(() => {}),
-      guardMs: 6000,
+      edits: createEditGuard(),
     });
   });
 

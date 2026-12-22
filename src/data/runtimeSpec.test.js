@@ -10,17 +10,14 @@ describe("YAML runtime configuration", () => {
       outdoorTemperature: {
         entity: "sensor.outdoor_temperature_temperature",
         value: "state",
-        fallback: null,
       },
       currentTemperature: {
         entity: "sensor.average_indoor_temperature",
         value: "state",
-        fallback: 21,
       },
       targetTemperature: {
         entity: null,
         value: "state",
-        fallback: 23,
         min: 15,
         max: 25,
         step: 0.5,
@@ -30,29 +27,24 @@ describe("YAML runtime configuration", () => {
           entity: null,
           value: "attributes.hvac_action",
           fallbackValue: "state",
-          fallback: "heat",
         },
       },
       mediaPlayer: {
         art: {
           entity: "media_player.living_room_apple_tv",
           value: "attributes.entity_picture",
-          fallback: "",
         },
         title: {
           entity: "media_player.living_room_apple_tv",
           value: "attributes.media_title",
-          fallback: "Golden Hour",
         },
         source: {
           entity: "media_player.living_room_apple_tv",
           value: "attributes.friendly_name",
-          fallback: "Kitchen speakers",
         },
         state: {
           entity: "media_player.living_room_apple_tv",
           value: "state",
-          fallback: "playing",
         },
       },
     });
@@ -70,7 +62,6 @@ describe("YAML runtime configuration", () => {
         unit: "Mbps",
         decimals: 0,
         hours: 24,
-        fallback: 118,
       },
       {
         id: "stat_average_heating",
@@ -82,7 +73,6 @@ describe("YAML runtime configuration", () => {
         unit: "°C",
         decimals: 1,
         hours: 24,
-        fallback: 19,
       },
       {
         id: "stat_disk_app_usage",
@@ -94,15 +84,12 @@ describe("YAML runtime configuration", () => {
         unit: "%",
         decimals: 0,
         hours: 24,
-        fallback: 55,
       },
     ]);
   });
 
   it("drives alarm modes, confirmations, audit retention, and camera actions", () => {
     expect(security.securityAlarm.entity).toBe("alarm_control_panel.alarmo");
-    expect(security.securityAlarm.initialMode).toBe("Away");
-    expect(security.securityAlarm.initialState).toBe("armed_away");
     expect(security.securityAlarm.triggeredState).toBe("triggered");
     expect(security.securityAlarm.armedStates).toEqual([
       "armed_home",
@@ -126,12 +113,7 @@ describe("YAML runtime configuration", () => {
       "home",
       "occupied",
     ]);
-    expect(security.cameraActions.cameras_front_door).toContainEqual({
-      entity: "light.downstairs_hallway_downstairs_hallway_light",
-      name: "Porch Light",
-      icon: "lightbulb",
-      domain: "light",
-    });
+    expect(security.cameraActions).toEqual({}); // no outdoor lights or locks to control
     expect(security.securityZones[0].activeStates).toEqual(security.securityActiveStates);
     expect(security.commandPolicy.confirmations["lock.unlock"]).toBe("Unlock Front Door?");
   });

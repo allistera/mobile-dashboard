@@ -1,11 +1,13 @@
 import { computed, defineComponent, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
-import { useDashboardStore } from "../stores/dashboard.js";
+import { isClimateTargetWired, useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
+import { hvacLabel } from "../services/hvacLabel.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { useDragScroll } from "../composables/useDragScroll.js";
 import { useMarquee } from "../composables/useMarquee.js";
+import { usePointerDrag } from "../composables/usePointerDrag.js";
 import { homeChips, homeMediaSources, homeRuntime } from "../data/homeSpec.js";
 import Icon from "../components/Icon.jsx";
 import MediaDialog from "../components/MediaDialog.jsx";
@@ -14,16 +16,6 @@ import StatTile from "../components/StatTile.jsx";
 import ThermostatDial from "../components/ThermostatDial.jsx";
 
 const doorIds = ["zones_front_door", "zones_back_door"];
-
-// Climate hero label + icon per hvac_action (or hvac_mode fallback).
-const hvacLabels = {
-  heating: { text: "HEATING", icon: "mode_heat" },
-  heat: { text: "HEATING", icon: "mode_heat" },
-  cooling: { text: "COOLING", icon: "ac_unit" },
-  cool: { text: "COOLING", icon: "ac_unit" },
-  idle: { text: "IDLE", icon: "thermostat" },
-  off: { text: "OFF", icon: "power_settings_new" },
-};
 
 export default defineComponent({
   name: "HomeView",
@@ -57,13 +49,7 @@ export default defineComponent({
       overflowing: titleScrolling,
     } = useMarquee(mediaTitle);
 
-    const hvac = computed(
-      () =>
-        hvacLabels[climateAction.value] ?? {
-          text: String(climateAction.value).toUpperCase(),
-          icon: "thermostat",
-        },
-    );
+    const hvac = computed(() => hvacLabel(climateAction.value));
 
     // Pull the live home values from Home Assistant, then refresh them
     // periodically so the hero + running-now rows track real device state.
@@ -92,9 +78,10 @@ export default defineComponent({
     // shared states dump, so they refresh on their own slower cadence.
     usePollWhileVisible(() => store.refreshStatsHistory(), 300000);
 
-    // Drag/click the brightness bar to set the light's level. Pointer capture
-    // keeps tracking the drag even if it leaves the bar; HA is written on
-    // release (previewBrightness is visual-only during the drag).
+    // Drag/click the brightness bar to set the light's level: visual only
+    // while dragging, written to HA on release, and put back if the browser
+    // takes the gesture or the view unmounts mid-drag.
+    const startDrag = usePointerDrag();
     const onBrightnessPointer = (tile) => (event) => {
       const el = event.currentTarget;
       let pct = 0;
@@ -104,18 +91,12 @@ export default defineComponent({
         pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
         store.previewBrightness(tile.id, pct);
       };
-      el.setPointerCapture?.(event.pointerId);
-      apply(event.clientX);
-      const move = (e) => apply(e.clientX);
-      const end = () => {
-        el.removeEventListener("pointermove", move);
-        el.removeEventListener("pointerup", end);
-        el.removeEventListener("pointercancel", end);
-        store.setBrightness(tile.id, pct);
-      };
-      el.addEventListener("pointermove", move);
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
+      const started = startDrag(event, {
+        move: (e) => apply(e.clientX),
+        end: () => store.setBrightness(tile.id, pct),
+        cancel: () => store.cancelBrightnessPreview(tile.id),
+      });
+      if (started) apply(event.clientX);
     };
 
     const onBrightnessKey = (tile) => (event) => {
@@ -143,6 +124,8 @@ export default defineComponent({
             <button
               type="button"
               class={["switch", { on: tile.on }]}
+              role="switch"
+              aria-checked={tile.on ? "true" : "false"}
               aria-label={`Toggle ${tile.name}`}
               onClick={() => store.toggleTile(tile.id)}
             >
@@ -184,6 +167,8 @@ export default defineComponent({
             <button
               type="button"
               class={["switch", { on: tile.on }]}
+              role="switch"
+              aria-checked={tile.on ? "true" : "false"}
               aria-label={`Toggle ${tile.name}`}
             >
               <span class="knob"></span>
@@ -249,14 +234,16 @@ export default defineComponent({
         {/* climate hero */}
         <div class="card climate-hero" style="border-radius:24px; padding: 14px 18px;">
           <div style="flex: 1; min-width: 0;">
-            <div class="label">
-              <Icon name={hvac.value.icon} fill />
-              {hvac.value.text}
-            </div>
-            <div class="temp">{currentTemp.value}°</div>
+            {hvac.value && (
+              <div class="label">
+                <Icon name={hvac.value.icon} fill />
+                {hvac.value.text}
+              </div>
+            )}
+            <div class="temp">{currentTemp.value === null ? "—" : <>{currentTemp.value}°</>}</div>
             <div class="sub">Average house temp</div>
           </div>
-          <ThermostatDial statusLabel={hvac.value.text} />
+          {isClimateTargetWired() && <ThermostatDial statusLabel={hvac.value?.text} />}
         </div>
 
         {/* running now */}
@@ -312,7 +299,14 @@ export default defineComponent({
               </div>
               {display.value.media_play_state && (
                 <div class="media-ctrls">
-                  <Icon name="skip_previous" />
+                  <button
+                    type="button"
+                    class="skipbtn"
+                    aria-label="Previous track"
+                    onClick={() => store.controlMedia("media_previous_track")}
+                  >
+                    <Icon name="skip_previous" />
+                  </button>
                   <button
                     type="button"
                     class="playbtn"
@@ -321,27 +315,16 @@ export default defineComponent({
                   >
                     <Icon name={mediaState.value === "playing" ? "pause" : "play_arrow"} fill />
                   </button>
-                  <Icon name="skip_next" />
+                  <button
+                    type="button"
+                    class="skipbtn"
+                    aria-label="Next track"
+                    onClick={() => store.controlMedia("media_next_track")}
+                  >
+                    <Icon name="skip_next" />
+                  </button>
                 </div>
               )}
-            </div>
-          )}
-          {(display.value.front_door_lock_state || display.value.front_door_last_changed) && (
-            <div class="listrow">
-              <div class="iconcell">
-                <Icon name="lock" fill />
-              </div>
-              <div class="meta">
-                <div class="t">Front door</div>
-                <div class="s">
-                  {display.value.front_door_lock_state && <span>Locked</span>}
-                  {display.value.front_door_lock_state &&
-                    display.value.front_door_last_changed &&
-                    " · "}
-                  {display.value.front_door_last_changed && <span>2m ago</span>}
-                </div>
-              </div>
-              {display.value.front_door_lock_state && <div class="badge">Secured</div>}
             </div>
           )}
         </div>
@@ -349,7 +332,6 @@ export default defineComponent({
         {/* quick controls */}
         <div class="row-between" style="margin-top:2px">
           <span class="section-head">Quick controls</span>
-          <span class="section-link accent">All devices</span>
         </div>
         <div class="tiles">{tiles.value.map(renderTile)}</div>
 
