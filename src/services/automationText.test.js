@@ -204,6 +204,42 @@ describe("automation section presentation", () => {
     ]);
   });
 
+  const lightOn = { condition: "state", entity_id: "light.kitchen", state: "on" };
+  const textOf = (config) => {
+    const lines = ({ text, children = [] }) => [text, ...children.flatMap(lines)];
+    const sections = automationText.describeAutomation({ ...validConfig, ...config }, (id) => id);
+    return automationText
+      .automationSectionList(sections)
+      .flatMap(({ items }) => items.flatMap(lines))
+      .join("\n");
+  };
+
+  it("describes a numeric trigger with both bounds as a range", () => {
+    const trigger = { trigger: "numeric_state", entity_id: "sensor.temp", above: 18, below: 22 };
+    expect(textOf({ triggers: [trigger] })).toContain("sensor.temp goes between 18 and 22");
+  });
+
+  it("shows the conditions of repeats and of grouped if/choose steps", () => {
+    const condition = automationText.describeCondition(lightOn, (id) => id).text;
+    const group = {
+      condition: "or",
+      conditions: [lightOn, { condition: "not", conditions: [lightOn] }],
+    };
+    const sequence = [{ delay: 5 }];
+    const text = textOf({
+      actions: [
+        { repeat: { while: [lightOn], sequence } },
+        { repeat: { until: [lightOn], sequence } },
+        { if: [group], else: sequence },
+        { choose: [{ conditions: [group], sequence }] },
+      ],
+    });
+    expect(text).toContain(`Repeat while ${condition}:`);
+    expect(text).toContain(`Repeat until ${condition}:`);
+    const grouped = `If any of (${condition}; none of (${condition})):`;
+    expect(text.split(grouped)).toHaveLength(3); // the if and the choose
+  });
+
   it("renders nested automation steps through one shared renderer", () => {
     const nodes = automationText.renderAutomationSteps([
       { text: "turn on kitchen", children: [{ text: "wait 5 min" }] },
