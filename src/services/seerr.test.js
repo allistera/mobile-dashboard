@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { seerrConnection } from "./seerr.js";
+import { searchMedia, seerrConnection } from "./seerr.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -59,5 +59,46 @@ describe("Seerr connection", () => {
     seerrConnection.clear();
     expect(seerrConnection.get()).toBeNull();
     expect(sessionStorage.getItem("homeAssistant")).toBe("ha");
+  });
+
+  it("searches the saved server and keeps only movies and series", async () => {
+    seerrConnection.save(credentials);
+    const fetchMock = respondWith(
+      JSON.stringify({
+        results: [
+          {
+            id: 603,
+            mediaType: "movie",
+            title: "The Matrix",
+            releaseDate: "1999-03-31",
+            posterPath: "/matrix.jpg",
+            mediaInfo: { status: 5 },
+          },
+          { id: 6384, mediaType: "person", name: "Keanu Reeves" },
+          { id: 2, mediaType: "collection", title: "The Matrix Collection" },
+          { id: 603, mediaType: "tv", name: "Matrix", mediaInfo: { status: 1 } },
+        ],
+      }),
+    );
+    await expect(searchMedia("the matrix & more")).resolves.toEqual([
+      {
+        id: "movie-603",
+        title: "The Matrix",
+        type: "Movie",
+        year: "1999",
+        poster: "https://image.tmdb.org/t/p/w154/matrix.jpg",
+        status: { label: "Available", available: true },
+      },
+      { id: "tv-603", title: "Matrix", type: "Series", year: "", poster: "", status: null },
+    ]);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://seerr.example/api/v1/search?query=the%20matrix%20%26%20more&page=1",
+    );
+  });
+
+  it("does not search without a saved connection", async () => {
+    const fetchMock = respondWith("{}");
+    await expect(searchMedia("dune")).rejects.toThrow("Seerr is not connected.");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -2058,6 +2058,23 @@ textarea.input {
   background: var(--danger-fg);
 }
 
+.media-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.media-results .thumb,
+.media-results .iconcell {
+  width: 50px;
+  height: 75px; /* 2:3 posters */
+}
+.media-results .meta .t {
+  white-space: normal;
+}
+.media-results .pill-status {
+  flex-shrink: 0;
+}
+
 .pill-status {
   display: flex;
   align-items: center;

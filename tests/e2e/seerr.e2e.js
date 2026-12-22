@@ -42,3 +42,70 @@ test("explains when Seerr cannot be reached from the browser", async ({ page }) 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("alert")).toContainText("allows this origin (CORS)");
 });
+
+test("searches Seerr on Enter and lists the matches", async ({ page }) => {
+  await page.addInitScript((url) => {
+    sessionStorage.setItem("seerr", JSON.stringify({ url, token: "good-key" }));
+  }, SEERR_URL);
+  await page.route("https://image.tmdb.org/**", (route) => route.abort());
+  const searches = [];
+  let releaseSlow;
+  const slow = new Promise((resolve) => (releaseSlow = resolve));
+  await page.route(`${SEERR_URL}/api/v1/search?**`, async (route) => {
+    const query = new URL(route.request().url()).searchParams.get("query");
+    searches.push(query);
+    if (query === "broken") return route.fulfill({ status: 500, json: {} });
+    if (query === "slow") await slow;
+    const title = query === "slow" ? "Stale result" : "Dune";
+    return route.fulfill({
+      json: {
+        results:
+          query === "nothing"
+            ? []
+            : [
+                {
+                  id: 1,
+                  mediaType: "movie",
+                  title,
+                  releaseDate: "2021-09-15",
+                  mediaInfo: { status: 5 },
+                },
+              ],
+      },
+    });
+  });
+  await page.goto("/unraid");
+  const box = page.getByRole("searchbox", { name: "Search Movies & Series" });
+  const results = page.getByRole("list", { name: "Search results" });
+
+  await box.fill("dune");
+  expect(searches).toEqual([]); // typing alone does not search
+  await box.press("Enter");
+  await expect(results.getByRole("listitem")).toHaveText(/Dune.*Movie · 2021.*Available/);
+
+  await box.fill("nothing");
+  await box.press("Enter");
+  await expect(page.getByText("No movies or series found.")).toBeVisible();
+  await expect(results).toHaveCount(0);
+
+  await box.fill("broken");
+  await box.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Seerr responded with status 500.");
+
+  await box.fill("slow");
+  await box.press("Enter");
+  await expect(page.getByText("Searching…")).toBeVisible();
+  await box.fill("dune");
+  await box.press("Enter");
+  await expect(results).toContainText("Dune");
+  const staleResponse = page.waitForResponse((response) => response.url().includes("query=slow"));
+  releaseSlow();
+  await (await staleResponse).finished();
+  await expect(results).not.toContainText("Stale result");
+});
+
+test("points to the Seerr settings when it is not connected", async ({ page }) => {
+  await page.goto("/unraid");
+  await page.getByRole("link", { name: "Connect Seerr" }).click();
+  await expect(page).toHaveURL(/\/integrations\/seerr$/);
+});

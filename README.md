@@ -38,8 +38,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - **Security** (`/security`) — armed-status hero with an Off / Home / Away / Night selector, a
   4-camera live grid, a zones list, and a recent-activity timeline.
 - **Unraid** (`/unraid`) — read-only server overview: status, version and uptime,
-  CPU/memory/temperature/power with history graphs, storage, and a media search box
-  (not connected to a search source yet).
+  CPU/memory/temperature/power with history graphs, storage, and a media search
+  that looks up movies and series in the connected Seerr on Enter.
 - **Profile** (`/profile`) — opened from the Home avatar; account header and links to
   Home Assistant hubs, events, automations, notification settings, and integrations.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the

@@ -4,6 +4,7 @@ import { fetchStatesMap } from "../services/homeAssistant.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { unraidDisks, unraidServer } from "../data/unraidSpec.js";
 import Icon from "../components/Icon.jsx";
+import MediaSearch from "../components/MediaSearch.jsx";
 import StatTile from "../components/StatTile.jsx";
 
 const NBSP = "\u00a0"; // reserves the eyebrow line height
@@ -132,14 +133,7 @@ export default defineComponent({
         <div class="zones">{unraidDisks.map(renderDisk)}</div>
 
         <span class="section-head">Media</span>
-        <input
-          type="search"
-          class="input"
-          aria-label="Search Movies & Series"
-          placeholder="Search Movies & Series"
-          autocomplete="off"
-          enterkeyhint="search"
-        />
+        <MediaSearch />
       </section>
     );
   },

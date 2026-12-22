@@ -63,12 +63,7 @@ export default defineComponent({
         saved.value = true;
         props.changed();
       } catch (err) {
-        // A failed fetch (bad URL, host down, CORS, mixed content) rejects as
-        // a TypeError with no useful status, so give an actionable message.
-        error.value =
-          err instanceof TypeError
-            ? `Could not reach ${props.name}. Check the URL is correct, reachable, and allows this origin (CORS).`
-            : err.message;
+        error.value = err.message;
       } finally {
         verifying.value = false;
       }

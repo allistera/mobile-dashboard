@@ -78,17 +78,13 @@ export function createConnection({ name, storageKey, probe }) {
     return { url, token, persistent: persist };
   }
 
-  async function verify(config) {
-    const url = normalizeUrl(config?.url);
-    const token = normalizeToken(config?.token);
-    if (globalThis.location?.protocol === "https:" && url.startsWith("http://")) {
-      throw new Error(`This https site requires an https ${name} URL.`);
-    }
-
+  /* Authenticated GET with a hard timeout; resolves with the parsed JSON body,
+     or null when the response isn't JSON. */
+  async function request({ url, token }, path) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), connectionPolicy.timeoutMs);
     try {
-      const response = await fetch(`${url}${probe.path}`, {
+      const response = await fetch(`${url}${path}`, {
         headers: probe.headers(token),
         signal: controller.signal,
       });
@@ -98,21 +94,43 @@ export function createConnection({ name, storageKey, probe }) {
       if (!response.ok) {
         throw new Error(`${name} responded with status ${response.status}.`);
       }
-      const body = await response.json().catch((err) => {
+      return await response.json().catch((err) => {
         if (err?.name === "AbortError") throw err;
         return null;
       });
-      if (!probe.identify(body)) {
-        throw new Error(`The server did not identify itself as ${name}.`);
-      }
-      return { url, token };
     } catch (err) {
       if (err?.name === "AbortError") throw new Error(`${name} connection timed out.`);
+      // A failed fetch (bad URL, host down, CORS, mixed content) rejects as a
+      // TypeError with no useful status, so give an actionable message.
+      if (err instanceof TypeError) {
+        throw new Error(
+          `Could not reach ${name}. Check the URL is correct, reachable, and allows this origin (CORS).`,
+        );
+      }
       throw err;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  return { normalizeUrl, get, save, clear, verify };
+  async function verify(config) {
+    const url = normalizeUrl(config?.url);
+    const token = normalizeToken(config?.token);
+    if (globalThis.location?.protocol === "https:" && url.startsWith("http://")) {
+      throw new Error(`This https site requires an https ${name} URL.`);
+    }
+    if (!probe.identify(await request({ url, token }, probe.path))) {
+      throw new Error(`The server did not identify itself as ${name}.`);
+    }
+    return { url, token };
+  }
+
+  /* GET from the saved connection. */
+  async function fetchJson(path) {
+    const config = get();
+    if (!config) throw new Error(`${name} is not connected.`);
+    return request(config, path);
+  }
+
+  return { normalizeUrl, get, save, clear, verify, fetchJson };
 }
