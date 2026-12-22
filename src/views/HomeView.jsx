@@ -78,28 +78,28 @@ export default defineComponent({
     // shared states dump, so they refresh on their own slower cadence.
     usePollWhileVisible(() => store.refreshStatsHistory(), 300000);
 
-    // Drag/click the brightness bar to set the light's level: visual only
+    // Drag/click a tile's fill bar to set its brightness or speed: visual only
     // while dragging, written to HA on release, and put back if the browser
     // takes the gesture or the view unmounts mid-drag.
     const startDrag = usePointerDrag();
-    const onBrightnessPointer = (tile) => (event) => {
+    const onLevelPointer = (tile) => (event) => {
       const el = event.currentTarget;
       let pct = 0;
       const apply = (clientX) => {
         const rect = el.getBoundingClientRect();
         const ratio = rect.width ? (clientX - rect.left) / rect.width : 0;
         pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
-        store.previewBrightness(tile.id, pct);
+        store.previewLevel(tile.id, pct);
       };
       const started = startDrag(event, {
         move: (e) => apply(e.clientX),
-        end: () => store.setBrightness(tile.id, pct),
-        cancel: () => store.cancelBrightnessPreview(tile.id),
+        end: () => store.setLevel(tile.id, pct),
+        cancel: () => store.cancelLevelPreview(tile.id),
       });
       if (started) apply(event.clientX);
     };
 
-    const onBrightnessKey = (tile) => (event) => {
+    const onLevelKey = (tile) => (event) => {
       const delta =
         event.key === "ArrowRight" || event.key === "ArrowUp"
           ? 5
@@ -108,17 +108,17 @@ export default defineComponent({
             : 0;
       if (!delta) return;
       event.preventDefault();
-      store.setBrightness(tile.id, tile.pct + delta);
+      store.setLevel(tile.id, tile.pct + delta);
     };
 
-    // Brightness tiles keep the on/off toggle (on the switch), and while the
-    // light is on swap the stat line for a draggable fill bar; everything else
-    // is the standard whole-tile on/off toggle.
+    // Tiles with a level (dimmable lights, fans) keep the on/off toggle on the
+    // switch, and while on swap the stat line for a draggable fill bar;
+    // everything else is the standard whole-tile on/off toggle.
     const renderTile = (tile) =>
-      tile.brightness ? (
+      tile.level ? (
         <div class="tile" key={tile.id}>
           <div class="row-between">
-            <div class={["ic", tile.on ? "on" : "off"]}>
+            <div class={["ic", tile.on ? "on" : "off", { spin: tile.spin && tile.on }]}>
               <Icon name={tile.icon} fill={tile.fill} />
             </div>
             <button
@@ -142,12 +142,12 @@ export default defineComponent({
                 class="brightness-slider"
                 role="slider"
                 tabindex="0"
-                aria-label={`${tile.name} brightness`}
+                aria-label={`${tile.name} ${tile.level.name}`}
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow={tile.pct}
-                onPointerdown={onBrightnessPointer(tile)}
-                onKeydown={onBrightnessKey(tile)}
+                onPointerdown={onLevelPointer(tile)}
+                onKeydown={onLevelKey(tile)}
               >
                 <div class="track">
                   <div class="fill" style={`width:${tile.pct}%`}></div>

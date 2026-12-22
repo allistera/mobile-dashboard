@@ -48,13 +48,25 @@ export const homeDisplay = Object.fromEntries(
   Object.values(homeElements).map((element) => [element.id, element.display !== false]),
 );
 
+/* How a tile's fill bar maps to HA: the state attribute it reads (and that
+   attribute's maximum) and the turn_on field that sets it as a percentage. */
+const TILE_LEVELS = {
+  light: { name: "brightness", attribute: "brightness", max: 255, field: "brightness_pct" },
+  fan: { name: "speed", attribute: "percentage", max: 100, field: "percentage" },
+};
+
 /* The "Quick controls" tile grid, built from every `tile_*` element in the YAML
-   (in file order). Each tile is one of two kinds, chosen by `domain`:
+   (in file order). Each tile is one of three kinds, chosen by `domain`:
      - light  → toggles light.turn_on/off; `brightness: true` adds a fill bar.
-     - switch → toggles switch.turn_on/off (fans, plugs); `spin: true` spins the
-                icon while on.
+     - fan    → toggles fan.turn_on/off, with a fill bar for the speed.
+     - switch → toggles switch.turn_on/off (plugs).
+   `spin: true` spins the icon while on.
    Adding a `tile_*` element to home.yaml is all it takes to add a quick control;
    nothing here or in the store is hard-coded per tile. */
+const tileLevel = (element) => {
+  if (element.domain === "fan") return TILE_LEVELS.fan;
+  return element.domain === "light" && element.brightness === true ? TILE_LEVELS.light : null;
+};
 export const homeTiles = (homeSpec.elements ?? [])
   .filter((element) => element.id.startsWith("tile_"))
   .map((element) => ({
@@ -64,8 +76,7 @@ export const homeTiles = (homeSpec.elements ?? [])
     fill: element.fill !== false, // filled icon variant unless explicitly disabled
     domain: element.domain ?? null,
     entity: element.entity ?? null,
-    // brightness bar only for light tiles that opt in (and can dim)
-    brightness: element.domain === "light" && element.brightness === true,
+    level: tileLevel(element), // fill bar (dimmable lights that opt in, fans) or null
     spin: element.spin === true, // spin the icon while on (fans)
     statOn: element.statOn ?? "On",
     statOff: element.statOff ?? "Off",

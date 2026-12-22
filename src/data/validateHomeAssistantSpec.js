@@ -456,8 +456,8 @@ function validateHomeActions(spec, filename) {
     const path = `elements[${index}]`;
     validateSourceList(element.sources, filename, `${path}.sources`);
     if (element.id.startsWith("tile_")) {
-      if (!new Set(["light", "switch"]).has(element.domain)) {
-        fail(filename, `${path}.domain`, "must be light or switch for a tile_* element");
+      if (!new Set(["light", "fan", "switch"]).has(element.domain)) {
+        fail(filename, `${path}.domain`, "must be light, fan or switch for a tile_* element");
       }
       validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
     } else if (element.id.startsWith("stat_")) {

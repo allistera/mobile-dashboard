@@ -165,11 +165,18 @@ const ACTIVITY_PUSH_DELAY_MS = 10000;
 let activityPushTimer = null;
 
 /* Quick-control tiles are fully data-driven from the YAML (see homeTiles /
-   home-assistant/home.yaml). Each tile is either a `light` (toggle + optional
-   brightness fill bar) or a `switch` (on/off, e.g. a fan). The tile actions
-   below (toggleTile / previewBrightness / setBrightness / fetchTile) are keyed
-   by tile id and dispatch on `domain`, so a new tile needs no code — just YAML. */
-const brightnessPreviews = {}; // tile id → state before the current drag
+   home-assistant/home.yaml). Each tile is a `light` (toggle + optional
+   brightness fill bar), a `fan` (toggle + speed fill bar) or a `switch`
+   (on/off). The tile actions below (toggleTile / previewLevel / setLevel /
+   fetchTile) are keyed by tile id and dispatch on `domain` and `level`, so a
+   new tile needs no code — just YAML. */
+
+/* The fill bar's % for a state object; null when HA doesn't report one. */
+function levelPct({ attribute, max }, state) {
+  const value = state.attributes?.[attribute];
+  return Number.isFinite(value) ? Math.round((value / max) * 100) : null;
+}
+const levelPreviews = {}; // tile id → state before the current drag
 
 /* Quick-stat tiles (homeStats / home.yaml `stat_*` elements) are read-only
    sensor values with a sparkline of recent history behind them. The history
@@ -380,10 +387,9 @@ export const useDashboardStore = defineStore("dashboard", {
         if (tile.entity) this.fetchTile(tile.id, map);
       }
     },
-    /* Pull one tile's live state from HA. Light tiles read on/off + brightness
-       (the fill bar shows the % while on; off shows the on/off toggle); switch
-       tiles read on/off. Skips the update briefly after a local edit so a poll
-       can't revert it mid-write. */
+    /* Pull one tile's live state from HA. Dimmable lights and fans also read
+       their level (the fill bar shows the % while on). Skips the update briefly
+       after a local edit so a poll can't revert it mid-write. */
     async fetchTile(id, map) {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile || !tile.entity) return;
@@ -391,11 +397,7 @@ export const useDashboardStore = defineStore("dashboard", {
         const state = await stateOf(tile.entity, map);
         if (editsOf(this).blocks(`tile:${id}`, () => this.fetchTile(id))) return;
         tile.on = state.state === "on";
-        if (tile.brightness) {
-          const brightness = Number(state.attributes?.brightness);
-          tile.pct =
-            tile.on && Number.isFinite(brightness) ? Math.round((brightness / 255) * 100) : 0;
-        }
+        if (tile.level) tile.pct = (tile.on && levelPct(tile.level, state)) || 0;
       } catch {
         // not connected / offline — keep current values
       }
@@ -474,43 +476,50 @@ export const useDashboardStore = defineStore("dashboard", {
         statsHistoryBusy.delete(group);
       }
     },
-    /* Move the brightness bar while dragging — visual only, no HA write yet. */
-    previewBrightness(id, pct) {
+    /* Move the fill bar while dragging — visual only, no HA write yet. */
+    previewLevel(id, pct) {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile) return;
-      brightnessPreviews[id] ??= { on: tile.on, pct: tile.pct };
+      levelPreviews[id] ??= { on: tile.on, pct: tile.pct };
       tile.pct = Math.min(100, Math.max(0, Math.round(pct)));
       tile.on = true;
       editsOf(this).touch(`tile:${id}`);
     },
-    /* Abandon an uncommitted brightness preview (the browser took the gesture,
+    /* Abandon an uncommitted level preview (the browser took the gesture,
        or the view unmounted mid-drag): restore it and send nothing. */
-    cancelBrightnessPreview(id) {
+    cancelLevelPreview(id) {
       const tile = this.tiles.find((t) => t.id === id);
-      const previous = brightnessPreviews[id];
+      const previous = levelPreviews[id];
       if (!tile || !previous) return;
-      delete brightnessPreviews[id];
+      delete levelPreviews[id];
       tile.on = previous.on;
       tile.pct = previous.pct;
       editsOf(this).clear(`tile:${id}`);
     },
-    /* Commit a brightness level to HA (light.turn_on with brightness_pct; 0
-       turns it off). Called on release / keyboard adjust. */
-    setBrightness(id, pct) {
+    /* Commit a brightness or fan speed to HA (turn_on with the level as a
+       percentage; 0 turns it off). Called on release / keyboard adjust. */
+    setLevel(id, pct) {
       const tile = this.tiles.find((t) => t.id === id);
-      if (!tile || !tile.entity) return;
-      const previous = brightnessPreviews[id] ?? { on: tile.on, pct: tile.pct };
-      delete brightnessPreviews[id];
+      if (!tile?.entity || !tile.level) return;
+      const previous = levelPreviews[id] ?? { on: tile.on, pct: tile.pct };
+      delete levelPreviews[id];
       const value = Math.min(100, Math.max(0, Math.round(pct)));
       tile.pct = value;
       tile.on = value > 0;
       editsOf(this).touch(`tile:${id}`);
       const service = value > 0 ? "turn_on" : "turn_off";
       const data =
-        value > 0 ? { entity_id: tile.entity, brightness_pct: value } : { entity_id: tile.entity };
+        value > 0
+          ? { entity_id: tile.entity, [tile.level.field]: value }
+          : { entity_id: tile.entity };
       return runStoreCommand(this, `tile:${id}`, {
         execute: () =>
-          executeCommand({ domain: "light", service, data, label: `Set ${tile.name} brightness` }),
+          executeCommand({
+            domain: tile.domain,
+            service,
+            data,
+            label: `Set ${tile.name} ${tile.level.name}`,
+          }),
         rollback: () => {
           tile.on = previous.on;
           tile.pct = previous.pct;
@@ -813,17 +822,17 @@ export const useDashboardStore = defineStore("dashboard", {
       }
     },
     /* Toggle a quick-control tile on/off, optimistically, then tell HA. Writes
-       through the tile's own domain (light.turn_on/off or switch.turn_on/off);
-       turning a light on with no brightness lets HA restore its previous level.
+       through the tile's own domain (e.g. light.turn_on/off); turning a light or
+       fan on with no level lets HA restore its previous one.
        A tile with no entity just flips locally (design fallback). */
     toggleTile(id) {
       const tile = this.tiles.find((t) => t.id === id);
       if (!tile) return;
       const previous = { on: tile.on, pct: tile.pct };
-      delete brightnessPreviews[id];
+      delete levelPreviews[id];
       tile.on = !tile.on;
-      if (!tile.on && tile.brightness) tile.pct = 0; // off → empty the bar
-      if (!tile.entity || (tile.domain !== "light" && tile.domain !== "switch")) return;
+      if (!tile.on && tile.level) tile.pct = 0; // off → empty the bar
+      if (!tile.entity) return;
       editsOf(this).touch(`tile:${id}`);
       return runStoreCommand(this, `tile:${id}`, {
         execute: () =>
@@ -839,19 +848,17 @@ export const useDashboardStore = defineStore("dashboard", {
         },
         failureMessage: `${tile.name} command failed.`,
       }).then((result) => {
-        // turning a brightness light on restores its previous level in HA —
+        // turning a light or fan on restores its previous level in HA —
         // read it back right away so the fill bar doesn't sit at 0% until
         // the guard window lets the next poll through
-        if (!result?.error && !result?.cancelled && tile.on && tile.brightness) {
+        if (!result?.error && !result?.cancelled && tile.on && tile.level) {
           fetchState(tile.entity)
             .then((state) => {
-              const brightness = Number(state.attributes?.brightness);
-              if (state.state === "on" && Number.isFinite(brightness)) {
-                tile.pct = Math.round((brightness / 255) * 100);
-              }
+              const pct = levelPct(tile.level, state);
+              if (state.state === "on" && pct !== null) tile.pct = pct;
             })
             .catch(() => {
-              // command succeeded; the next poll can fill in brightness
+              // command succeeded; the next poll can fill in the level
             });
         }
         return result;

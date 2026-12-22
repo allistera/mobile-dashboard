@@ -121,13 +121,17 @@ elements:
   # --- quick controls tiles ---------------------------------------------
   # The "Quick controls" grid is built entirely from the `tile_*` elements below
   # (in this order). To add a new quick control, just add another `tile_*` element
-  # here — no code changes needed. Two kinds are supported, chosen by `domain`:
+  # here — no code changes needed. Three kinds are supported, chosen by `domain`:
   #
   #   domain: light   → a Light tile. Tapping the switch calls light.turn_on/off.
   #                     Add `brightness: true` (light must support brightness) to
   #                     show a draggable fill bar with the % while it's on.
-  #   domain: switch  → a Fan/Switch tile. Whole-tile tap calls switch.turn_on/off.
-  #                     Add `spin: true` to spin the icon while it's on (fans).
+  #   domain: fan     → a Fan tile. Tapping the switch calls fan.turn_on/off; while
+  #                     it's on, a draggable fill bar shows and sets the speed %
+  #                     (the fan must support speed).
+  #   domain: switch  → an on/off tile. Whole-tile tap calls switch.turn_on/off.
+  #
+  # Add `spin: true` to spin the icon while the tile is on (fans).
   #
   # Render fields (all tiles): `name` (display label), `icon` (Material Symbol),
   # `entity` (the HA entity to control/read), optional `fill: false` to use the
@@ -143,14 +147,14 @@ elements:
     brightness: true
 
   - id: tile_fan
-    label: Air Purifier tile (on/off + "On" / "Off")
+    label: Air Purifier tile (speed % + fill bar)
     location: tiles grid · "Air Purifier"
     name: Air Purifier
     icon: mode_fan
     spin: true
-    domain: switch
-    entity: switch.h7127_power
-    value: state
+    domain: fan
+    entity: fan.h7127
+    value: attributes.percentage
 
   - id: tile_nanoleaf_lights
     label: TV Lighting tile (brightness % + fill bar)

@@ -151,7 +151,7 @@ describe("optimistic device commands", () => {
   it("rolls back media, tile, and brightness state when Home Assistant is offline", async () => {
     setActivePinia(createPinia());
     const store = useDashboardStore();
-    const tile = store.tiles.find((item) => item.brightness);
+    const tile = store.tiles.find((item) => item.level);
     const previousMediaState = store.mediaState;
     const previousTile = { on: tile.on, pct: tile.pct };
 
@@ -161,8 +161,8 @@ describe("optimistic device commands", () => {
     await store.toggleTile(tile.id);
     expect({ on: tile.on, pct: tile.pct }).toEqual(previousTile);
 
-    store.previewBrightness(tile.id, 60);
-    await store.setBrightness(tile.id, 60);
+    store.previewLevel(tile.id, 60);
+    await store.setLevel(tile.id, 60);
     expect({ on: tile.on, pct: tile.pct }).toEqual(previousTile);
   });
 });
@@ -217,7 +217,7 @@ describe("readings ignored just after a local edit", () => {
 
   it("catches up with a tile switched elsewhere right after a tap", async () => {
     haState = { state: "off", attributes: {} };
-    const tile = store.tiles.find((item) => item.domain === "switch");
+    const tile = store.tiles.find((item) => !item.level);
     await store.toggleTile(tile.id);
     await vi.advanceTimersByTimeAsync(3000);
     store.applyStateChange(tile.entity, haState);
@@ -228,13 +228,45 @@ describe("readings ignored just after a local edit", () => {
   });
 });
 
+describe("fan tiles", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the fan's speed and sets it as a percentage", async () => {
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    saveConfig({ url: "https://ha.example", token: "token" });
+    const calls = [];
+    vi.stubGlobal("fetch", async (url, options) => {
+      calls.push([url, JSON.parse(options.body)]);
+      return new Response("[]");
+    });
+    const tile = store.tiles.find((item) => item.domain === "fan");
+    const reading = (state, percentage) => ({
+      [tile.entity]: { state, attributes: { percentage } },
+    });
+    await store.fetchTile(tile.id, reading("on", 66));
+    expect(tile).toMatchObject({ on: true, pct: 66 });
+    await store.fetchTile(tile.id, reading("off", 0));
+    expect(tile).toMatchObject({ on: false, pct: 0 });
+
+    await store.setLevel(tile.id, 33);
+    await store.setLevel(tile.id, 0);
+    expect(calls).toEqual([
+      ["https://ha.example/api/services/fan/turn_on", { entity_id: tile.entity, percentage: 33 }],
+      ["https://ha.example/api/services/fan/turn_off", { entity_id: tile.entity }],
+    ]);
+  });
+});
+
 describe("brightness writes", () => {
   it("returns to the real level when two writes in a row fail", async () => {
     setActivePinia(createPinia());
     const store = useDashboardStore();
-    const tile = store.tiles.find((item) => item.brightness);
+    const tile = store.tiles.find((item) => item.level);
     Object.assign(tile, { on: true, pct: 50 });
-    await Promise.all([store.setBrightness(tile.id, 80), store.setBrightness(tile.id, 20)]);
+    await Promise.all([store.setLevel(tile.id, 80), store.setLevel(tile.id, 20)]);
     expect(tile).toMatchObject({ on: true, pct: 50 });
   });
 
@@ -243,10 +275,10 @@ describe("brightness writes", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     setActivePinia(createPinia());
     const store = useDashboardStore();
-    const tile = store.tiles.find((item) => item.brightness);
+    const tile = store.tiles.find((item) => item.level);
     Object.assign(tile, { on: true, pct: 50 });
-    store.previewBrightness(tile.id, 90);
-    store.cancelBrightnessPreview(tile.id);
+    store.previewLevel(tile.id, 90);
+    store.cancelLevelPreview(tile.id);
     expect(tile).toMatchObject({ on: true, pct: 50 });
     expect(getCommandAudit()).toEqual([]);
     vi.unstubAllGlobals();
