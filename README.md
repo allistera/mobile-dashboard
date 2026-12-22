@@ -40,7 +40,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
 - **Unraid** (`/unraid`) — read-only server overview: status, version and uptime,
   CPU/memory/temperature/power with history graphs, storage, and a media search
   that lists the top five movies and series from the connected Seerr on Enter, each with a
-  Request button or its current status.
+  Request button or its current status. Current SABnzbd downloads, with the overall speed and
+  time remaining, are at the bottom.
 - **Profile** (`/profile`) — opened from the Home avatar; account header and links to
   Home Assistant hubs, events, automations, notification settings, and integrations.
 - **Connected hubs** (`/hubs`) — verifies a Home Assistant URL/token before storing it for the
@@ -51,6 +52,8 @@ Each screen is a route mounted into the shared phone frame (`src/App.jsx`):
   `media.allisterantosik.com` for `/api/v1/auth/me*`, `/api/v1/search*` and `/api/v1/request`. Use that https address
   as the URL. The Worker is deployed separately from the app: redeploy it after editing the file,
   and add a route for any new Seerr endpoint the dashboard calls.
+- **SABnzbd** (`/integrations/sabnzbd`) — the same form for a SABnzbd URL and API key. SABnzbd
+  allows browser calls itself, so it needs no Worker, but an https dashboard needs an https URL.
 - **Events and automations** — live Home Assistant operational views, including automation
   detail and YAML-policy-validated AI-assisted creation.
 - **Notifications** (`/notifications`) — browser alert preferences and optional Home Assistant

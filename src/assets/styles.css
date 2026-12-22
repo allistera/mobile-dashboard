@@ -2058,6 +2058,18 @@ textarea.input {
   background: var(--danger-fg);
 }
 
+.downloads {
+  margin: 0;
+  list-style: none;
+}
+.downloads .row-between {
+  gap: 12px;
+}
+.downloads .nm {
+  min-width: 0;
+  overflow-wrap: anywhere; /* release names have no spaces */
+}
+
 .media-results {
   margin: 0;
   padding: 0;

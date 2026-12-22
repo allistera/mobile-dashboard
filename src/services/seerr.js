@@ -58,7 +58,7 @@ export async function searchMedia(query) {
    status. */
 export async function requestMedia({ mediaType, mediaId }) {
   const series = mediaType === "tv" ? { seasons: "all" } : null;
-  const body = await seerrConnection.postJson("/api/v1/request", {
+  const body = await seerrConnection.post("/api/v1/request", {
     mediaType,
     mediaId,
     ...series,

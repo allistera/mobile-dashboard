@@ -6,8 +6,8 @@ description: >-
   users can explicitly keep them on the device and can disconnect at any time.
   The page verifies the exact Home Assistant API response before saving.
 
-# Protocols, timeout and credential storage also apply to the Seerr connection
-# (/integrations/seerr).
+# Protocols, timeout and credential storage also apply to the Seerr and SABnzbd
+# connections (/integrations/*).
 connection:
   allowed_protocols:
     - "https:"

@@ -3,6 +3,7 @@ import { useDashboardStore } from "../stores/dashboard.js";
 import { fetchStatesMap } from "../services/homeAssistant.js";
 import { LIVE_RECONCILE_MS, usePollWhileVisible } from "../composables/usePollWhileVisible.js";
 import { unraidDisks, unraidServer } from "../data/unraidSpec.js";
+import Downloads from "../components/Downloads.jsx";
 import Icon from "../components/Icon.jsx";
 import MediaSearch from "../components/MediaSearch.jsx";
 import StatTile from "../components/StatTile.jsx";
@@ -134,6 +135,8 @@ export default defineComponent({
 
         <span class="section-head">Media</span>
         <MediaSearch />
+
+        <Downloads />
       </section>
     );
   },

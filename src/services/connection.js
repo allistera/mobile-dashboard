@@ -1,5 +1,5 @@
 /* Credential lifecycle shared by every integration that is configured with a
-   base URL + API token (Home Assistant, Seerr): validate, verify against the
+   base URL + API token (Home Assistant, Seerr, SABnzbd): validate, verify against the
    live server, then store for the session or, by opt-in, on the device. */
 import { connectionPolicy } from "../data/hubsSpec.js";
 
@@ -12,9 +12,14 @@ export function browserStorage(name) {
 }
 
 /* `probe` describes the request that proves the credentials work:
-     path      → authenticated GET endpoint, relative to the base URL
-     headers   → token => auth headers
-     identify  → body => whether the response came from this kind of server */
+     path      → authenticated endpoint, relative to the base URL
+     headers   → token => auth headers (omit when the token goes in `form`)
+     form      → token => URLSearchParams to POST; omit for a GET
+     identify  → body => whether the response came from this kind of server
+     rejects   → body => whether a successful response refuses the token */
+const TOKEN_REJECTED = "Connection refused — the API token was rejected.";
+const noHeaders = () => ({});
+
 export function createConnection({ name, storageKey, probe }) {
   function normalizeUrl(value) {
     const input = String(value ?? "").trim();
@@ -79,8 +84,11 @@ export function createConnection({ name, storageKey, probe }) {
   }
 
   /* Authenticated request with a hard timeout; resolves with the parsed JSON
-     body, or null when the response isn't JSON. Passing `payload` POSTs it. */
+     body, or null when the response isn't JSON. Passing `payload` POSTs it,
+     as a form when it is URLSearchParams and as JSON otherwise. */
   async function request({ url, token }, path, payload) {
+    const { headers = noHeaders } = probe;
+    const form = payload instanceof URLSearchParams;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), connectionPolicy.timeoutMs);
     try {
@@ -88,10 +96,12 @@ export function createConnection({ name, storageKey, probe }) {
         ...(payload
           ? {
               method: "POST",
-              headers: { ...probe.headers(token), "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
+              headers: form
+                ? headers(token)
+                : { ...headers(token), "Content-Type": "application/json" },
+              body: form ? payload : JSON.stringify(payload),
             }
-          : { headers: probe.headers(token) }),
+          : { headers: headers(token) }),
         signal: controller.signal,
       });
       if (payload && !response.ok) {
@@ -100,7 +110,7 @@ export function createConnection({ name, storageKey, probe }) {
         if (refusal?.message) throw new Error(refusal.message);
       }
       if (response.status === 401 || response.status === 403) {
-        throw new Error("Connection refused — the API token was rejected.");
+        throw new Error(TOKEN_REJECTED);
       }
       if (!response.ok) {
         throw new Error(`${name} responded with status ${response.status}.`);
@@ -130,7 +140,9 @@ export function createConnection({ name, storageKey, probe }) {
     if (globalThis.location?.protocol === "https:" && url.startsWith("http://")) {
       throw new Error(`This https site requires an https ${name} URL.`);
     }
-    if (!probe.identify(await request({ url, token }, probe.path))) {
+    const body = await request({ url, token }, probe.path, probe.form?.(token));
+    if (probe.rejects?.(body)) throw new Error(TOKEN_REJECTED);
+    if (!probe.identify(body)) {
       throw new Error(`The server did not identify itself as ${name}.`);
     }
     return { url, token };
@@ -143,12 +155,12 @@ export function createConnection({ name, storageKey, probe }) {
     return request(config, path);
   }
 
-  /* POST JSON to the saved connection. */
-  async function postJson(path, payload) {
+  /* POST JSON, or a form, to the saved connection. */
+  async function post(path, payload) {
     const config = get();
     if (!config) throw new Error(`${name} is not connected.`);
     return request(config, path, payload);
   }
 
-  return { normalizeUrl, get, save, clear, verify, fetchJson, postJson };
+  return { normalizeUrl, get, save, clear, verify, fetchJson, post };
 }

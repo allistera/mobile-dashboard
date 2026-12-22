@@ -34,7 +34,10 @@ const sections = [
   {
     id: "integrations",
     label: "Integrations",
-    rows: [{ id: "seerr", icon: "movie", label: "Seerr", to: "/integrations/seerr" }],
+    rows: [
+      { id: "seerr", icon: "movie", label: "Seerr", to: "/integrations/seerr" },
+      { id: "sabnzbd", icon: "download", label: "SABnzbd", to: "/integrations/sabnzbd" },
+    ],
   },
 ];
 
