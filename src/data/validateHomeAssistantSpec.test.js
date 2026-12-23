@@ -137,6 +137,34 @@ describe("Home Assistant YAML validation", () => {
       { elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", history_hours: 0 }] },
       "elements[0].history_hours",
     );
+    expectInvalid(
+      "home.yaml",
+      {
+        elements: [
+          {
+            id: "stat_bad",
+            domain: "binary_sensor",
+            entity: "binary_sensor.ok",
+            fallback_entity: "sensor.nope",
+          },
+        ],
+      },
+      "elements[0].fallback_entity",
+    );
+    expectInvalid(
+      "home.yaml",
+      {
+        elements: [
+          {
+            id: "stat_bad",
+            domain: "event",
+            entity: "event.ok",
+            fallback_entity: "event.other",
+          },
+        ],
+      },
+      "elements[0].fallback_entity",
+    );
     expect(() =>
       validateHomeAssistantSpec(
         {

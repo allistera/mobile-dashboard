@@ -429,13 +429,23 @@ function validateRooms(spec, filename) {
 }
 
 function validateStat(element, filename, path) {
-  if (!new Set(["sensor", "event"]).has(element.domain)) {
-    fail(filename, `${path}.domain`, "must be sensor or event for a stat_* element");
+  if (!new Set(["sensor", "event", "binary_sensor"]).has(element.domain)) {
+    fail(filename, `${path}.domain`, "must be sensor, event or binary_sensor for a stat_* element");
   }
   validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
+  if ("fallback_entity" in element) {
+    if (element.domain !== "binary_sensor") {
+      fail(
+        filename,
+        `${path}.fallback_entity`,
+        "is only supported for binary_sensor stat_* elements",
+      );
+    }
+    validateEntityId(element.fallback_entity, filename, `${path}.fallback_entity`, "event");
+  }
   if ("event_type" in element) {
-    if (element.domain !== "event") {
-      fail(filename, `${path}.event_type`, "is only supported for event stat_* elements");
+    if (element.domain === "sensor") {
+      fail(filename, `${path}.event_type`, "is not supported for sensor stat_* elements");
     }
     requireNonemptyString(element.event_type, filename, `${path}.event_type`);
   }

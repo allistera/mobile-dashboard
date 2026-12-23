@@ -130,14 +130,16 @@ test("renders Quick stats values with sparkline history graphs and door person d
         },
         { entity_id: "sensor.average_indoor_temperature", state: "24.16", attributes: {} },
         {
-          entity_id: "event.front_door_object_detected",
-          state: frontPersonAt,
-          attributes: { event_type: "person" },
+          entity_id: "binary_sensor.front_door_person_detected",
+          state: "off",
+          attributes: {},
+          last_changed: frontPersonAt,
         },
         {
-          entity_id: "event.kitchen_back_garden_object_detected",
-          state: backVehicleAt,
-          attributes: { event_type: "vehicle" },
+          entity_id: "binary_sensor.back_garden_person_detected",
+          state: "off",
+          attributes: {},
+          last_changed: backVehicleAt,
         },
       ],
     });
@@ -157,6 +159,23 @@ test("renders Quick stats values with sparkline history graphs and door person d
     const params = new URL(route.request().url()).searchParams;
     const filter = params.get("filter_entity_id") ?? "";
     historyQueries.push({ filter, noAttributes: params.has("no_attributes") });
+    if (filter.startsWith("binary_sensor.")) {
+      // only the front door sensor has seen anyone; the back door falls back
+      await route.fulfill({
+        status: 200,
+        json: [
+          [
+            {
+              entity_id: "binary_sensor.front_door_person_detected",
+              state: "on",
+              last_changed: new Date(Date.now() - 14 * 60_000).toISOString(),
+            },
+            { state: "off", last_changed: frontPersonAt },
+          ],
+        ],
+      });
+      return;
+    }
     if (params.has("no_attributes")) {
       await route.fulfill({
         status: 200,
@@ -222,7 +241,12 @@ test("renders Quick stats values with sparkline history graphs and door person d
         noAttributes: true,
       },
       {
-        filter: "event.front_door_object_detected,event.kitchen_back_garden_object_detected",
+        filter:
+          "binary_sensor.front_door_person_detected,binary_sensor.back_garden_person_detected",
+        noAttributes: true,
+      },
+      {
+        filter: "event.kitchen_back_garden_object_detected",
         noAttributes: false,
       },
     ]),

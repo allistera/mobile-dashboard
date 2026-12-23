@@ -202,11 +202,15 @@ elements:
   # stat, add another `stat_*` element here — no code changes needed.
   #
   # Render fields: `name` (display label), `icon` (Material Symbol), `entity`
-  # (a `sensor` or `event` entity), and optional `history_hours` (default 24).
+  # (a `sensor`, `event` or `binary_sensor` entity), and optional
+  # `history_hours` (default 24).
   # Sensor stats show a numeric value + `unit` (rounded to `decimals`, default
   # 0) with a line graph of recent history. Event stats show how long ago the
   # latest event fired (optionally filtered to `event_type`, scanning history
   # to find the last match when a different event type fired more recently).
+  # Binary sensor stats show how long ago the sensor was last on ("Now" while it
+  # is on). `fallback_entity` names an event entity whose history (filtered to
+  # `event_type`) fills in until the sensor has recorded its first "on".
   # A stat shows "—" until Home Assistant reports a value.
   - id: stat_internet_speed
     label: Internet download speed stat (line graph background)
@@ -235,8 +239,9 @@ elements:
     location: quick stats grid · "Front Door"
     name: Front Door
     icon: door_front
-    domain: event
-    entity: event.front_door_object_detected
+    domain: binary_sensor
+    entity: binary_sensor.front_door_person_detected
+    fallback_entity: event.front_door_object_detected
     event_type: person
     value: state
     history_hours: 168
@@ -246,8 +251,9 @@ elements:
     location: quick stats grid · "Back Door"
     name: Back Door
     icon: door_back
-    domain: event
-    entity: event.kitchen_back_garden_object_detected
+    domain: binary_sensor
+    entity: binary_sensor.back_garden_person_detected
+    fallback_entity: event.kitchen_back_garden_object_detected
     event_type: person
     value: state
     history_hours: 168

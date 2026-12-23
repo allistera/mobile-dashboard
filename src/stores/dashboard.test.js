@@ -626,9 +626,22 @@ describe("versioned rollback", () => {
     expect(store.lastCommandError).toBe("");
   });
 
+  // The door tiles as plain event stats, the other kind a stat_* element can be.
+  function useEventDoorStats() {
+    const entities = {
+      stat_front_door_person: "event.front_door_object_detected",
+      stat_back_door_person: "event.kitchen_back_garden_object_detected",
+    };
+    return Object.entries(entities).map(([id, entity]) =>
+      Object.assign(
+        store.stats.find((stat) => stat.id === id),
+        { domain: "event", entity, fallbackEntity: null },
+      ),
+    );
+  }
+
   it("tracks only matching event_type timestamps on event stat tiles", async () => {
-    const stat = store.stats.find((item) => item.id === "stat_front_door_person");
-    expect(stat).toBeDefined();
+    const [stat] = useEventDoorStats();
     const firstPerson = "2026-12-23T08:00:00.000Z";
     const newerVehicle = "2026-12-23T09:00:00.000Z";
     const olderPerson = "2026-12-23T07:00:00.000Z";
@@ -669,8 +682,7 @@ describe("versioned rollback", () => {
   });
 
   it("back-fills event stat timestamps from attribute-bearing history", async () => {
-    const front = store.stats.find((item) => item.id === "stat_front_door_person");
-    const back = store.stats.find((item) => item.id === "stat_back_door_person");
+    const [front, back] = useEventDoorStats();
     const personAt = "2026-12-23T08:15:00.000Z";
     const vehicleAt = "2026-12-23T09:10:00.000Z";
     const calls = [];
@@ -726,7 +738,7 @@ describe("versioned rollback", () => {
   });
 
   it("finds the latest event across the whole multi-day history window", async () => {
-    const front = store.stats.find((item) => item.id === "stat_front_door_person");
+    const [front] = useEventDoorStats();
     const dayMs = 24 * 3600 * 1000;
     const now = Date.now();
     const points = [now - 6.5 * dayMs, now - 0.75 * dayMs].map((ts) => ({
@@ -755,5 +767,87 @@ describe("versioned rollback", () => {
     await store.refreshStatsHistory();
 
     expect(front.value).toBe(Date.parse(points[1].state));
+  });
+
+  it("tracks a person sensor live without mistaking a restart for a sighting", async () => {
+    const stat = store.stats.find((item) => item.id === "stat_front_door_person");
+    expect(stat.domain).toBe("binary_sensor");
+    const push = (state, at) =>
+      store.applyStateChange(stat.entity, {
+        entity_id: stat.entity,
+        state,
+        attributes: {},
+        last_changed: at,
+      });
+    const arrived = "2026-12-23T08:00:00.000Z";
+    const left = "2026-12-23T08:10:00.000Z";
+
+    push("off", "2026-12-23T07:00:00.000Z"); // first state after a reload
+    await Promise.resolve();
+    expect(stat.value).toBeNull();
+
+    push("on", arrived);
+    await vi.waitFor(() => expect(stat.active).toBe(true));
+    expect(stat.value).toBe(Date.parse(arrived));
+
+    push("off", left);
+    await vi.waitFor(() => expect(stat.active).toBe(false));
+    expect(stat.value).toBe(Date.parse(left));
+
+    push("unavailable", "2026-12-23T09:00:00.000Z");
+    push("off", "2026-12-23T09:01:00.000Z");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(stat.value).toBe(Date.parse(left));
+  });
+
+  it("reads person sensor history and uses the fallback event only until it has a sighting", async () => {
+    const front = store.stats.find((item) => item.id === "stat_front_door_person");
+    const back = store.stats.find((item) => item.id === "stat_back_door_person");
+    const left = "2026-12-23T08:10:00.000Z";
+    const olderEvent = "2026-12-22T18:48:38.973Z";
+    const eventQueries = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input) => {
+        const filter = new URL(input).searchParams.get("filter_entity_id");
+        let body = [];
+        if (filter.includes(front.entity)) {
+          body = [
+            [
+              { entity_id: front.entity, state: "off", last_changed: "2026-12-23T07:00:00.000Z" },
+              { state: "on", last_changed: "2026-12-23T08:00:00.000Z" },
+              { state: "off", last_changed: left },
+              { state: "unavailable", last_changed: "2026-12-23T09:00:00.000Z" },
+              { state: "off", last_changed: "2026-12-23T09:01:00.000Z" },
+            ],
+            [{ entity_id: back.entity, state: "off", last_changed: "2026-12-23T07:00:00.000Z" }],
+          ];
+        } else if (filter.startsWith("event.")) {
+          eventQueries.push(filter);
+          body = [
+            [
+              {
+                entity_id: back.fallbackEntity,
+                state: olderEvent,
+                attributes: { event_type: "person" },
+              },
+              {
+                entity_id: back.fallbackEntity,
+                state: "2026-12-22T18:48:38.974Z",
+                attributes: { event_type: "clip" },
+              },
+            ],
+          ];
+        }
+        return new Response(JSON.stringify(body), { status: 200 });
+      }),
+    );
+
+    await store.refreshStatsHistory();
+    expect(front.value).toBe(Date.parse(left));
+    expect(back.value).toBe(Date.parse(olderEvent));
+
+    await store.refreshStatsHistory();
+    expect(eventQueries).toEqual([back.fallbackEntity]); // back only, and only once
   });
 });

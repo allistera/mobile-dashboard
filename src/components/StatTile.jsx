@@ -19,7 +19,8 @@ function sparkPoints(history) {
 /* Read-only stat tile. Sensor stats put the big value + unit and label in the
    top-right corner so the history line graph along the bottom stays clear of
    the text (the SVG is hidden from screen readers; the value is the data).
-   Event stats have no graph, so they show when the last matching event fired
+   Event and binary sensor stats have no graph, so they show when the last
+   matching event fired (or the sensor was last on, "Now" while it still is)
    below the icon with room for the relative timestamp. */
 export default defineComponent({
   name: "StatTile",
@@ -30,7 +31,7 @@ export default defineComponent({
   setup(props) {
     return () => {
       const { stat } = props;
-      if (stat.domain === "event") {
+      if (stat.domain !== "sensor") {
         const when = stat.value == null ? null : new Date(stat.value);
         const subtitle = stat.eventType ? `Last ${stat.eventType}` : "Last event";
         return (
@@ -46,7 +47,11 @@ export default defineComponent({
             </div>
             <div class="statmeta">
               <div class="val">
-                {when ? formatRelativeTime(when, props.now ?? new Date()) : "—"}
+                {stat.active
+                  ? "Now"
+                  : when
+                    ? formatRelativeTime(when, props.now ?? new Date())
+                    : "—"}
               </div>
               <div class="name">{stat.name}</div>
             </div>

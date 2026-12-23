@@ -110,6 +110,29 @@ function bumpTileLevelSeq(runtime, id) {
   return next;
 }
 
+/* HA history for a set of stats as { entity_id: points }, over the widest
+   window any of them asks for. */
+async function fetchStatSeries(stats, entityKey = "entity", options) {
+  if (!stats.length) return {};
+  const entities = [...new Set(stats.map((stat) => stat[entityKey]))];
+  const windowMs = Math.max(...stats.map((stat) => stat.hours)) * 3600 * 1000;
+  const start = new Date(Date.now() - windowMs).toISOString();
+  const history = await fetchHistory(entities, start, options);
+  return Object.fromEntries(
+    history.filter((series) => series[0]?.entity_id).map((series) => [series[0].entity_id, series]),
+  );
+}
+
+/* When a binary sensor's history last had it on (epoch ms): the end of its
+   latest "on" period, or the start if that hasn't ended. Null if never on. */
+function lastOnAt(series) {
+  const index = series.findLastIndex((point) => point.state === "on");
+  if (index === -1) return null;
+  const { last_changed, last_updated } = series[index + 1] ?? series[index];
+  const ts = Date.parse(last_changed ?? last_updated);
+  return Number.isFinite(ts) ? ts : null;
+}
+
 function entityIndexOf(store) {
   const runtime = runtimeOf(store);
   if (runtime.entityIndex) return runtime.entityIndex;
@@ -308,7 +331,7 @@ export const useDashboardStore = defineStore("dashboard", {
     // Quick-stat tiles, built from the YAML spec (homeStats). Each gets the
     // runtime fields the polls update: the current `value` (null until read)
     // and the sparkline `history` series (empty until fetched).
-    stats: homeStats.map((stat) => ({ ...stat, value: null, history: [] })),
+    stats: homeStats.map((stat) => ({ ...stat, value: null, active: false, history: [] })),
     // Unraid page (unraid.yaml): its stat tiles, plus the raw state object of
     // every other entity it shows (entity id → state; absent until fetched).
     unraidStats: unraidStats.map((stat) => ({ ...stat, value: null, history: [] })),
@@ -501,7 +524,8 @@ export const useDashboardStore = defineStore("dashboard", {
        existing value when HA is unreachable or the state isn't numeric (e.g.
        "unavailable" mid-speedtest). Event stats store the latest matching
        event timestamp (epoch ms) so a later non-matching event type (e.g.
-       "vehicle" after "person") never clears or overwrites it. */
+       "vehicle" after "person") never clears or overwrites it. Binary sensor
+       stats store when the sensor was last on. */
     async fetchStat(id, map, group = "stats") {
       const stat = this[group].find((s) => s.id === id);
       if (!stat || !stat.entity) return;
@@ -515,91 +539,87 @@ export const useDashboardStore = defineStore("dashboard", {
           }
           return;
         }
+        if (stat.domain === "binary_sensor") {
+          const on = readValue(state, stat.valuePath) === "on";
+          // Only the start and end of an "on" are sightings: sensors also turn
+          // "off" when Home Assistant restarts.
+          if (on || stat.active) {
+            const ts = Date.parse(state.last_changed);
+            if (Number.isFinite(ts) && (stat.value == null || ts > stat.value)) stat.value = ts;
+          }
+          stat.active = on;
+          return;
+        }
         const value = Number(readValue(state, stat.valuePath));
         if (Number.isFinite(value)) stat.value = value;
       } catch {
         // not connected / offline — keep the current value
       }
     },
-    /* Rebuild a group's sparkline series (and back-fill event stat timestamps
-       when a different event type fired more recently) from HA history.
-       Sensor and event stats run as separate /api/history requests so only
-       event entities pay for attributes. */
+    /* Rebuild a group's sparkline series, and back-fill the timestamps of its
+       event and binary sensor stats, from HA history. Each kind runs as its own
+       /api/history request so only event entities pay for attributes. */
     async refreshStatsHistory(group = "stats") {
       const runtime = runtimeOf(this);
-      const stats = this[group];
-      const sensorStats = stats.filter((stat) => stat.entity && stat.domain !== "event");
-      const eventStats = stats.filter((stat) => stat.entity && stat.domain === "event");
-      if ((!sensorStats.length && !eventStats.length) || runtime.statsHistoryBusy.has(group))
-        return;
+      const stats = this[group].filter((stat) => stat.entity);
+      if (!stats.length || runtime.statsHistoryBusy.has(group)) return;
       runtime.statsHistoryBusy.add(group);
+      const ofDomain = (domain) => stats.filter((stat) => stat.domain === domain);
       try {
-        const now = Date.now();
-        const tasks = [];
-        if (sensorStats.length) {
-          const entities = [...new Set(sensorStats.map((stat) => stat.entity))];
-          const windowMs = Math.max(...sensorStats.map((stat) => stat.hours)) * 3600 * 1000;
-          tasks.push(
-            fetchHistory(entities, new Date(now - windowMs).toISOString()).then((history) => {
-              const seriesByEntity = {};
-              for (const series of history) {
-                const entityId = series[0]?.entity_id;
-                if (entityId) seriesByEntity[entityId] = series;
-              }
-              for (const stat of sensorStats) {
-                const series = seriesByEntity[stat.entity];
-                if (!series) continue;
-                const startMs = now - stat.hours * 3600 * 1000;
-                const values = [];
-                for (const point of series) {
-                  const value = Number(point.state);
-                  if (!Number.isFinite(value)) continue; // unavailable/unknown gaps
-                  const when = new Date(point.last_changed ?? point.last_updated).getTime();
-                  // keep the state-at-window-start point (anchors the left edge) but
-                  // drop anything genuinely older that a wider sibling window pulled in
-                  if (Number.isNaN(when) || (when < startMs && values.length > 0)) continue;
-                  values.push(value);
-                }
-                stat.history = downsample(values, SPARKLINE_POINTS);
-              }
-            }),
-          );
-        }
-        if (eventStats.length) {
-          const entities = [...new Set(eventStats.map((stat) => stat.entity))];
-          const windowMs = Math.max(...eventStats.map((stat) => stat.hours)) * 3600 * 1000;
-          tasks.push(
-            fetchHistory(entities, new Date(now - windowMs).toISOString(), {
-              includeAttributes: true,
-            }).then((history) => {
-              const seriesByEntity = {};
-              for (const series of history) {
-                const entityId = series[0]?.entity_id;
-                if (entityId) seriesByEntity[entityId] = series;
-              }
-              for (const stat of eventStats) {
-                const series = seriesByEntity[stat.entity];
-                if (!series) continue;
-                let latest = null;
-                for (const point of series) {
-                  if (stat.eventType && point.attributes?.event_type !== stat.eventType) continue;
-                  const ts = Date.parse(readValue(point, stat.valuePath));
-                  if (!Number.isFinite(ts)) continue;
-                  if (latest === null || ts > latest) latest = ts;
-                }
-                if (latest !== null && (stat.value == null || latest > stat.value)) {
-                  stat.value = latest;
-                }
-              }
-            }),
-          );
-        }
-        await Promise.allSettled(tasks);
-      } catch {
-        // not connected / offline — keep the current series
+        // allSettled: offline / not connected keeps the current values
+        await Promise.allSettled([
+          this.refreshSparklines(ofDomain("sensor")),
+          this.refreshLastEvents(ofDomain("event")),
+          this.refreshLastOn(ofDomain("binary_sensor")),
+        ]);
       } finally {
         runtime.statsHistoryBusy.delete(group);
       }
+    },
+    async refreshSparklines(stats) {
+      const now = Date.now();
+      const seriesByEntity = await fetchStatSeries(stats);
+      for (const stat of stats) {
+        const series = seriesByEntity[stat.entity];
+        if (!series) continue;
+        const startMs = now - stat.hours * 3600 * 1000;
+        const values = [];
+        for (const point of series) {
+          const value = Number(point.state);
+          if (!Number.isFinite(value)) continue; // unavailable/unknown gaps
+          const when = new Date(point.last_changed ?? point.last_updated).getTime();
+          // keep the state-at-window-start point (anchors the left edge) but
+          // drop anything genuinely older that a wider sibling window pulled in
+          if (Number.isNaN(when) || (when < startMs && values.length > 0)) continue;
+          values.push(value);
+        }
+        stat.history = downsample(values, SPARKLINE_POINTS);
+      }
+    },
+    /* Find each stat's latest matching event in the history of its event
+       entity (`entityKey` picks which of the stat's entities that is). */
+    async refreshLastEvents(stats, entityKey = "entity") {
+      const seriesByEntity = await fetchStatSeries(stats, entityKey, { includeAttributes: true });
+      for (const stat of stats) {
+        for (const point of seriesByEntity[stat[entityKey]] ?? []) {
+          if (stat.eventType && point.attributes?.event_type !== stat.eventType) continue;
+          const ts = Date.parse(readValue(point, stat.valuePath));
+          if (Number.isFinite(ts) && (stat.value == null || ts > stat.value)) stat.value = ts;
+        }
+      }
+    },
+    /* Find when each binary sensor was last on. History outranks a live value,
+       which can be late when the "off" was missed while the app was closed. */
+    async refreshLastOn(stats) {
+      const seriesByEntity = await fetchStatSeries(stats);
+      for (const stat of stats) {
+        const latest = lastOnAt(seriesByEntity[stat.entity] ?? []);
+        if (latest !== null && !stat.active) stat.value = latest;
+      }
+      await this.refreshLastEvents(
+        stats.filter((stat) => stat.value == null && stat.fallbackEntity),
+        "fallbackEntity",
+      );
     },
     /* Move the fill bar while dragging — visual only, no HA write yet. */
     previewLevel(id, pct) {
