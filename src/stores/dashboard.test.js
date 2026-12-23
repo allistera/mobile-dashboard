@@ -724,4 +724,36 @@ describe("versioned rollback", () => {
     expect(front.value).toBe(Date.parse(personAt));
     expect(back.value).toBeNull();
   });
+
+  it("finds the latest event across the whole multi-day history window", async () => {
+    const front = store.stats.find((item) => item.id === "stat_front_door_person");
+    const dayMs = 24 * 3600 * 1000;
+    const now = Date.now();
+    const points = [now - 6.5 * dayMs, now - 0.75 * dayMs].map((ts) => ({
+      entity_id: front.entity,
+      state: new Date(ts).toISOString(),
+      attributes: { event_type: "person" },
+      last_changed: new Date(ts).toISOString(),
+    }));
+    // Like Home Assistant: without end_time only one day from the start is returned.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input) => {
+        const url = new URL(input);
+        if (url.searchParams.has("no_attributes")) return new Response("[]", { status: 200 });
+        const start = Date.parse(decodeURIComponent(url.pathname.split("/").pop()));
+        const endTime = url.searchParams.get("end_time");
+        const end = endTime ? Date.parse(endTime) : start + dayMs;
+        const series = points.filter((point) => {
+          const ts = Date.parse(point.state);
+          return ts >= start && ts <= end;
+        });
+        return new Response(JSON.stringify([series]), { status: 200 });
+      }),
+    );
+
+    await store.refreshStatsHistory();
+
+    expect(front.value).toBe(Date.parse(points[1].state));
+  });
 });
