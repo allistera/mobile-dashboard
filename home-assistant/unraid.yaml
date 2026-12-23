@@ -65,9 +65,3 @@ elements:
     domain: sensor
     entity: sensor.downstairs_cupboard_tower_disk_data_usage
     value: state
-
-  - id: disk_flash
-    name: Flash
-    domain: sensor
-    entity: sensor.downstairs_cupboard_tower_disk_flash_usage
-    value: state
