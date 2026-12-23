@@ -83,7 +83,7 @@ describe("YAML runtime configuration", () => {
       {
         id: "stat_front_door_person",
         name: "Front Door",
-        icon: "door_front",
+        icon: "person",
         fill: true,
         domain: "binary_sensor",
         entity: "binary_sensor.front_door_person_detected",
@@ -97,7 +97,7 @@ describe("YAML runtime configuration", () => {
       {
         id: "stat_back_door_person",
         name: "Back Door",
-        icon: "door_back",
+        icon: "person",
         fill: true,
         domain: "binary_sensor",
         entity: "binary_sensor.back_garden_person_detected",

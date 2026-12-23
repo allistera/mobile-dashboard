@@ -238,7 +238,7 @@ elements:
     label: Last person detected at the front door
     location: quick stats grid · "Front Door"
     name: Front Door
-    icon: door_front
+    icon: person
     domain: binary_sensor
     entity: binary_sensor.front_door_person_detected
     fallback_entity: event.front_door_object_detected
@@ -250,7 +250,7 @@ elements:
     label: Last person detected at the back door
     location: quick stats grid · "Back Door"
     name: Back Door
-    icon: door_back
+    icon: person
     domain: binary_sensor
     entity: binary_sensor.back_garden_person_detected
     fallback_entity: event.kitchen_back_garden_object_detected
