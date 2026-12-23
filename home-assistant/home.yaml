@@ -202,10 +202,12 @@ elements:
   # stat, add another `stat_*` element here — no code changes needed.
   #
   # Render fields: `name` (display label), `icon` (Material Symbol), `entity`
-  # (a sensor entity), `unit` (suffix shown after the value), optional
-  # `decimals` (default 0) to round the display value, and optional
-  # `history_hours` (default 24) for the graph window. A stat shows "—" until
-  # Home Assistant reports a value.
+  # (a `sensor` or `event` entity), and optional `history_hours` (default 24).
+  # Sensor stats show a numeric value + `unit` (rounded to `decimals`, default
+  # 0) with a line graph of recent history. Event stats show how long ago the
+  # latest event fired (optionally filtered to `event_type`, scanning history
+  # to find the last match when a different event type fired more recently).
+  # A stat shows "—" until Home Assistant reports a value.
   - id: stat_internet_speed
     label: Internet download speed stat (line graph background)
     location: quick stats grid · "Internet Speed"
@@ -227,6 +229,28 @@ elements:
     value: state
     unit: "°C"
     decimals: 1
+
+  - id: stat_front_door_person
+    label: Last person detected at the front door
+    location: quick stats grid · "Front Door"
+    name: Front Door
+    icon: door_front
+    domain: event
+    entity: event.front_door_object_detected
+    event_type: person
+    value: state
+    history_hours: 168
+
+  - id: stat_back_door_person
+    label: Last person detected at the back door
+    location: quick stats grid · "Back Door"
+    name: Back Door
+    icon: door_back
+    domain: event
+    entity: event.kitchen_back_garden_object_detected
+    event_type: person
+    value: state
+    history_hours: 168
 
 # Rendered from local time / static design content — NOT Home Assistant state:
 not_state_backed:

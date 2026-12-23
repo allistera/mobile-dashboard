@@ -110,8 +110,14 @@ test("Living Room shows temperature only at the top and controls TV Lighting as 
   await expect.poll(() => command).toEqual({ entity_id: entity });
 });
 
-test("renders Quick stats values with sparkline history graphs", async ({ page }) => {
+test("renders Quick stats values with sparkline history graphs and door person detections", async ({
+  page,
+}) => {
   await seedConnection(page);
+
+  const frontPersonAt = new Date(Date.now() - 12 * 60_000).toISOString();
+  const backPersonAt = new Date(Date.now() - 2 * 3600_000).toISOString();
+  const backVehicleAt = new Date(Date.now() - 5 * 60_000).toISOString();
 
   await page.route(`${HA_URL}/api/states`, async (route) => {
     await route.fulfill({
@@ -123,6 +129,16 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
           attributes: {},
         },
         { entity_id: "sensor.average_indoor_temperature", state: "24.16", attributes: {} },
+        {
+          entity_id: "event.front_door_object_detected",
+          state: frontPersonAt,
+          attributes: { event_type: "person" },
+        },
+        {
+          entity_id: "event.kitchen_back_garden_object_detected",
+          state: backVehicleAt,
+          attributes: { event_type: "vehicle" },
+        },
       ],
     });
   });
@@ -136,17 +152,41 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
       if (index === 0) sample.entity_id = entityId;
       return sample;
     });
-  let historyQuery = "";
+  const historyQueries = [];
   await page.route(`${HA_URL}/api/history/period/**`, async (route) => {
-    historyQuery = new URL(route.request().url()).searchParams.get("filter_entity_id") ?? "";
+    const params = new URL(route.request().url()).searchParams;
+    const filter = params.get("filter_entity_id") ?? "";
+    historyQueries.push({ filter, noAttributes: params.has("no_attributes") });
+    if (params.has("no_attributes")) {
+      await route.fulfill({
+        status: 200,
+        json: [
+          series(
+            "sensor.downstairs_cupboard_internet_health_speed_test_download",
+            [92.1, 110.4, 87.9, 121.6, 118.47],
+          ),
+          series("sensor.average_indoor_temperature", [22.8, 23.5, 24.9, 24.16]),
+        ],
+      });
+      return;
+    }
     await route.fulfill({
       status: 200,
       json: [
-        series(
-          "sensor.downstairs_cupboard_internet_health_speed_test_download",
-          [92.1, 110.4, 87.9, 121.6, 118.47],
-        ),
-        series("sensor.average_indoor_temperature", [22.8, 23.5, 24.9, 24.16]),
+        [
+          {
+            entity_id: "event.kitchen_back_garden_object_detected",
+            state: backPersonAt,
+            attributes: { event_type: "person" },
+            last_changed: backPersonAt,
+          },
+          {
+            entity_id: "event.kitchen_back_garden_object_detected",
+            state: backVehicleAt,
+            attributes: { event_type: "vehicle" },
+            last_changed: backVehicleAt,
+          },
+        ],
       ],
     });
   });
@@ -155,11 +195,15 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
 
   await expect(page.getByText("Quick stats")).toBeVisible();
   const statTiles = page.locator(".stat-tile");
-  await expect(statTiles).toHaveCount(2);
+  await expect(statTiles).toHaveCount(4);
   await expect(statTiles.nth(0)).toContainText("Internet Speed");
   await expect(statTiles.nth(0).locator(".val")).toHaveText("118Mbps"); // 118.47 → 0 decimals
   await expect(statTiles.nth(1).locator(".val")).toHaveText("24.2°C"); // 24.16 → 1 decimal
-  // every tile draws its history line graph once the history fetch lands
+  await expect(statTiles.nth(2)).toContainText("Front Door");
+  await expect(statTiles.nth(2).locator(".val")).toHaveText("12 min ago");
+  await expect(statTiles.nth(3)).toContainText("Back Door");
+  await expect(statTiles.nth(3).locator(".val")).toHaveText("2 hr ago");
+  // sensor tiles draw history line graphs once the history fetch lands
   await expect(statTiles.locator("svg.spark polyline")).toHaveCount(2);
   // the text sits in the top-right corner, fully clear of the graph below it
   for (let i = 0; i < 2; i += 1) {
@@ -170,8 +214,18 @@ test("renders Quick stats values with sparkline history graphs", async ({ page }
     const tileBox = await tile.boundingBox();
     expect(meta.x + meta.width).toBeGreaterThan(tileBox.x + tileBox.width / 2); // right-aligned
   }
-  expect(historyQuery).toBe(
-    "sensor.downstairs_cupboard_internet_health_speed_test_download,sensor.average_indoor_temperature",
+  expect(historyQueries).toEqual(
+    expect.arrayContaining([
+      {
+        filter:
+          "sensor.downstairs_cupboard_internet_health_speed_test_download,sensor.average_indoor_temperature",
+        noAttributes: true,
+      },
+      {
+        filter: "event.front_door_object_detected,event.kitchen_back_garden_object_detected",
+        noAttributes: false,
+      },
+    ]),
   );
 });
 

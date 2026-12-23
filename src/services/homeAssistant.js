@@ -373,16 +373,17 @@ export function fetchLogbook(startIso) {
 
 /* Fetch recent state changes for a set of entities.
    GET /api/history/period/<start>?filter_entity_id=a,b,c — returns one array
-   of state points per entity. minimal_response trims points to
+   of state points per entity. By default minimal_response trims points to
    { state, last_changed } (only each array's first point carries entity_id),
    and the first point per entity is the state AT the window start, not a
-   change within it — callers should filter on the timestamp. */
-export function fetchHistory(entityIds, startIso) {
-  const params = new URLSearchParams({
-    filter_entity_id: entityIds.join(","),
-    minimal_response: "",
-    no_attributes: "",
-  });
+   change within it — callers should filter on the timestamp. Pass
+   { includeAttributes: true } when callers need attributes (e.g. event_type). */
+export function fetchHistory(entityIds, startIso, { includeAttributes = false } = {}) {
+  const params = new URLSearchParams({ filter_entity_id: entityIds.join(",") });
+  if (!includeAttributes) {
+    params.set("minimal_response", "");
+    params.set("no_attributes", "");
+  }
   return haFetch(`/api/history/period/${startIso}?${params}`);
 }
 

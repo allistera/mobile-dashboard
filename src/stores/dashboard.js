@@ -497,55 +497,104 @@ export const useDashboardStore = defineStore("dashboard", {
         if (stat.entity) this.fetchStat(stat.id, map, group);
       }
     },
-    /* Pull one quick-stat's current sensor value from HA. Keeps the existing
-       value when HA is unreachable or the state isn't numeric (e.g.
-       "unavailable" mid-speedtest). */
+    /* Pull one quick-stat's current value from HA. Sensor stats keep the
+       existing value when HA is unreachable or the state isn't numeric (e.g.
+       "unavailable" mid-speedtest). Event stats store the latest matching
+       event timestamp (epoch ms) so a later non-matching event type (e.g.
+       "vehicle" after "person") never clears or overwrites it. */
     async fetchStat(id, map, group = "stats") {
       const stat = this[group].find((s) => s.id === id);
       if (!stat || !stat.entity) return;
       try {
         const state = await stateOf(stat.entity, map);
+        if (stat.domain === "event") {
+          if (stat.eventType && state.attributes?.event_type !== stat.eventType) return;
+          const ts = Date.parse(readValue(state, stat.valuePath));
+          if (Number.isFinite(ts) && (stat.value == null || ts > stat.value)) {
+            stat.value = ts;
+          }
+          return;
+        }
         const value = Number(readValue(state, stat.valuePath));
         if (Number.isFinite(value)) stat.value = value;
       } catch {
         // not connected / offline — keep the current value
       }
     },
-    /* Rebuild a group's sparkline series from HA history: one
-       /api/history call for all stat entities over the widest configured
-       window, then each stat keeps the numeric points inside its own
-       `history_hours`, thinned to the sparkline's point budget. */
+    /* Rebuild a group's sparkline series (and back-fill event stat timestamps
+       when a different event type fired more recently) from HA history.
+       Sensor and event stats run as separate /api/history requests so only
+       event entities pay for attributes. */
     async refreshStatsHistory(group = "stats") {
       const runtime = runtimeOf(this);
       const stats = this[group];
-      const entities = [...new Set(stats.map((stat) => stat.entity).filter(Boolean))];
-      if (!entities.length || runtime.statsHistoryBusy.has(group)) return; // nothing wired / fetch in flight
+      const sensorStats = stats.filter((stat) => stat.entity && stat.domain !== "event");
+      const eventStats = stats.filter((stat) => stat.entity && stat.domain === "event");
+      if ((!sensorStats.length && !eventStats.length) || runtime.statsHistoryBusy.has(group))
+        return;
       runtime.statsHistoryBusy.add(group);
       try {
         const now = Date.now();
-        const windowMs = Math.max(...stats.map((stat) => stat.hours)) * 3600 * 1000;
-        const history = await fetchHistory(entities, new Date(now - windowMs).toISOString());
-        const seriesByEntity = {};
-        for (const series of history) {
-          const entityId = series[0]?.entity_id;
-          if (entityId) seriesByEntity[entityId] = series;
+        const tasks = [];
+        if (sensorStats.length) {
+          const entities = [...new Set(sensorStats.map((stat) => stat.entity))];
+          const windowMs = Math.max(...sensorStats.map((stat) => stat.hours)) * 3600 * 1000;
+          tasks.push(
+            fetchHistory(entities, new Date(now - windowMs).toISOString()).then((history) => {
+              const seriesByEntity = {};
+              for (const series of history) {
+                const entityId = series[0]?.entity_id;
+                if (entityId) seriesByEntity[entityId] = series;
+              }
+              for (const stat of sensorStats) {
+                const series = seriesByEntity[stat.entity];
+                if (!series) continue;
+                const startMs = now - stat.hours * 3600 * 1000;
+                const values = [];
+                for (const point of series) {
+                  const value = Number(point.state);
+                  if (!Number.isFinite(value)) continue; // unavailable/unknown gaps
+                  const when = new Date(point.last_changed ?? point.last_updated).getTime();
+                  // keep the state-at-window-start point (anchors the left edge) but
+                  // drop anything genuinely older that a wider sibling window pulled in
+                  if (Number.isNaN(when) || (when < startMs && values.length > 0)) continue;
+                  values.push(value);
+                }
+                stat.history = downsample(values, SPARKLINE_POINTS);
+              }
+            }),
+          );
         }
-        for (const stat of stats) {
-          const series = seriesByEntity[stat.entity];
-          if (!series) continue;
-          const startMs = now - stat.hours * 3600 * 1000;
-          const values = [];
-          for (const point of series) {
-            const value = Number(point.state);
-            if (!Number.isFinite(value)) continue; // unavailable/unknown gaps
-            const when = new Date(point.last_changed ?? point.last_updated).getTime();
-            // keep the state-at-window-start point (anchors the left edge) but
-            // drop anything genuinely older that a wider sibling window pulled in
-            if (Number.isNaN(when) || (when < startMs && values.length > 0)) continue;
-            values.push(value);
-          }
-          stat.history = downsample(values, SPARKLINE_POINTS);
+        if (eventStats.length) {
+          const entities = [...new Set(eventStats.map((stat) => stat.entity))];
+          const windowMs = Math.max(...eventStats.map((stat) => stat.hours)) * 3600 * 1000;
+          tasks.push(
+            fetchHistory(entities, new Date(now - windowMs).toISOString(), {
+              includeAttributes: true,
+            }).then((history) => {
+              const seriesByEntity = {};
+              for (const series of history) {
+                const entityId = series[0]?.entity_id;
+                if (entityId) seriesByEntity[entityId] = series;
+              }
+              for (const stat of eventStats) {
+                const series = seriesByEntity[stat.entity];
+                if (!series) continue;
+                let latest = null;
+                for (const point of series) {
+                  if (stat.eventType && point.attributes?.event_type !== stat.eventType) continue;
+                  const ts = Date.parse(readValue(point, stat.valuePath));
+                  if (!Number.isFinite(ts)) continue;
+                  if (latest === null || ts > latest) latest = ts;
+                }
+                if (latest !== null && (stat.value == null || latest > stat.value)) {
+                  stat.value = latest;
+                }
+              }
+            }),
+          );
         }
+        await Promise.allSettled(tasks);
       } catch {
         // not connected / offline — keep the current series
       } finally {

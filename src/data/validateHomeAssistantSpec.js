@@ -429,10 +429,16 @@ function validateRooms(spec, filename) {
 }
 
 function validateStat(element, filename, path) {
-  if (element.domain !== "sensor") {
-    fail(filename, `${path}.domain`, "must be sensor for a stat_* element");
+  if (!new Set(["sensor", "event"]).has(element.domain)) {
+    fail(filename, `${path}.domain`, "must be sensor or event for a stat_* element");
   }
-  validateEntityId(element.entity, filename, `${path}.entity`, "sensor");
+  validateEntityId(element.entity, filename, `${path}.entity`, element.domain);
+  if ("event_type" in element) {
+    if (element.domain !== "event") {
+      fail(filename, `${path}.event_type`, "is only supported for event stat_* elements");
+    }
+    requireNonemptyString(element.event_type, filename, `${path}.event_type`);
+  }
   if ("decimals" in element && (!Number.isInteger(element.decimals) || element.decimals < 0)) {
     fail(filename, `${path}.decimals`, "must be a non-negative integer");
   }

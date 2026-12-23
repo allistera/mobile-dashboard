@@ -99,7 +99,7 @@ describe("Home Assistant YAML validation", () => {
     );
   });
 
-  it("requires stat_* elements to be numeric sensor stats", () => {
+  it("requires stat_* elements to be valid sensor or event stats", () => {
     expectInvalid(
       "home.yaml",
       { elements: [{ id: "stat_bad", domain: "light", entity: "light.nope" }] },
@@ -112,6 +112,23 @@ describe("Home Assistant YAML validation", () => {
     );
     expectInvalid(
       "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "event", entity: "sensor.nope" }] },
+      "elements[0].entity",
+    );
+    expectInvalid(
+      "home.yaml",
+      {
+        elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", event_type: "person" }],
+      },
+      "elements[0].event_type",
+    );
+    expectInvalid(
+      "home.yaml",
+      { elements: [{ id: "stat_bad", domain: "event", entity: "event.ok", event_type: " " }] },
+      "elements[0].event_type",
+    );
+    expectInvalid(
+      "home.yaml",
       { elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", decimals: -1 }] },
       "elements[0].decimals",
     );
@@ -120,6 +137,22 @@ describe("Home Assistant YAML validation", () => {
       { elements: [{ id: "stat_bad", domain: "sensor", entity: "sensor.ok", history_hours: 0 }] },
       "elements[0].history_hours",
     );
+    expect(() =>
+      validateHomeAssistantSpec(
+        {
+          elements: [
+            {
+              id: "stat_ok",
+              domain: "event",
+              entity: "event.front_door_object_detected",
+              event_type: "person",
+              history_hours: 168,
+            },
+          ],
+        },
+        "home.yaml",
+      ),
+    ).not.toThrow();
   });
 
   it("requires coherent numeric min, max, and step constraints", () => {

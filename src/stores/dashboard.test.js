@@ -625,4 +625,103 @@ describe("versioned rollback", () => {
     expect(store.runningScenes.scene_home).toBe(true);
     expect(store.lastCommandError).toBe("");
   });
+
+  it("tracks only matching event_type timestamps on event stat tiles", async () => {
+    const stat = store.stats.find((item) => item.id === "stat_front_door_person");
+    expect(stat).toBeDefined();
+    const firstPerson = "2026-12-23T08:00:00.000Z";
+    const newerVehicle = "2026-12-23T09:00:00.000Z";
+    const olderPerson = "2026-12-23T07:00:00.000Z";
+    const newerPerson = "2026-12-23T09:30:00.000Z";
+
+    store.applyStateChange(stat.entity, {
+      entity_id: stat.entity,
+      state: firstPerson,
+      attributes: { event_type: "person" },
+    });
+    await vi.waitFor(() => expect(stat.value).toBe(Date.parse(firstPerson)));
+
+    // non-matching event type must not overwrite the last person detection
+    store.applyStateChange(stat.entity, {
+      entity_id: stat.entity,
+      state: newerVehicle,
+      attributes: { event_type: "vehicle" },
+    });
+    // older matching event or unavailable state must not move it backwards
+    store.applyStateChange(stat.entity, {
+      entity_id: stat.entity,
+      state: olderPerson,
+      attributes: { event_type: "person" },
+    });
+    store.applyStateChange(stat.entity, {
+      entity_id: stat.entity,
+      state: "unavailable",
+      attributes: { event_type: "person" },
+    });
+    expect(stat.value).toBe(Date.parse(firstPerson));
+
+    store.applyStateChange(stat.entity, {
+      entity_id: stat.entity,
+      state: newerPerson,
+      attributes: { event_type: "person" },
+    });
+    await vi.waitFor(() => expect(stat.value).toBe(Date.parse(newerPerson)));
+  });
+
+  it("back-fills event stat timestamps from attribute-bearing history", async () => {
+    const front = store.stats.find((item) => item.id === "stat_front_door_person");
+    const back = store.stats.find((item) => item.id === "stat_back_door_person");
+    const personAt = "2026-12-23T08:15:00.000Z";
+    const vehicleAt = "2026-12-23T09:10:00.000Z";
+    const calls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        calls.push(url);
+        if (url.includes("no_attributes")) {
+          return new Response("[]", { status: 200 });
+        }
+        return new Response(
+          JSON.stringify([
+            [
+              {
+                entity_id: front.entity,
+                state: personAt,
+                attributes: { event_type: "person" },
+                last_changed: personAt,
+              },
+              {
+                entity_id: front.entity,
+                state: vehicleAt,
+                attributes: { event_type: "vehicle" },
+                last_changed: vehicleAt,
+              },
+            ],
+            [
+              {
+                entity_id: back.entity,
+                state: "unknown",
+                attributes: {},
+                last_changed: vehicleAt,
+              },
+            ],
+          ]),
+          { status: 200 },
+        );
+      }),
+    );
+
+    await store.refreshStatsHistory();
+
+    expect(calls).toHaveLength(2);
+    expect(calls.find((u) => u.includes("no_attributes"))).toContain(
+      "sensor.downstairs_cupboard_internet_health_speed_test_download",
+    );
+    const eventUrl = calls.find((u) => !u.includes("no_attributes"));
+    expect(eventUrl).toContain(front.entity);
+    expect(eventUrl).toContain(back.entity);
+    expect(eventUrl).not.toContain("minimal_response");
+    expect(front.value).toBe(Date.parse(personAt));
+    expect(back.value).toBeNull();
+  });
 });

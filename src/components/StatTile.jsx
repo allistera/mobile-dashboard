@@ -1,4 +1,5 @@
 import { defineComponent } from "vue";
+import { formatRelativeTime } from "../services/automationText.js";
 import Icon from "./Icon.jsx";
 
 /* The sparkline behind a stat tile: the history series normalised into a
@@ -15,18 +16,43 @@ function sparkPoints(history) {
     .join(" ");
 }
 
-/* Read-only stat tile: icon top-left, big value + unit and the label stacked in
-   the top-right corner, so the sensor's history line graph across the bottom of
-   the tile stays clear of the text (the SVG is hidden from screen readers; the
-   value is the data). */
+/* Read-only stat tile. Sensor stats put the big value + unit and label in the
+   top-right corner so the history line graph along the bottom stays clear of
+   the text (the SVG is hidden from screen readers; the value is the data).
+   Event stats have no graph, so they show when the last matching event fired
+   below the icon with room for the relative timestamp. */
 export default defineComponent({
   name: "StatTile",
   props: {
     stat: { type: Object, required: true },
+    now: { type: Date, default: null },
   },
   setup(props) {
     return () => {
       const { stat } = props;
+      if (stat.domain === "event") {
+        const when = stat.value == null ? null : new Date(stat.value);
+        const subtitle = stat.eventType ? `Last ${stat.eventType}` : "Last event";
+        return (
+          <div
+            class="tile stat-tile stat-tile--event"
+            title={when ? when.toLocaleString("en-GB") : undefined}
+          >
+            <div class="row-between">
+              <div class={["ic", when ? "on" : "off"]}>
+                <Icon name={stat.icon} fill={stat.fill} />
+              </div>
+              <span class="stat-sub">{subtitle}</span>
+            </div>
+            <div class="statmeta">
+              <div class="val">
+                {when ? formatRelativeTime(when, props.now ?? new Date()) : "—"}
+              </div>
+              <div class="name">{stat.name}</div>
+            </div>
+          </div>
+        );
+      }
       const points = sparkPoints(stat.history);
       return (
         <div class="tile stat-tile">

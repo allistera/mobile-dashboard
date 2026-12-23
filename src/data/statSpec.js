@@ -1,7 +1,7 @@
-/* Quick-stat tile specs from a page's `stat_*` elements (in file order). Each
-   stat is a read-only sensor value tile: `name` + `icon` + the entity's numeric
-   value (rounded to `decimals`, suffixed with `unit`), drawn over a line graph
-   of the sensor's last `history_hours` of history. */
+/* Quick-stat tile specs from a page's `stat_*` elements (in file order).
+   Sensor stats show a numeric value (rounded to `decimals`, suffixed with
+   `unit`) over a line graph of the last `history_hours` of history. Event stats
+   show when the entity last fired (optionally filtered to `event_type`). */
 export const statSpecs = (elements) =>
   (elements ?? [])
     .filter((element) => element.id.startsWith("stat_"))
@@ -10,7 +10,9 @@ export const statSpecs = (elements) =>
       name: element.name ?? element.label ?? element.id,
       icon: element.icon ?? "monitoring",
       fill: element.fill !== false,
+      domain: element.domain ?? "sensor",
       entity: element.entity ?? null,
+      eventType: element.event_type ?? null,
       valuePath: element.value ?? "state",
       unit: element.unit ?? "",
       decimals: Number.isFinite(element.decimals) ? element.decimals : 0,

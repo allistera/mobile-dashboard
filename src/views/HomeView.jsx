@@ -77,9 +77,16 @@ export default defineComponent({
       { liveMs: LIVE_RECONCILE_MS },
     ); // pushes keep these current while live
 
-    // The quick-stat sparklines read /api/history, which is heavier than the
-    // shared states dump, so they refresh on their own slower cadence.
+    // The quick-stat sparklines (and event back-fill) read /api/history, which
+    // is heavier than the shared states dump, so they refresh on their own
+    // slower cadence.
     usePollWhileVisible(() => store.refreshStatsHistory(), 300000);
+
+    // Keep relative timestamps on event stat tiles ticking while visible.
+    const now = ref(new Date());
+    usePollWhileVisible(() => {
+      now.value = new Date();
+    }, 60000);
 
     // Drag/click a tile's fill bar to set its brightness or speed: visual only
     // while dragging, written to HA on release, and put back if the browser
@@ -346,7 +353,7 @@ export default defineComponent({
             </div>
             <div class="tiles">
               {stats.value.map((stat) => (
-                <StatTile key={stat.id} stat={stat} />
+                <StatTile key={stat.id} stat={stat} now={now.value} />
               ))}
             </div>
           </>
