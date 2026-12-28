@@ -341,7 +341,7 @@ test("shows only open doors under the Home greeting and clears the warning on cl
 
   back = "on";
   await page.clock.fastForward(30_000);
-  await expect(warning).toHaveText("Front and back doors are open");
+  await expect(warning).toHaveText("Front Door and Back Door are open");
 
   front = "off";
   await page.clock.fastForward(30_000);
