@@ -20,7 +20,7 @@ import subsetFont from "subset-font";
 const root = new URL("../", import.meta.url);
 const NAME_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789_";
 export const FULL_FONT = createRequire(import.meta.url).resolve(
-  "@fontsource-variable/material-symbols-rounded/files/material-symbols-rounded-latin-fill-normal.woff2",
+  "@fontsource-variable/material-symbols-rounded/files/material-symbols-rounded-icons-fill-normal.woff2",
 );
 export const SUBSET_FONT = fileURLToPath(
   new URL("src/assets/material-symbols-rounded-subset.woff2", root),
